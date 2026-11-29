@@ -697,6 +697,32 @@ struct ViewerServerTests {
         #expect(Self.status(client.text) == 403)
     }
 
+    /// A browser that gives up waiting leaves no request for the operator to Allow.
+    @Test func disconnectedHeldRequestIsWithdrawn() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let gone = try await askToPair(code: code, name: "Gone", harness: harness, port: port)
+        let held = try await request(named: "Gone", harness)
+        _ = try await harness.event { event -> Bool? in
+            if case .pairingChanged(_, let pending, _, _) = event, pending.contains(where: { $0.id == held.id }) { true } else { nil }
+        }
+        harness.clearEvents()
+        gone.cancel()
+        let left = try await harness.event { event -> [PendingPairing]? in
+            if case .pairingChanged(_?, let pending, _, _) = event { pending } else { nil }
+        }
+        #expect(left.isEmpty)
+        #expect(harness.notices().isEmpty, "not reported as refused or expired")
+
+        // The window is still open for the next try.
+        let again = try await askToPair(code: code, name: "Again", harness: harness, port: port)
+        _ = try await request(named: "Again", harness)
+        again.cancel()
+    }
+
     @Test func fourthPendingRequestIs429() async throws {
         let harness = try Harness()
         defer { harness.stop() }
@@ -800,6 +826,54 @@ struct ViewerServerTests {
         let reason = try await harness.event { if case .stopped(let reason?) = $0 { reason } else { nil } }
         #expect(reason == "The network Loopback is no longer available")
         #expect(try await stream.waitClosed())
+        // Said just before `.stopped`, so the app can wait for the network to come back.
+        let events = harness.allEvents()
+        let lost = events.firstIndex { if case .networkLost = $0 { true } else { false } }
+        let stopped = events.firstIndex { if case .stopped(_?) = $0 { true } else { false } }
+        #expect(lost != nil && stopped != nil && lost! < stopped!)
+    }
+
+    @Test func aChangedAddressIsANetworkLoss() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        _ = try await harness.start()
+        let moved = LocalInterface(
+            id: "lo0", displayName: "Loopback", subnet: IPv4Subnet(address: "127.0.0.2", netmask: "255.255.255.255")!)
+        harness.server.interfacesChanged([moved])
+        _ = try await harness.event { if case .stopped(_?) = $0 { true } else { nil } }
+        #expect(harness.allEvents().contains { if case .networkLost = $0 { true } else { false } })
+    }
+
+    @Test func aPlainStopIsNotANetworkLoss() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        _ = try await harness.start()
+        harness.server.stop()
+        _ = try await harness.event { if case .stopped(nil) = $0 { true } else { nil } }
+        #expect(!harness.allEvents().contains { if case .networkLost = $0 { true } else { false } })
+    }
+
+    /// At quit: the server has stopped and saved by the time this returns.
+    @Test func stopAndWaitFinishesBeforeReturning() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        let stream = try await openStream(token: Self.tokenA, harness: harness, port: port)
+        try await harness.waitForViewers { $0.first { $0.id == harness.viewerA.id }?.connected == true }
+        harness.server.remove(harness.viewerB.id)
+        #expect(harness.server.stopAndWait(timeout: 5))
+        #expect(harness.allEvents().contains { if case .stopped(nil) = $0 { true } else { false } })
+        let saved = PairedViewers.load(from: harness.viewersFile)
+        #expect(saved.viewers.map(\.id) == [harness.viewerA.id], "the Remove sent before stopping is saved")
+        #expect(try await stream.waitClosed())
+        #expect(harness.server.stopAndWait(timeout: 5), "a second call returns at once")
+    }
+
+    @Test func stopAndWaitOnAServerNeverStarted() throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        #expect(harness.server.stopAndWait(timeout: 5))
+        #expect(harness.allEvents().isEmpty, "nothing ran, so nothing is reported")
     }
 
     @Test func stopClosesEverything() async throws {

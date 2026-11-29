@@ -45,6 +45,9 @@ public enum ViewerServerEvent: Sendable {
     /// seen since the window opened, for a "many wrong codes" warning.
     case pairingChanged(code: String?, pending: [PendingPairing], wrongCodes: Int, wrongAddresses: Int)
     case viewers([ViewerStatus])
+    /// Sent just before `.stopped(reason:)` when the stop is because the
+    /// chosen network went away or changed, so the app can wait for it.
+    case networkLost
     /// For the Activity log, such as "Pairing request from 10.0.1.40 expired".
     case notice(String)
 }
@@ -54,7 +57,7 @@ public enum ViewerServerEvent: Sendable {
 /// - It is created and started by the app only when the operator switches
 ///   sharing on, and serves one chosen network: the listener is bound to that
 ///   interface, and every connection must come in on it from its IPv4 subnet
-///   or from IPv6 link-local, or it is closed before a byte is read.
+///   or from IPv6 link-local, or it is closed before any request is read.
 /// - A browser pairs with the code shown on the show Mac and the operator's
 ///   Allow, and is then known by a random token kept only as a hash.
 /// - Limits: 32 connections, 20 streams, one request per connection with a
@@ -182,6 +185,20 @@ public final class ViewerServer: @unchecked Sendable {
 
     public func stop() { queue.async { self.finish(reason: nil) } }
 
+    /// For app quit only: stops as `stop()` does and waits up to `timeout`
+    /// seconds for it to finish, including its last save of the viewers
+    /// file and its `.stopped` event. True when it finished in time. Never
+    /// call it from an `events` handler, which runs on the server's queue:
+    /// it would wait for itself until the timeout.
+    public func stopAndWait(timeout: TimeInterval) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        queue.async {
+            self.finish(reason: nil)
+            done.signal()
+        }
+        return done.wait(timeout: .now() + max(0, timeout)) == .success
+    }
+
     /// Sends a finished line to every open stream and keeps it for catch-up.
     public func publish(_ line: ViewerLine) {
         queue.async {
@@ -228,11 +245,11 @@ public final class ViewerServer: @unchecked Sendable {
             guard self.listener != nil || !self.monitors.isEmpty else { return }
             let chosen = self.configuration.interface
             guard let match = available.first(where: { $0.id == chosen.id }) else {
-                self.finish(reason: "The network \(chosen.displayName) is no longer available")
+                self.finish(reason: "The network \(chosen.displayName) is no longer available", networkLost: true)
                 return
             }
             if match.subnet != chosen.subnet {
-                self.finish(reason: "The network \(chosen.displayName) changed address")
+                self.finish(reason: "The network \(chosen.displayName) changed address", networkLost: true)
             }
         }
     }
@@ -255,7 +272,7 @@ public final class ViewerServer: @unchecked Sendable {
         }
         queue.asyncAfter(deadline: .now() + 5) { [self] in
             guard current == generation, !monitors.isEmpty else { return }
-            finish(reason: "The network \(configuration.interface.displayName) is not available")
+            finish(reason: "The network \(configuration.interface.displayName) is not available", networkLost: true)
         }
     }
 
@@ -268,7 +285,7 @@ public final class ViewerServer: @unchecked Sendable {
         }
         monitorsReported.insert(index)
         if monitorsReported.count == monitors.count {
-            finish(reason: "The network \(configuration.interface.displayName) is not available")
+            finish(reason: "The network \(configuration.interface.displayName) is not available", networkLost: true)
         }
     }
 
@@ -311,7 +328,14 @@ public final class ViewerServer: @unchecked Sendable {
             guard current == generation else { return }
             switch state {
             case .ready: ready(port: made.port?.rawValue ?? port)
-            case .failed(let error), .waiting(let error): finish(reason: Self.reason(for: error, port: port))
+            case .failed(let error): finish(reason: Self.reason(for: error, port: port))
+            // Waiting means the interface can't be used just now.
+            case .waiting(let error):
+                if case NWError.posix(let code) = error, code == .EADDRINUSE {
+                    finish(reason: Self.reason(for: error, port: port))
+                } else {
+                    finish(reason: "The network \(configuration.interface.displayName) is not available", networkLost: true)
+                }
             default: break
             }
         }
@@ -358,8 +382,9 @@ public final class ViewerServer: @unchecked Sendable {
         return timer
     }
 
-    /// Closes everything and reports `.stopped` if anything was running.
-    private func finish(reason: String?) {
+    /// Closes everything and reports `.stopped` if anything was running,
+    /// after `.networkLost` when that is why.
+    private func finish(reason: String?, networkLost: Bool = false) {
         let active = listener != nil || !monitors.isEmpty || running
         generation += 1
         stopMonitors()
@@ -396,6 +421,7 @@ public final class ViewerServer: @unchecked Sendable {
             emitPairing()
         }
         guard active || reason != nil else { return }
+        if networkLost { events(.networkLost) }
         events(.stopped(reason: reason))
         emitViewers()
     }
@@ -469,7 +495,10 @@ public final class ViewerServer: @unchecked Sendable {
             guard let client = clients[id] else { return }
             switch client.phase {
             case .reading, .closing: close(id)
-            case .holding: answer(id, status: 403)
+            case .holding(let requestID):
+                pairing.withdraw(requestID)
+                emitPairing()
+                answer(id, status: 403)
             case .streaming: break
             }
         }
@@ -519,10 +548,17 @@ public final class ViewerServer: @unchecked Sendable {
         guard let client = clients.removeValue(forKey: id) else { return }
         client.deadline?.cancel()
         client.connection.cancel()
-        if case .streaming(let viewerID) = client.phase {
+        switch client.phase {
+        case .streaming(let viewerID):
             touch(viewerID)
             save()
             emitViewers()
+        case .holding(let requestID):
+            // The browser gave up waiting: there is nobody left to Allow.
+            pairing.withdraw(requestID)
+            emitPairing()
+        case .reading, .closing:
+            break
         }
     }
 

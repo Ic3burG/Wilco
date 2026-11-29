@@ -331,6 +331,28 @@ struct ViewerPairingTests {
         #expect(name("\u{0}\n") == "Browser")
     }
 
+    @Test func formatCharactersAreDropped() {
+        // Right-to-left override and friends could make a name read as something else.
+        #expect(ViewerPairing.cleanName("iPad\u{202E}gnp.exe") == "iPadgnp.exe")
+        #expect(ViewerPairing.cleanName("\u{2066}Phone\u{2069}\u{200B}\u{FEFF}") == "Phone")
+        #expect(ViewerPairing.cleanName("\u{202A}\u{202B}\u{202C}\u{202D}") == "Browser")
+    }
+
+    @Test func withdrawRemovesOnlyThatRequestAndKeepsTheWindow() {
+        var p = opened()
+        guard case .pending(let one) = p.submit(code: "K7RM2QX0", name: "One", address: "a", now: t0),
+              case .pending(let two) = p.submit(code: "K7RM2QX0", name: "Two", address: "b", now: t0)
+        else { Issue.record("expected pending"); return }
+        p.withdraw(one.id)
+        #expect(p.pending.map(\.id) == [two.id])
+        #expect(p.code == "K7RM2QX0", "the window stays open")
+        #expect(p.expire(now: t0).isEmpty, "a withdrawn request isn't reported as dropped")
+        #expect(p.decide(one.id, allow: true, token: "t", now: t0).viewer == nil, "nobody to pair")
+        #expect(p.code == "K7RM2QX0")
+        p.withdraw(UUID())
+        #expect(p.pending.map(\.id) == [two.id])
+    }
+
     @Test func savesAndLoadsRoundTrip() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "viewers-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: dir) }

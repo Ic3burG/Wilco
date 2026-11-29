@@ -128,6 +128,13 @@ public struct ViewerPairing: Sendable {
         return Decision(viewer: viewer, dropped: takeUnreported())
     }
 
+    /// The browser behind this request went away: it stops waiting for the
+    /// operator. The window stays open, and nobody is told it was dropped,
+    /// since there is no connection left to answer.
+    public mutating func withdraw(_ id: UUID) {
+        pending.removeAll { $0.id == id }
+    }
+
     /// Drops requests older than 120 s and closes the window after 300 s.
     /// Returns the IDs removed, including any already swept or cleared by
     /// `submit`, `decide`, `open` or `close`.
@@ -221,11 +228,14 @@ public struct ViewerPairing: Sendable {
         return String(out)
     }
 
-    /// Trimmed, control characters dropped, at most 64 characters and at most
+    /// Trimmed, control and format characters dropped (bidi overrides and
+    /// isolates, zero-width characters), at most 64 characters and at most
     /// 64 unicode scalars (so stacked combining marks can't pad it); empty
     /// becomes "Browser".
     public static func cleanName(_ name: String) -> String {
-        let kept = name.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+        let kept = name.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) && $0.properties.generalCategory != .format
+        }
         var text = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.count > PairedViewers.nameLimit { text = String(text.prefix(PairedViewers.nameLimit)) }
         if text.unicodeScalars.count > PairedViewers.nameLimit {
