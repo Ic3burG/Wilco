@@ -5,6 +5,14 @@ Wilco listens to your comms and, when it hears a phrase like "standby" or
 show-control system. This guide covers how that works, how to set it up, and
 how to check it before the show.
 
+```flow
+Comms channel | SM headset
+Wilco transcribes | "Lights 12 go"
+A rule matches | "go" on channel SM
+OSC message | /wilco/SM/go
+Console | fires the cue
+```
+
 - [What OSC is](#what-osc-is)
 - [How Wilco uses it](#how-wilco-uses-it)
 - [Set it up in five steps](#set-it-up-in-five-steps)
@@ -34,12 +42,8 @@ and **port**, the "phone number" the receiving app listens on.
 ## How Wilco uses it
 
 Wilco **sends** OSC and does not receive it. You can't control Wilco with
-OSC.
-
-```
- Comms channel ──▶ Wilco transcribes ──▶ a rule matches "go" ──▶ OSC message ──▶ console
-   (SM headset)      "Lights 12 go"        on channel SM           /wilco/SM/go     fires
-```
+OSC. The chain at the top of this guide shows the whole path, from a call
+on a headset to a cue on the console.
 
 Two things in Settings make this happen:
 

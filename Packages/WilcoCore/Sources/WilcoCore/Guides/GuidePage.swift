@@ -6,6 +6,13 @@ import Foundation
 /// Only the Markdown the guides use is understood: `#` headings, paragraphs,
 /// `-` and `1.` lists (with indented content), tables, fenced code, and
 /// inline code, bold, italic and links. Everything else is shown as text.
+/// A fenced block marked `flow` holds `Station | detail` lines and draws
+/// the signal chain at the top of a guide.
+///
+/// The page has a header (the title and everything before the first `##`),
+/// a contents list made from the `##` headings, and one section per
+/// heading. A list of `#anchor` links before the first `##` is left out,
+/// since the contents list replaces it.
 /// All text is escaped, links go only to `#anchors` or `https://`, and the
 /// page's content security policy lets it load and run nothing.
 public enum GuidePage {
@@ -15,6 +22,30 @@ public enum GuidePage {
     public static func html(markdown: String) -> String {
         let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         let title = lines.first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) } ?? "Wilco"
+
+        // Split at each `## ` heading, outside fenced code.
+        var preamble: [String] = []
+        var sections: [(heading: String, lines: [String])] = []
+        var inCode = false
+        for line in lines {
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") { inCode.toggle() }
+            if !inCode, line.hasPrefix("## ") {
+                sections.append((String(line.dropFirst(3)), []))
+            } else if sections.isEmpty {
+                preamble.append(line)
+            } else {
+                sections[sections.count - 1].lines.append(line)
+            }
+        }
+        let intro = preamble.filter { !$0.hasPrefix("# ") && !isContentsLink($0) }
+
+        let contents = sections.map {
+            "<li><a href=\"#\(escape(slug($0.heading)))\">\(inline($0.heading))</a></li>"
+        }.joined()
+        let body = sections.map {
+            "<section id=\"\(escape(slug($0.heading)))\"><h2>\(inline($0.heading))</h2>\n\(blocks($0.lines))</section>"
+        }.joined(separator: "\n")
+
         return """
         <!DOCTYPE html>
         <html lang="en"><head><meta charset="utf-8">
@@ -23,11 +54,26 @@ public enum GuidePage {
         <meta name="color-scheme" content="light dark">
         <title>\(escape(plain(title)))</title>
         <style>\(css)</style>
-        </head><body><main>
-        \(blocks(lines))
-        </main></body></html>
+        </head><body>
+        <header class="hero"><div class="hero-inner">
+        <p class="app">Wilco guide</p>
+        <h1>\(inline(title))</h1>
+        \(blocks(intro))
+        </div></header>
+        <div class="page">
+        <nav aria-label="Contents"><p>On this page</p><ol>\(contents)</ol></nav>
+        <main>
+        \(body)
+        </main>
+        </div>
+        </body></html>
 
         """
+    }
+
+    /// A `- [Heading](#heading)` line from a guide's own contents list.
+    private static func isContentsLink(_ line: String) -> Bool {
+        line.hasPrefix("- [") && line.hasSuffix(")") && line.contains("](#")
     }
 
     // MARK: Blocks
@@ -41,6 +87,7 @@ public enum GuidePage {
             if trimmed.isEmpty {
                 index += 1
             } else if trimmed.hasPrefix("```") {
+                let info = trimmed.dropFirst(3).trimmingCharacters(in: .whitespaces)
                 var code: [String] = []
                 index += 1
                 while index < lines.count, !lines[index].trimmingCharacters(in: .whitespaces).hasPrefix("```") {
@@ -48,7 +95,7 @@ public enum GuidePage {
                     index += 1
                 }
                 index += 1
-                out.append("<pre><code>\(escape(code.joined(separator: "\n")))</code></pre>")
+                out.append(info == "flow" ? flow(code) : "<pre><code>\(escape(code.joined(separator: "\n")))</code></pre>")
             } else if let level = headingLevel(trimmed) {
                 let text = String(trimmed.dropFirst(level + 1))
                 out.append("<h\(level) id=\"\(escape(slug(text)))\">\(inline(text))</h\(level)>")
@@ -144,7 +191,18 @@ public enum GuidePage {
         let body = rows.dropFirst().map { row in
             "<tr>" + cells(row).map { "<td>\(inline($0))</td>" }.joined() + "</tr>"
         }.joined()
-        return "<table><thead><tr>\(head)</tr></thead><tbody>\(body)</tbody></table>"
+        return "<div class=\"table\"><table><thead><tr>\(head)</tr></thead><tbody>\(body)</tbody></table></div>"
+    }
+
+    /// The signal chain: one station per `Station | detail` line, each with a
+    /// lamp. The last station is where the cue fires.
+    static func flow(_ lines: [String]) -> String {
+        let stations = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { line -> String in
+            let parts = line.split(separator: "|", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            let detail = parts.count > 1 ? "<span class=\"detail\">\(escape(parts[1]))</span>" : ""
+            return "<li><span class=\"lamp\" aria-hidden=\"true\"></span><span class=\"station\">\(escape(parts[0]))</span>\(detail)</li>"
+        }
+        return "<ol class=\"flow\">\(stations.joined())</ol>"
     }
 
     /// GitHub's heading anchors: lower case, punctuation dropped, spaces as hyphens.
@@ -223,16 +281,93 @@ public enum GuidePage {
     }
 
     private static let css = """
-    :root{--fg:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--code:#f2f2f5;--link:#0066cc}
-    @media (prefers-color-scheme:dark){:root{--fg:#f5f5f7;--muted:#a1a1a6;--line:#424245;--code:#2c2c2e;--link:#4da3ff}body{background:#1c1c1e}}
-    body{margin:0;color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
-    main{max-width:760px;margin:0 auto;padding:32px 24px 64px}
-    h1{font-size:28px;margin:0 0 12px}h2{font-size:20px;margin:36px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
-    h3{font-size:16px;margin:24px 0 6px}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
-    code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
-    pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{padding:0;background:none}
-    table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
-    th,td{text-align:left;vertical-align:top;padding:6px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
-    li{margin:4px 0}li>p{margin:4px 0}
+    :root{
+      --paper:#F5F7FA;--surface:#FFFFFF;--ink:#1B2029;--muted:#5D6675;--rule:#DCE1E8;
+      --code:#EBEEF3;--link:#2D5BD0;--standby:#E39B12;--go:#1E9E5A;--off:#C9CFD8;
+      --hero:#1B2029;--hero-ink:#F5F7FA;--hero-muted:#AEB6C3;
+      --sans:"Avenir Next","Avenir",-apple-system,BlinkMacSystemFont,sans-serif;
+      --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    }
+    @media (prefers-color-scheme:dark){:root{
+      --paper:#15191F;--surface:#1D222B;--ink:#E6E9EE;--muted:#9AA3B2;--rule:#2C333E;
+      --code:#232A35;--link:#86A8FF;--standby:#F0B33A;--go:#3CC47C;--off:#3A424F;
+      --hero:#0F1217;--hero-ink:#E6E9EE;--hero-muted:#8C95A4;
+    }}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:24px}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+    a{color:var(--link);text-decoration:none;border-radius:3px}
+    a:hover{text-decoration:underline;text-underline-offset:3px}
+    a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+    strong{font-weight:600}
+
+    .hero{background:var(--hero);color:var(--hero-ink);border-bottom:1px solid var(--rule)}
+    .hero-inner{max-width:1100px;margin:0 auto;padding:56px 32px 48px}
+    .hero .app{margin:0 0 8px;color:var(--hero-muted);font-weight:500;font-size:15px;letter-spacing:.01em}
+    .hero h1{margin:0 0 16px;font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+    .hero p{max-width:62ch;font-size:18px;line-height:1.55;color:var(--hero-muted)}
+    .hero strong{color:var(--hero-ink)}
+
+    .flow{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;position:relative}
+    .flow::before{content:"";position:absolute;left:10%;right:10%;top:9px;height:2px;background:linear-gradient(90deg,var(--standby),var(--go));opacity:.45}
+    .flow li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+    .lamp{width:20px;height:20px;border-radius:50%;background:var(--standby);box-shadow:0 0 0 4px var(--hero),0 0 16px 2px rgba(227,155,18,.55);margin-bottom:10px;animation:lamp .6s ease-in-out .2s}
+    .flow li:last-child .lamp{background:var(--go);box-shadow:0 0 0 4px var(--hero),0 0 20px 4px rgba(30,158,90,.65)}
+    .flow li:nth-child(2) .lamp{animation-delay:.5s}.flow li:nth-child(3) .lamp{animation-delay:.8s}
+    .flow li:nth-child(4) .lamp{animation-delay:1.1s}.flow li:nth-child(5) .lamp{animation-delay:1.5s;animation-duration:.9s}
+    @keyframes lamp{40%{transform:scale(1.3);filter:brightness(1.35)}}
+    .station{font-weight:600;font-size:15px;color:var(--hero-ink)}
+    .detail{font:13px/1.4 var(--mono);color:var(--hero-muted)}
+
+    .page{max-width:1100px;margin:0 auto;padding:40px 32px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+    nav{position:sticky;top:24px;align-self:start;font-size:14px}
+    nav p{margin:0 0 10px;color:var(--muted);font-weight:600}
+    nav ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
+    nav li a{display:block;padding:5px 0 5px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--muted)}
+    nav li a:hover{color:var(--ink);text-decoration:none;border-left-color:var(--off)}
+    main{max-width:68ch}
+
+    section{padding:8px 0 24px}
+    section+section{border-top:1px solid var(--rule);padding-top:32px}
+    h2{font-size:25px;line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.005em}
+    section:target h2{color:var(--link)}
+    h3{font-size:19px;line-height:1.3;font-weight:600;margin:28px 0 8px}
+    p{margin:0 0 14px}
+    ul,ol{margin:0 0 16px;padding-left:22px}
+    li{margin:6px 0}
+    li>p{margin:0 0 8px}
+    ul li::marker{color:var(--muted)}
+
+    main ol{list-style:none;padding-left:0;counter-reset:step}
+    main ol>li{counter-increment:step;position:relative;padding-left:44px;margin:14px 0}
+    main ol>li::before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+      background:var(--surface);border:2px solid var(--go);color:var(--ink);font-weight:700;font-size:14px;
+      display:flex;align-items:center;justify-content:center}
+
+    code{font:.86em var(--mono);background:var(--code);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+    pre{background:var(--hero);color:var(--hero-ink);padding:14px 16px;border-radius:10px;overflow-x:auto;margin:12px 0 16px}
+    pre code{background:none;padding:0;color:inherit;font-size:14px}
+
+    .table{overflow-x:auto;margin:8px 0 20px;background:var(--surface);border:1px solid var(--rule);border-radius:10px}
+    table{border-collapse:collapse;width:100%;font-size:15px}
+    th,td{text-align:left;vertical-align:top;padding:10px 14px}
+    th{font-weight:600;color:var(--muted);font-size:14px;border-bottom:1px solid var(--rule)}
+    tbody tr+tr td{border-top:1px solid var(--rule)}
+    td:first-child{font-weight:600;white-space:nowrap}
+
+    @media (max-width:860px){
+      .page{grid-template-columns:1fr;gap:24px;padding:28px 20px 72px}
+      nav{position:static}
+      nav ol{display:flex;flex-wrap:wrap;gap:4px 16px;border:0}
+      nav li a{padding:2px 0;border:0;margin:0}
+      .hero-inner{padding:40px 20px 36px}
+      .hero h1{font-size:32px}
+      .flow{grid-template-columns:1fr;gap:14px}
+      .flow::before{left:9px;right:auto;top:10px;bottom:10px;width:2px;height:auto;background:linear-gradient(180deg,var(--standby),var(--go))}
+      .flow li{flex-direction:row;align-items:baseline;text-align:left;gap:12px}
+      .lamp{flex:none;margin:0;align-self:center}
+      td:first-child{white-space:normal}
+    }
+    @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.lamp{animation:none}}
     """
 }

@@ -4,56 +4,137 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Using OSC with Wilco</title>
-<style>:root{--fg:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--code:#f2f2f5;--link:#0066cc}
-@media (prefers-color-scheme:dark){:root{--fg:#f5f5f7;--muted:#a1a1a6;--line:#424245;--code:#2c2c2e;--link:#4da3ff}body{background:#1c1c1e}}
-body{margin:0;color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 24px 64px}
-h1{font-size:28px;margin:0 0 12px}h2{font-size:20px;margin:36px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
-h3{font-size:16px;margin:24px 0 6px}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
-code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
-pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{padding:0;background:none}
-table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
-th,td{text-align:left;vertical-align:top;padding:6px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
-li{margin:4px 0}li>p{margin:4px 0}</style>
-</head><body><main>
-<h1 id="using-osc-with-wilco">Using OSC with Wilco</h1>
+<style>:root{
+  --paper:#F5F7FA;--surface:#FFFFFF;--ink:#1B2029;--muted:#5D6675;--rule:#DCE1E8;
+  --code:#EBEEF3;--link:#2D5BD0;--standby:#E39B12;--go:#1E9E5A;--off:#C9CFD8;
+  --hero:#1B2029;--hero-ink:#F5F7FA;--hero-muted:#AEB6C3;
+  --sans:"Avenir Next","Avenir",-apple-system,BlinkMacSystemFont,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#15191F;--surface:#1D222B;--ink:#E6E9EE;--muted:#9AA3B2;--rule:#2C333E;
+  --code:#232A35;--link:#86A8FF;--standby:#F0B33A;--go:#3CC47C;--off:#3A424F;
+  --hero:#0F1217;--hero-ink:#E6E9EE;--hero-muted:#8C95A4;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--link);text-decoration:none;border-radius:3px}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+strong{font-weight:600}
+
+.hero{background:var(--hero);color:var(--hero-ink);border-bottom:1px solid var(--rule)}
+.hero-inner{max-width:1100px;margin:0 auto;padding:56px 32px 48px}
+.hero .app{margin:0 0 8px;color:var(--hero-muted);font-weight:500;font-size:15px;letter-spacing:.01em}
+.hero h1{margin:0 0 16px;font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.hero p{max-width:62ch;font-size:18px;line-height:1.55;color:var(--hero-muted)}
+.hero strong{color:var(--hero-ink)}
+
+.flow{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;position:relative}
+.flow::before{content:"";position:absolute;left:10%;right:10%;top:9px;height:2px;background:linear-gradient(90deg,var(--standby),var(--go));opacity:.45}
+.flow li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.lamp{width:20px;height:20px;border-radius:50%;background:var(--standby);box-shadow:0 0 0 4px var(--hero),0 0 16px 2px rgba(227,155,18,.55);margin-bottom:10px;animation:lamp .6s ease-in-out .2s}
+.flow li:last-child .lamp{background:var(--go);box-shadow:0 0 0 4px var(--hero),0 0 20px 4px rgba(30,158,90,.65)}
+.flow li:nth-child(2) .lamp{animation-delay:.5s}.flow li:nth-child(3) .lamp{animation-delay:.8s}
+.flow li:nth-child(4) .lamp{animation-delay:1.1s}.flow li:nth-child(5) .lamp{animation-delay:1.5s;animation-duration:.9s}
+@keyframes lamp{40%{transform:scale(1.3);filter:brightness(1.35)}}
+.station{font-weight:600;font-size:15px;color:var(--hero-ink)}
+.detail{font:13px/1.4 var(--mono);color:var(--hero-muted)}
+
+.page{max-width:1100px;margin:0 auto;padding:40px 32px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+nav{position:sticky;top:24px;align-self:start;font-size:14px}
+nav p{margin:0 0 10px;color:var(--muted);font-weight:600}
+nav ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
+nav li a{display:block;padding:5px 0 5px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--muted)}
+nav li a:hover{color:var(--ink);text-decoration:none;border-left-color:var(--off)}
+main{max-width:68ch}
+
+section{padding:8px 0 24px}
+section+section{border-top:1px solid var(--rule);padding-top:32px}
+h2{font-size:25px;line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.005em}
+section:target h2{color:var(--link)}
+h3{font-size:19px;line-height:1.3;font-weight:600;margin:28px 0 8px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 16px;padding-left:22px}
+li{margin:6px 0}
+li>p{margin:0 0 8px}
+ul li::marker{color:var(--muted)}
+
+main ol{list-style:none;padding-left:0;counter-reset:step}
+main ol>li{counter-increment:step;position:relative;padding-left:44px;margin:14px 0}
+main ol>li::before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+  background:var(--surface);border:2px solid var(--go);color:var(--ink);font-weight:700;font-size:14px;
+  display:flex;align-items:center;justify-content:center}
+
+code{font:.86em var(--mono);background:var(--code);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--hero);color:var(--hero-ink);padding:14px 16px;border-radius:10px;overflow-x:auto;margin:12px 0 16px}
+pre code{background:none;padding:0;color:inherit;font-size:14px}
+
+.table{overflow-x:auto;margin:8px 0 20px;background:var(--surface);border:1px solid var(--rule);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px}
+th{font-weight:600;color:var(--muted);font-size:14px;border-bottom:1px solid var(--rule)}
+tbody tr+tr td{border-top:1px solid var(--rule)}
+td:first-child{font-weight:600;white-space:nowrap}
+
+@media (max-width:860px){
+  .page{grid-template-columns:1fr;gap:24px;padding:28px 20px 72px}
+  nav{position:static}
+  nav ol{display:flex;flex-wrap:wrap;gap:4px 16px;border:0}
+  nav li a{padding:2px 0;border:0;margin:0}
+  .hero-inner{padding:40px 20px 36px}
+  .hero h1{font-size:32px}
+  .flow{grid-template-columns:1fr;gap:14px}
+  .flow::before{left:9px;right:auto;top:10px;bottom:10px;width:2px;height:auto;background:linear-gradient(180deg,var(--standby),var(--go))}
+  .flow li{flex-direction:row;align-items:baseline;text-align:left;gap:12px}
+  .lamp{flex:none;margin:0;align-self:center}
+  td:first-child{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.lamp{animation:none}}</style>
+</head><body>
+<header class="hero"><div class="hero-inner">
+<p class="app">Wilco guide</p>
+<h1>Using OSC with Wilco</h1>
 <p>Wilco listens to your comms and, when it hears a phrase like &quot;standby&quot; or &quot;go&quot;, can send an <strong>OSC message</strong> to a console, playback machine or show-control system. This guide covers how that works, how to set it up, and how to check it before the show.</p>
-<ul><li><a href="#what-osc-is">What OSC is</a></li><li><a href="#how-wilco-uses-it">How Wilco uses it</a></li><li><a href="#set-it-up-in-five-steps">Set it up in five steps</a></li><li><a href="#destinations">Destinations</a></li><li><a href="#rules">Rules</a></li><li><a href="#addresses-and-arguments">Addresses and arguments</a></li><li><a href="#placeholders">Placeholders</a></li><li><a href="#testing-before-the-show">Testing before the show</a></li><li><a href="#examples">Examples</a></li><li><a href="#safety">Safety</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#technical-reference">Technical reference</a></li></ul>
-<h2 id="what-osc-is">What OSC is</h2>
+<ol class="flow"><li><span class="lamp" aria-hidden="true"></span><span class="station">Comms channel</span><span class="detail">SM headset</span></li><li><span class="lamp" aria-hidden="true"></span><span class="station">Wilco transcribes</span><span class="detail">&quot;Lights 12 go&quot;</span></li><li><span class="lamp" aria-hidden="true"></span><span class="station">A rule matches</span><span class="detail">&quot;go&quot; on channel SM</span></li><li><span class="lamp" aria-hidden="true"></span><span class="station">OSC message</span><span class="detail">/wilco/SM/go</span></li><li><span class="lamp" aria-hidden="true"></span><span class="station">Console</span><span class="detail">fires the cue</span></li></ol>
+</div></header>
+<div class="page">
+<nav aria-label="Contents"><p>On this page</p><ol><li><a href="#what-osc-is">What OSC is</a></li><li><a href="#how-wilco-uses-it">How Wilco uses it</a></li><li><a href="#set-it-up-in-five-steps">Set it up in five steps</a></li><li><a href="#destinations">Destinations</a></li><li><a href="#rules">Rules</a></li><li><a href="#addresses-and-arguments">Addresses and arguments</a></li><li><a href="#placeholders">Placeholders</a></li><li><a href="#testing-before-the-show">Testing before the show</a></li><li><a href="#examples">Examples</a></li><li><a href="#safety">Safety</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#technical-reference">Technical reference</a></li></ol></nav>
+<main>
+<section id="what-osc-is"><h2>What OSC is</h2>
 <p>Open Sound Control (OSC) is a simple network message format that a lot of show gear understands: lighting and sound consoles, QLab, media servers, TouchDesigner, Companion and others. A message has:</p>
 <ul><li>an <strong>address</strong>, which looks like a file path, such as <code>/wilco/SM/go</code></li><li>zero or more <strong>arguments</strong>: numbers, text or true/false, such as <code>&quot;Go&quot;</code> or <code>1</code></li></ul>
-<p>The message goes over the network to the receiving machine&#39;s <strong>IP address</strong> and <strong>port</strong>, the &quot;phone number&quot; the receiving app listens on.</p>
-<h2 id="how-wilco-uses-it">How Wilco uses it</h2>
-<p>Wilco <strong>sends</strong> OSC and does not receive it. You can&#39;t control Wilco with OSC.</p>
-<pre><code> Comms channel ──▶ Wilco transcribes ──▶ a rule matches &quot;go&quot; ──▶ OSC message ──▶ console
-   (SM headset)      &quot;Lights 12 go&quot;        on channel SM           /wilco/SM/go     fires</code></pre>
+<p>The message goes over the network to the receiving machine&#39;s <strong>IP address</strong> and <strong>port</strong>, the &quot;phone number&quot; the receiving app listens on.</p></section>
+<section id="how-wilco-uses-it"><h2>How Wilco uses it</h2>
+<p>Wilco <strong>sends</strong> OSC and does not receive it. You can&#39;t control Wilco with OSC. The chain at the top of this guide shows the whole path, from a call on a headset to a cue on the console.</p>
 <p>Two things in Settings make this happen:</p>
 <ol><li>A <strong>destination</strong> (Settings › Destinations): where messages go, meaning host, port and transport.</li><li>A <strong>rule</strong> (Settings › Rules &amp; Highlights): which phrases to listen for, on which channels, and which actions to perform. An <strong>OSC Message</strong> action names a destination, an address and arguments.</li></ol>
-<p>A rule fires on <strong>finished lines</strong> only, not on the words that appear while someone is still talking. Expect a short delay after the caller stops speaking.</p>
-<h2 id="set-it-up-in-five-steps">Set it up in five steps</h2>
-<ol><li><strong>Find out what the receiver expects.</strong> In the console&#39;s or app&#39;s OSC settings, note its IP address, its OSC input port, whether it uses UDP or TCP, and the address it wants for the action you&#39;re after (its manual lists these). If it&#39;s on the same Mac as Wilco, the host is <code>127.0.0.1</code>.</li><li><strong>Add a destination.</strong> Open Settings › Destinations, click <strong>Add Destination</strong>, and fill in <strong>Name</strong>, <strong>Host</strong>, <strong>Port</strong> and <strong>Transport</strong>. Leave <strong>Enabled</strong> on.</li><li><strong>Add a rule.</strong> In Settings › Rules &amp; Highlights, click <strong>+</strong> › <strong>New Rule</strong>. Name it, add phrases under <strong>Listen For</strong> (for example <code>standby</code>), and choose the channels it listens to.</li><li><strong>Add an OSC action.</strong> Under <strong>Actions</strong>, choose <strong>Add Action</strong> › <strong>OSC Message</strong>. Pick the destination, then set the <strong>Address</strong> and arguments (see below).</li><li><strong>Test it.</strong> Click <strong>Test Rule</strong>. The message goes out straight away with a sample line, and the result shows in <strong>Activity</strong> in the sidebar.</li></ol>
-<h2 id="destinations">Destinations</h2>
-<table><thead><tr><th>Field</th><th>What to put</th></tr></thead><tbody><tr><td>Name</td><td>Anything you like, such as &quot;Lighting desk&quot;. It shows in Activity.</td></tr><tr><td>Host</td><td>The receiver&#39;s IP address (<code>192.168.1.20</code>), a name (<code>lx-desk.local</code>), or <code>127.0.0.1</code> for the same Mac.</td></tr><tr><td>Port</td><td>The receiver&#39;s OSC input port. New destinations start at 8000.</td></tr><tr><td>Transport</td><td><strong>UDP</strong> suits most gear. Use <strong>TCP (length-prefixed)</strong> for receivers that want OSC 1.0 over TCP, or <strong>TCP (SLIP)</strong> for OSC 1.1 over TCP. Match whatever the receiver is set to.</td></tr><tr><td>Enabled</td><td>Off stops sending to this destination without deleting it.</td></tr></tbody></table>
+<p>A rule fires on <strong>finished lines</strong> only, not on the words that appear while someone is still talking. Expect a short delay after the caller stops speaking.</p></section>
+<section id="set-it-up-in-five-steps"><h2>Set it up in five steps</h2>
+<ol><li><strong>Find out what the receiver expects.</strong> In the console&#39;s or app&#39;s OSC settings, note its IP address, its OSC input port, whether it uses UDP or TCP, and the address it wants for the action you&#39;re after (its manual lists these). If it&#39;s on the same Mac as Wilco, the host is <code>127.0.0.1</code>.</li><li><strong>Add a destination.</strong> Open Settings › Destinations, click <strong>Add Destination</strong>, and fill in <strong>Name</strong>, <strong>Host</strong>, <strong>Port</strong> and <strong>Transport</strong>. Leave <strong>Enabled</strong> on.</li><li><strong>Add a rule.</strong> In Settings › Rules &amp; Highlights, click <strong>+</strong> › <strong>New Rule</strong>. Name it, add phrases under <strong>Listen For</strong> (for example <code>standby</code>), and choose the channels it listens to.</li><li><strong>Add an OSC action.</strong> Under <strong>Actions</strong>, choose <strong>Add Action</strong> › <strong>OSC Message</strong>. Pick the destination, then set the <strong>Address</strong> and arguments (see below).</li><li><strong>Test it.</strong> Click <strong>Test Rule</strong>. The message goes out straight away with a sample line, and the result shows in <strong>Activity</strong> in the sidebar.</li></ol></section>
+<section id="destinations"><h2>Destinations</h2>
+<div class="table"><table><thead><tr><th>Field</th><th>What to put</th></tr></thead><tbody><tr><td>Name</td><td>Anything you like, such as &quot;Lighting desk&quot;. It shows in Activity.</td></tr><tr><td>Host</td><td>The receiver&#39;s IP address (<code>192.168.1.20</code>), a name (<code>lx-desk.local</code>), or <code>127.0.0.1</code> for the same Mac.</td></tr><tr><td>Port</td><td>The receiver&#39;s OSC input port. New destinations start at 8000.</td></tr><tr><td>Transport</td><td><strong>UDP</strong> suits most gear. Use <strong>TCP (length-prefixed)</strong> for receivers that want OSC 1.0 over TCP, or <strong>TCP (SLIP)</strong> for OSC 1.1 over TCP. Match whatever the receiver is set to.</td></tr><tr><td>Enabled</td><td>Off stops sending to this destination without deleting it.</td></tr></tbody></table></div>
 <p>Add a destination for each machine you send to. One rule can send to several destinations by adding one OSC action for each.</p>
-<p>If you remove a destination, rules that pointed at it report an error in Activity until you pick another destination.</p>
-<h2 id="rules">Rules</h2>
-<table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody><tr><td>Listen For</td><td>The phrases to match. Matching is on whole words and ignores case and punctuation, so &quot;Stand by&quot; and &quot;standby&quot; match each other.</td></tr><tr><td>Match</td><td><strong>Contains any phrase</strong> (the usual choice), <strong>Contains all phrases</strong>, <strong>Starts with</strong>, or <strong>Matches regular expression</strong>.</td></tr><tr><td>Channels</td><td>Which comms channels the rule listens to. With none ticked, it listens to every channel. Listen only to the caller (for example the Stage Manager) so other channels can&#39;t fire cues by accident.</td></tr><tr><td>Cooldown</td><td>Seconds before the rule can fire again. Rules made with <strong>New Rule</strong> start at 3 s, but a rule from an imported or older show can be at 0 s. It stops &quot;go… go&quot; across two lines from firing the cue twice.</td></tr><tr><td>Actions</td><td>What to do when it matches. A rule can have several actions: OSC, MIDI, webhook, notification or a cue marker.</td></tr></tbody></table>
-<p>Wilco also passes each rule&#39;s phrases to the speech engine as vocabulary, so it listens harder for them.</p>
-<h2 id="addresses-and-arguments">Addresses and arguments</h2>
+<p>If you remove a destination, rules that pointed at it report an error in Activity until you pick another destination.</p></section>
+<section id="rules"><h2>Rules</h2>
+<div class="table"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody><tr><td>Listen For</td><td>The phrases to match. Matching is on whole words and ignores case and punctuation, so &quot;Stand by&quot; and &quot;standby&quot; match each other.</td></tr><tr><td>Match</td><td><strong>Contains any phrase</strong> (the usual choice), <strong>Contains all phrases</strong>, <strong>Starts with</strong>, or <strong>Matches regular expression</strong>.</td></tr><tr><td>Channels</td><td>Which comms channels the rule listens to. With none ticked, it listens to every channel. Listen only to the caller (for example the Stage Manager) so other channels can&#39;t fire cues by accident.</td></tr><tr><td>Cooldown</td><td>Seconds before the rule can fire again. Rules made with <strong>New Rule</strong> start at 3 s, but a rule from an imported or older show can be at 0 s. It stops &quot;go… go&quot; across two lines from firing the cue twice.</td></tr><tr><td>Actions</td><td>What to do when it matches. A rule can have several actions: OSC, MIDI, webhook, notification or a cue marker.</td></tr></tbody></table></div>
+<p>Wilco also passes each rule&#39;s phrases to the speech engine as vocabulary, so it listens harder for them.</p></section>
+<section id="addresses-and-arguments"><h2>Addresses and arguments</h2>
 <p><strong>Address.</strong> Type the address the receiver expects, such as <code>/cue/5/start</code> or <code>/wilco/{channel}/go</code>. If you leave out the leading <code>/</code>, Wilco adds it. The address can include <a href="#placeholders">placeholders</a>.</p>
 <p><strong>Arguments.</strong> Click <strong>Add Argument</strong> for each value. Each one has a type:</p>
-<table><thead><tr><th>Type</th><th>OSC tag</th><th>Example</th></tr></thead><tbody><tr><td>String</td><td><code>s</code></td><td><code>{text}</code> sends the line that was heard</td></tr><tr><td>Int</td><td><code>i</code></td><td><code>1</code></td></tr><tr><td>Float</td><td><code>f</code></td><td><code>0.5</code></td></tr><tr><td>Bool</td><td><code>T</code> / <code>F</code></td><td>true or false</td></tr></tbody></table>
+<div class="table"><table><thead><tr><th>Type</th><th>OSC tag</th><th>Example</th></tr></thead><tbody><tr><td>String</td><td><code>s</code></td><td><code>{text}</code> sends the line that was heard</td></tr><tr><td>Int</td><td><code>i</code></td><td><code>1</code></td></tr><tr><td>Float</td><td><code>f</code></td><td><code>0.5</code></td></tr><tr><td>Bool</td><td><code>T</code> / <code>F</code></td><td>true or false</td></tr></tbody></table></div>
 <p>Placeholders work in <strong>string</strong> arguments only. Number and true/false arguments are sent as you typed them.</p>
-<p>Many receivers want no arguments at all for a &quot;go&quot;. In that case remove the default <code>{text}</code> argument.</p>
-<h2 id="placeholders">Placeholders</h2>
-<table><thead><tr><th>Placeholder</th><th>Becomes</th><th>Example</th></tr></thead><tbody><tr><td><code>{text}</code></td><td>The whole line that was heard</td><td><code>Lights 12 go</code></td></tr><tr><td><code>{channel}</code></td><td>The channel&#39;s name</td><td><code>SM</code></td></tr><tr><td><code>{keyword}</code></td><td>The first phrase that matched</td><td><code>go</code></td></tr><tr><td><code>{rule}</code></td><td>The rule&#39;s name</td><td><code>LX Go</code></td></tr><tr><td><code>{time}</code></td><td>Time of day, <code>HH:mm:ss</code></td><td><code>19:42:07</code></td></tr><tr><td><code>{offset}</code></td><td>Time since capture started, <code>H:MM:SS</code></td><td><code>0:12:48</code></td></tr></tbody></table>
+<p>Many receivers want no arguments at all for a &quot;go&quot;. In that case remove the default <code>{text}</code> argument.</p></section>
+<section id="placeholders"><h2>Placeholders</h2>
+<div class="table"><table><thead><tr><th>Placeholder</th><th>Becomes</th><th>Example</th></tr></thead><tbody><tr><td><code>{text}</code></td><td>The whole line that was heard</td><td><code>Lights 12 go</code></td></tr><tr><td><code>{channel}</code></td><td>The channel&#39;s name</td><td><code>SM</code></td></tr><tr><td><code>{keyword}</code></td><td>The first phrase that matched</td><td><code>go</code></td></tr><tr><td><code>{rule}</code></td><td>The rule&#39;s name</td><td><code>LX Go</code></td></tr><tr><td><code>{time}</code></td><td>Time of day, <code>HH:mm:ss</code></td><td><code>19:42:07</code></td></tr><tr><td><code>{offset}</code></td><td>Time since capture started, <code>H:MM:SS</code></td><td><code>0:12:48</code></td></tr></tbody></table></div>
 <p><strong>In addresses, Wilco makes spoken text safe.</strong> OSC treats <code>/ * ? [ ] { } ,</code> as separators and wildcards, so a spoken word in an address could otherwise reach many commands at once. In placeholder values those characters, plus <code>#</code>, spaces and control characters, become <code>_</code>. A channel called <code>Stage Manager</code> therefore becomes <code>/wilco/Stage_Manager/go</code>. Short channel names without spaces are easiest to work with on the receiving end.</p>
-<p>Wilco doesn&#39;t pick numbers out of speech. &quot;Lights 12 go&quot; fires the same address as &quot;Lights go&quot;. To fire a particular cue, put its number in the address (<code>/cue/12/start</code>) or use the receiver&#39;s own &quot;go&quot; command, which fires whatever is standing by.</p>
-<h2 id="testing-before-the-show">Testing before the show</h2>
+<p>Wilco doesn&#39;t pick numbers out of speech. &quot;Lights 12 go&quot; fires the same address as &quot;Lights go&quot;. To fire a particular cue, put its number in the address (<code>/cue/12/start</code>) or use the receiver&#39;s own &quot;go&quot; command, which fires whatever is standing by.</p></section>
+<section id="testing-before-the-show"><h2>Testing before the show</h2>
 <ol><li><strong>Test Rule</strong> in the rule&#39;s settings sends the message now, with a sample line such as <code>standby (test from Wilco)</code>. It doesn&#39;t need anyone to speak or capture to be running. While you&#39;re there, check the rule&#39;s <strong>Cooldown</strong> isn&#39;t 0 s.</li><li><strong>Activity</strong> in the main window sidebar lists every message sent, for example <code>OSC /wilco/SM/go → Lighting desk</code>, and every failure with its reason.</li><li><p><strong>See what arrives.</strong> Most consoles have an OSC log or diagnostics window. On a Mac, a free OSC monitor app shows each incoming address and argument. In a pinch, run this in Terminal on the receiving Mac to see raw UDP packets arrive on port 8000 (Ctrl-C to stop):</p>
 <pre><code>nc -ul 8000</code></pre></li><li><strong>Do a spoken test</strong> on the real channel with capture running: say the phrase into the headset and watch for the line in the transcript, then the entry in Activity.</li></ol>
-<p>Do the test with the receiver in a safe state (blind/preview mode, or a test cue list) so a test &quot;go&quot; doesn&#39;t run a real cue.</p>
-<h2 id="examples">Examples</h2>
+<p>Do the test with the receiver in a safe state (blind/preview mode, or a test cue list) so a test &quot;go&quot; doesn&#39;t run a real cue.</p></section>
+<section id="examples"><h2>Examples</h2>
 <p>These show the pattern. Check your receiver&#39;s manual for its exact addresses, port and transport, because they differ between products and versions.</p>
 <h3 id="watch-calls-on-another-screen">Watch calls on another screen</h3>
 <p>Send every standby and go, with the caller&#39;s words, to a display app such as TouchDesigner, Companion or a custom dashboard.</p>
@@ -64,13 +145,15 @@ li{margin:4px 0}li>p{margin:4px 0}</style>
 <h3 id="fire-a-specific-cue">Fire a specific cue</h3>
 <ul><li>Rule <em>Preshow</em>: phrase <code>house to half</code></li><li>Address: the command for that one cue, for example <code>/cue/1/start</code> in QLab; no arguments</li></ul>
 <h3 id="drop-a-marker-on-a-lighting-console">Drop a marker on a lighting console</h3>
-<p>Use a console command that records or tags a moment rather than firing a cue, if it has one. It&#39;s a lower-risk way to try Wilco on a real show.</p>
-<h2 id="safety">Safety</h2>
+<p>Use a console command that records or tags a moment rather than firing a cue, if it has one. It&#39;s a lower-risk way to try Wilco on a real show.</p></section>
+<section id="safety"><h2>Safety</h2>
 <p>Wilco hears private comms and can fire real cues, so it&#39;s cautious by default:</p>
-<ul><li><strong>Imported shows arrive with remote OSC turned off.</strong> When you import a <code>.wilco</code> show or configuration from someone else, any rule that sends OSC to a host <em>outside your local network</em> is switched off, and Wilco tells you which ones. Turn them back on in Settings › Rules &amp; Highlights once you&#39;ve checked them. Local addresses (<code>127.0.0.1</code>, <code>10.x</code>, <code>172.16–31.x</code>, <code>192.168.x</code>, <code>169.254.x</code>, <code>.local</code> names and single-word host names) stay on.</li><li><strong>Spoken text can&#39;t change an address&#39;s meaning.</strong> Wildcards and separators in placeholder values are replaced, as described above.</li><li><strong>Wilco doesn&#39;t receive OSC.</strong> Nothing on the network can drive it this way.</li><li><strong>Scope and cooldown are your safety net.</strong> Listen only to the caller&#39;s channel, use distinctive phrases (&quot;sound go&quot; rather than &quot;go&quot;), and keep a cooldown of a few seconds on every cue rule. Check this on shows you import, since their rules can have none. Speech recognition makes mistakes, so a human should stay ready to take over on the console.</li></ul>
-<h2 id="troubleshooting">Troubleshooting</h2>
-<table><thead><tr><th>Symptom</th><th>Check</th></tr></thead><tbody><tr><td>Nothing in Activity when someone speaks</td><td>Is capture running, and does the line show in the transcript? Is the rule <strong>Enabled</strong>? Does it listen to that channel? Does the phrase match what was transcribed? A cooldown may still be running.</td></tr><tr><td>Activity says the message was sent, but the receiver does nothing</td><td>Host, port and transport must match the receiver. Check that its OSC input is turned on and the address is exactly what it expects (case matters). Check the receiving Mac&#39;s firewall. UDP doesn&#39;t report delivery, so &quot;sent&quot; only means it left Wilco.</td></tr><tr><td>&quot;No response from host:port&quot;</td><td>A TCP destination couldn&#39;t connect within 2 seconds. Is the receiver on and listening on TCP at that port?</td></tr><tr><td>&quot;OSC destination no longer exists&quot;</td><td>The destination was removed. Pick another in the rule&#39;s OSC action.</td></tr><tr><td>A rule fires twice for one call</td><td>Raise the cooldown.</td></tr><tr><td>Rules from an imported show don&#39;t fire</td><td>They may have arrived switched off (see <a href="#safety">Safety</a>).</td></tr><tr><td>The channel name looks wrong in the address</td><td>Spaces and symbols become <code>_</code>. Rename the channel, or type the name directly in the address.</td></tr></tbody></table>
-<h2 id="technical-reference">Technical reference</h2>
+<ul><li><strong>Imported shows arrive with remote OSC turned off.</strong> When you import a <code>.wilco</code> show or configuration from someone else, any rule that sends OSC to a host <em>outside your local network</em> is switched off, and Wilco tells you which ones. Turn them back on in Settings › Rules &amp; Highlights once you&#39;ve checked them. Local addresses (<code>127.0.0.1</code>, <code>10.x</code>, <code>172.16–31.x</code>, <code>192.168.x</code>, <code>169.254.x</code>, <code>.local</code> names and single-word host names) stay on.</li><li><strong>Spoken text can&#39;t change an address&#39;s meaning.</strong> Wildcards and separators in placeholder values are replaced, as described above.</li><li><strong>Wilco doesn&#39;t receive OSC.</strong> Nothing on the network can drive it this way.</li><li><strong>Scope and cooldown are your safety net.</strong> Listen only to the caller&#39;s channel, use distinctive phrases (&quot;sound go&quot; rather than &quot;go&quot;), and keep a cooldown of a few seconds on every cue rule. Check this on shows you import, since their rules can have none. Speech recognition makes mistakes, so a human should stay ready to take over on the console.</li></ul></section>
+<section id="troubleshooting"><h2>Troubleshooting</h2>
+<div class="table"><table><thead><tr><th>Symptom</th><th>Check</th></tr></thead><tbody><tr><td>Nothing in Activity when someone speaks</td><td>Is capture running, and does the line show in the transcript? Is the rule <strong>Enabled</strong>? Does it listen to that channel? Does the phrase match what was transcribed? A cooldown may still be running.</td></tr><tr><td>Activity says the message was sent, but the receiver does nothing</td><td>Host, port and transport must match the receiver. Check that its OSC input is turned on and the address is exactly what it expects (case matters). Check the receiving Mac&#39;s firewall. UDP doesn&#39;t report delivery, so &quot;sent&quot; only means it left Wilco.</td></tr><tr><td>&quot;No response from host:port&quot;</td><td>A TCP destination couldn&#39;t connect within 2 seconds. Is the receiver on and listening on TCP at that port?</td></tr><tr><td>&quot;OSC destination no longer exists&quot;</td><td>The destination was removed. Pick another in the rule&#39;s OSC action.</td></tr><tr><td>A rule fires twice for one call</td><td>Raise the cooldown.</td></tr><tr><td>Rules from an imported show don&#39;t fire</td><td>They may have arrived switched off (see <a href="#safety">Safety</a>).</td></tr><tr><td>The channel name looks wrong in the address</td><td>Spaces and symbols become <code>_</code>. Rename the channel, or type the name directly in the address.</td></tr></tbody></table></div></section>
+<section id="technical-reference"><h2>Technical reference</h2>
 <p>For people writing their own receiver:</p>
-<ul><li><strong>Format:</strong> OSC 1.0. Address and type tags padded to 4 bytes; type tags <code>i</code> (int32), <code>f</code> (float32), <code>s</code> (string), <code>T</code>/<code>F</code> (bool, no data); numbers big-endian; strings NUL-terminated and padded to 4 bytes. One message per packet; no bundles.</li><li><strong>UDP:</strong> one datagram per message.</li><li><strong>TCP (length-prefixed):</strong> each packet is preceded by its length as a 4-byte big-endian integer (OSC 1.0 streams).</li><li><strong>TCP (SLIP):</strong> double-END SLIP framing (OSC 1.1): <code>0xC0</code>, the packet with <code>0xC0</code> escaped as <code>0xDB 0xDC</code> and <code>0xDB</code> as <code>0xDB 0xDD</code>, then <code>0xC0</code>.</li><li><strong>Connections:</strong> Wilco keeps one connection per destination open between messages and reconnects after a failure. A TCP send not done within 2 seconds counts as failed and shows in Activity.</li><li><strong>Address escaping:</strong> in expanded placeholder values, <code>/ * ? [ ] { } , #</code>, whitespace and control characters become <code>_</code>. String arguments are sent as expanded, with NUL characters removed.</li></ul>
-</main></body></html>
+<ul><li><strong>Format:</strong> OSC 1.0. Address and type tags padded to 4 bytes; type tags <code>i</code> (int32), <code>f</code> (float32), <code>s</code> (string), <code>T</code>/<code>F</code> (bool, no data); numbers big-endian; strings NUL-terminated and padded to 4 bytes. One message per packet; no bundles.</li><li><strong>UDP:</strong> one datagram per message.</li><li><strong>TCP (length-prefixed):</strong> each packet is preceded by its length as a 4-byte big-endian integer (OSC 1.0 streams).</li><li><strong>TCP (SLIP):</strong> double-END SLIP framing (OSC 1.1): <code>0xC0</code>, the packet with <code>0xC0</code> escaped as <code>0xDB 0xDC</code> and <code>0xDB</code> as <code>0xDB 0xDD</code>, then <code>0xC0</code>.</li><li><strong>Connections:</strong> Wilco keeps one connection per destination open between messages and reconnects after a failure. A TCP send not done within 2 seconds counts as failed and shows in Activity.</li><li><strong>Address escaping:</strong> in expanded placeholder values, <code>/ * ? [ ] { } , #</code>, whitespace and control characters become <code>_</code>. String arguments are sent as expanded, with NUL characters removed.</li></ul></section>
+</main>
+</div>
+</body></html>

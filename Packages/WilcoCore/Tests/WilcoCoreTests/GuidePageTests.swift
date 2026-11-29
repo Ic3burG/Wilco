@@ -32,7 +32,31 @@ import Testing
 
     @Test func tables() {
         let html = GuidePage.blocks(["| A | B |", "|---|---|", "| `x` | y |"])
-        #expect(html == "<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td><code>x</code></td><td>y</td></tr></tbody></table>")
+        #expect(html == #"<div class="table"><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td><code>x</code></td><td>y</td></tr></tbody></table></div>"#)
+    }
+
+    @Test func flowDrawsOneStationPerLine() {
+        let html = GuidePage.blocks(["```flow", "Comms | SM <headset>", "Console", "```"])
+        #expect(html == #"<ol class="flow"><li><span class="lamp" aria-hidden="true"></span><span class="station">Comms</span><span class="detail">SM &lt;headset&gt;</span></li><li><span class="lamp" aria-hidden="true"></span><span class="station">Console</span></li></ol>"#)
+    }
+
+    @Test func contentsComeFromSectionHeadings() {
+        let html = GuidePage.html(markdown: """
+        # Guide
+
+        Intro.
+
+        - [First part](#first-part)
+
+        ## First part
+
+        Text.
+        """)
+        #expect(html.contains(##"<nav aria-label="Contents"><p>On this page</p><ol><li><a href="#first-part">First part</a></li></ol></nav>"##))
+        #expect(html.contains(##"<section id="first-part"><h2>First part</h2>"##))
+        // The guide's own link list is left out of the header.
+        #expect(!html.contains("<ul>"))
+        #expect(html.contains("<p>Intro.</p>"))
     }
 
     @Test func listItemsCarryIndentedContent() {
