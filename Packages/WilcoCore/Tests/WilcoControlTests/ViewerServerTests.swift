@@ -66,6 +66,14 @@ struct ViewerServerTests {
         let list = Mutex<[ViewerServerEvent]>([])
     }
 
+    /// A clock that stands still until a test moves it.
+    final class TestClock: Sendable {
+        private let base = Date()
+        private let offset = Mutex<TimeInterval>(0)
+        func now() -> Date { base.addingTimeInterval(offset.withLock { $0 }) }
+        func advance(_ seconds: TimeInterval) { offset.withLock { $0 += seconds } }
+    }
+
     final class Harness: Sendable {
         let server: ViewerServer
         let identity: TestIdentity
@@ -73,26 +81,37 @@ struct ViewerServerTests {
         let viewersFile: URL
         let viewerA: PairedViewer
         let viewerB: PairedViewer
+        let clock = TestClock()
         private let log = EventLog()
 
+        /// `extraViewers` adds that many more paired viewers with unknown tokens.
         init(
             port: UInt16 = 0, interface: LocalInterface = ViewerServerTests.loopback,
-            timings: ViewerServer.Timings = ViewerServer.Timings(requestDeadline: 10, keepalive: 15)
+            timings: ViewerServer.Timings = ViewerServer.Timings(requestDeadline: 10, keepalive: 15),
+            extraViewers: Int = 0
         ) throws {
             identity = try ViewerServerTests.loadIdentity()
             folder = FileManager.default.temporaryDirectory.appending(path: "wilco-viewer-\(UUID().uuidString)")
             viewersFile = folder.appending(path: "Viewers.json")
             viewerA = PairedViewer(name: "Phone A", tokenHash: ViewerToken.hash(ViewerServerTests.tokenA), paired: Date())
             viewerB = PairedViewer(name: "Phone B", tokenHash: ViewerToken.hash(ViewerServerTests.tokenB), paired: Date())
-            try PairedViewers(viewers: [viewerA, viewerB]).save(to: viewersFile)
+            let extra = (0..<extraViewers).map {
+                PairedViewer(name: "Extra \($0)", tokenHash: ViewerToken.hash(UUID().uuidString), paired: Date())
+            }
+            try PairedViewers(viewers: [viewerA, viewerB] + extra).save(to: viewersFile)
             let log = self.log
+            let clock = self.clock
             server = ViewerServer(
                 configuration: ViewerServerConfiguration(port: port, interface: interface, localHostName: "wilco-test"),
-                identity: identity.identity, viewersFile: viewersFile, timings: timings,
+                identity: identity.identity, viewersFile: viewersFile, now: { clock.now() }, timings: timings,
                 events: { event in log.list.withLock { $0.append(event) } })
         }
 
         func allEvents() -> [ViewerServerEvent] { log.list.withLock { $0 } }
+
+        func clearEvents() { log.list.withLock { $0 = [] } }
+
+        func notices() -> [String] { allEvents().compactMap { if case .notice(let text) = $0 { text } else { nil } } }
 
         /// Waits for the first event (old or new) that `match` accepts.
         func event<T: Sendable>(_ match: @Sendable (ViewerServerEvent) -> T?) async throws -> T {
@@ -111,8 +130,11 @@ struct ViewerServerTests {
             return try await event { if case .started(let port) = $0 { port } else { nil } }
         }
 
+        /// Stops the server and waits until it has finished (and sent
+        /// `.stopped` if it was running) before the folder goes.
         func stop() {
             server.stop()
+            server.waitUntilIdle()
             try? FileManager.default.removeItem(at: folder)
         }
 
@@ -588,6 +610,181 @@ struct ViewerServerTests {
         let reason = try await second.event { if case .stopped(let reason?) = $0 { reason } else { nil } }
         #expect(reason == "Port \(port) is in use")
         #expect(!second.allEvents().contains { if case .started = $0 { true } else { false } })
+    }
+
+    @Test func restartsOnTheSamePortAfterServing() async throws {
+        let probe = try Harness()
+        let port = try await probe.start()
+        probe.stop()
+
+        let harness = try Harness(port: port)
+        defer { harness.stop() }
+        #expect(try await harness.start() == port)
+        // The server closes first, so its side of this connection is left in TIME_WAIT.
+        let answer = try await exchange(Self.get("/me", port: port), harness: harness, port: port)
+        #expect(Self.status(answer) == 401)
+        harness.server.stop()
+        _ = try await harness.event { if case .stopped(nil) = $0 { true } else { nil } }
+        harness.clearEvents()
+
+        harness.server.start()
+        let outcome = try await harness.event { event -> String? in
+            switch event {
+            case .started(let started): "started \(started)"
+            case .stopped(let reason?): reason
+            default: nil
+            }
+        }
+        #expect(outcome == "started \(port)")
+    }
+
+    /// Posts a pairing request on a new connection and leaves it open.
+    func askToPair(code: String, name: String, harness: Harness, port: UInt16) async throws -> Client {
+        let client = Client(port: port, fingerprint: harness.identity.fingerprint)
+        #expect(try await client.start())
+        client.send(Self.post("/pair", port: port, body: #"{"code":"\#(code)","name":"\#(name)"}"#))
+        return client
+    }
+
+    func request(named name: String, _ harness: Harness) async throws -> PendingPairing {
+        try await harness.event { if case .pairingRequest(let p) = $0, p.name == name { p } else { nil } }
+    }
+
+    @Test func allowingOneRefusesTheOther() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let one = try await askToPair(code: code, name: "One", harness: harness, port: port)
+        let first = try await request(named: "One", harness)
+        let two = try await askToPair(code: code, name: "Two", harness: harness, port: port)
+        _ = try await request(named: "Two", harness)
+
+        harness.server.decide(first.id, allow: true)
+        #expect(try await one.waitClosed())
+        #expect(Self.status(one.text) == 204)
+        #expect(try await two.waitClosed())
+        #expect(Self.status(two.text) == 403)
+        #expect(!two.text.contains("Set-Cookie"))
+    }
+
+    @Test func heldRequestExpires() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let client = try await askToPair(code: code, name: "Late", harness: harness, port: port)
+        _ = try await request(named: "Late", harness)
+
+        harness.clock.advance(ViewerPairing.pendingSeconds + 1)
+        #expect(try await client.waitClosed())
+        #expect(Self.status(client.text) == 403)
+        #expect(harness.notices().contains("Pairing request from 127.0.0.1 expired"))
+    }
+
+    @Test func heldRequestHasABackstop() async throws {
+        // The pairing clock never moves, so only the connection's own deadline can end this.
+        let harness = try Harness(timings: ViewerServer.Timings(requestDeadline: 10, keepalive: 15, holdDeadline: 0.5))
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let client = try await askToPair(code: code, name: "Stuck", harness: harness, port: port)
+        _ = try await request(named: "Stuck", harness)
+        #expect(try await client.waitClosed())
+        #expect(Self.status(client.text) == 403)
+    }
+
+    @Test func fourthPendingRequestIs429() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        var held: [Client] = []
+        for i in 0..<ViewerPairing.pendingLimit {
+            held.append(try await askToPair(code: code, name: "Held \(i)", harness: harness, port: port))
+            _ = try await request(named: "Held \(i)", harness)
+        }
+        let fourth = try await exchange(
+            Self.post("/pair", port: port, body: #"{"code":"\#(code)","name":"Fourth"}"#), harness: harness, port: port)
+        #expect(Self.status(fourth) == 429)
+        #expect(held.allSatisfy { !$0.isClosed })
+        for client in held { client.cancel() }
+    }
+
+    @Test func manyWrongCodesFromOneHostAre429() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let wrong = code == "00000000" ? "11111111" : "00000000"
+        let body = #"{"code":"\#(wrong)","name":"x"}"#
+        for _ in 0..<ViewerPairing.wrongPerSecond {
+            let answer = try await exchange(Self.post("/pair", port: port, body: body), harness: harness, port: port)
+            #expect(Self.status(answer) == 403)
+        }
+        let eleventh = try await exchange(Self.post("/pair", port: port, body: body), harness: harness, port: port)
+        #expect(Self.status(eleventh) == 429)
+        let counted = try await harness.event { event -> Int? in
+            if case .pairingChanged(_, _, let wrongCodes, _) = event, wrongCodes == ViewerPairing.wrongPerSecond { wrongCodes } else { nil }
+        }
+        #expect(counted == 10)
+    }
+
+    @Test func allowWithAFullListIs403() async throws {
+        let harness = try Harness(extraViewers: PairedViewers.limit - 2)
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let client = try await askToPair(code: code, name: "Fifty-first", harness: harness, port: port)
+        let pending = try await request(named: "Fifty-first", harness)
+        harness.server.decide(pending.id, allow: true)
+        #expect(try await client.waitClosed())
+        #expect(Self.status(client.text) == 403)
+        _ = try await harness.event { event -> Bool? in
+            if case .notice("A browser wasn't paired: 50 are paired already. Remove one first.") = event { true } else { nil }
+        }
+        #expect(PairedViewers.load(from: harness.viewersFile).viewers.count == PairedViewers.limit)
+    }
+
+    @Test func stopAnswersHeldRequests() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.openPairing()
+        let code = try await pairingCode(harness)
+        let client = try await askToPair(code: code, name: "Waiting", harness: harness, port: port)
+        _ = try await request(named: "Waiting", harness)
+        harness.server.stop()
+        #expect(try await client.waitClosed())
+        #expect(Self.status(client.text) == 403)
+    }
+
+    @Test func backlogReplayIsCapped() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        let chunk = String(repeating: "z", count: 10_000)
+        let lines = (0..<ViewerBacklog.lineLimit).map { Self.line(chunk + "#\($0)#") }
+        for line in lines { harness.server.publish(line) }
+
+        let stream = try await openStream(token: Self.tokenA, harness: harness, port: port)
+        #expect(try await stream.waitFor(lines[lines.count - 1].id.uuidString))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!stream.isClosed)
+        let text = stream.text
+        let replayed = lines.indices.filter { text.contains(lines[$0].id.uuidString) }
+        #expect(replayed.count >= 10 && replayed.count <= 13, "about 128 KB of the newest lines: \(replayed)")
+        #expect(replayed == Array((lines.count - replayed.count)..<lines.count), "the newest ones")
+        let positions = replayed.compactMap { text.range(of: lines[$0].id.uuidString)?.lowerBound }
+        #expect(positions == positions.sorted(), "oldest first")
+        #expect(Data(text.utf8).count <= ViewerServer.replayLimit + 1_024)
+        stream.cancel()
     }
 
     @Test func stopsWhenInterfaceDisappears() async throws {

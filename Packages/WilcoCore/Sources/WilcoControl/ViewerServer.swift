@@ -67,11 +67,18 @@ public enum ViewerServerEvent: Sendable {
 /// methods do nothing but hop onto it (`async`, so none of them blocks), and
 /// the listener, connections, monitors and timers all deliver their callbacks
 /// on it. `events` is called on it too.
+///
+/// Owners must call `stop()`: while it runs, the listener, connections and
+/// timers hold handlers that retain the server, so dropping the last
+/// reference doesn't stop it.
 public final class ViewerServer: @unchecked Sendable {
     public static let connectionLimit = 32
     public static let streamLimit = 20
     /// Bytes handed to a stream's connection and not yet taken by the network.
     public static let streamBudget = 256 * 1024
+    /// Most bytes of backlog replayed to a new stream, well inside the budget,
+    /// so a backlog of long lines can't drop the stream it is catching up.
+    public static let replayLimit = 128 * 1024
     /// Bytes a browser may send after its request; it has no reason to send any.
     public static let receiveLimit = 8 * 1024
     static let bufferLimit = ViewerHTTP.headerLimit + ViewerHTTP.bodyLimit
@@ -79,7 +86,13 @@ public final class ViewerServer: @unchecked Sendable {
     struct Timings: Sendable {
         var requestDeadline: TimeInterval = 10
         var keepalive: TimeInterval = 15
+        /// A held `/pair` is answered by the pairing sweep within 120 s; this
+        /// is the backstop in case that never happens.
+        var holdDeadline: TimeInterval = ViewerPairing.pendingSeconds + 5
     }
+
+    /// Waits until everything already queued has run. For tests.
+    func waitUntilIdle() { queue.sync {} }
 
     private enum Phase {
         /// Reading the one request.
@@ -100,6 +113,7 @@ public final class ViewerServer: @unchecked Sendable {
         var buffer = Data()
         var received = 0
         var unsent = 0
+        var receiving = false
         var deadline: DispatchWorkItem?
 
         init(connection: NWConnection, host: String) {
@@ -359,6 +373,15 @@ public final class ViewerServer: @unchecked Sendable {
         var touched = false
         for client in open.values {
             client.deadline?.cancel()
+            if case .holding = client.phase {
+                // Best effort: tell a waiting browser no, but don't wait long for it.
+                let connection = client.connection
+                connection.send(
+                    content: ViewerHTTP.response(status: 403), contentContext: .finalMessage, isComplete: true,
+                    completion: .contentProcessed { _ in connection.cancel() })
+                queue.asyncAfter(deadline: .now() + 1) { connection.cancel() }
+                continue
+            }
             client.connection.cancel()
             if case .streaming(let viewerID) = client.phase {
                 touch(viewerID)
@@ -436,28 +459,34 @@ public final class ViewerServer: @unchecked Sendable {
     }
 
     /// Closes a connection still reading its request, or still sending its answer, when time is up.
+    /// A held `/pair` gets the longer backstop and a 403 when it runs out;
+    /// a stream has none (its budget bounds it).
     private func armDeadline(_ id: Int) {
-        clients[id]?.deadline?.cancel()
+        guard let client = clients[id] else { return }
+        client.deadline?.cancel()
+        let holding = if case .holding = client.phase { true } else { false }
         let item = DispatchWorkItem { [self] in
             guard let client = clients[id] else { return }
             switch client.phase {
             case .reading, .closing: close(id)
-            case .holding, .streaming: break
+            case .holding: answer(id, status: 403)
+            case .streaming: break
             }
         }
-        clients[id]?.deadline = item
-        queue.asyncAfter(deadline: .now() + timings.requestDeadline, execute: item)
+        client.deadline = item
+        queue.asyncAfter(deadline: .now() + (holding ? timings.holdDeadline : timings.requestDeadline), execute: item)
     }
 
     private func receive(_ id: Int) {
-        guard let client = clients[id] else { return }
+        guard let client = clients[id], !client.receiving else { return }
         let most: Int
         switch client.phase {
         case .reading: most = max(1, Self.bufferLimit - client.buffer.count)
-        case .holding, .streaming: most = 4096
-        case .closing: return
+        case .holding, .streaming, .closing: most = 4096
         }
+        client.receiving = true
         client.connection.receive(minimumIncompleteLength: 1, maximumLength: most) { [self] data, _, complete, error in
+            clients[id]?.receiving = false
             received(id, data: data, complete: complete || error != nil)
         }
     }
@@ -480,11 +509,9 @@ public final class ViewerServer: @unchecked Sendable {
                 client.buffer = Data()
                 handle(request, from: id, extra: extra)
             }
-        case .holding, .streaming:
+        case .holding, .streaming, .closing:
             client.received += data?.count ?? 0
             if complete || client.received > Self.receiveLimit { close(id) } else { receive(id) }
-        case .closing:
-            break
         }
     }
 
@@ -499,7 +526,7 @@ public final class ViewerServer: @unchecked Sendable {
         }
     }
 
-    /// Sends a whole response, then closes.
+    /// Sends a whole response, then closes (`cancel` disconnects gracefully).
     private func answer(_ id: Int, response: Data) {
         guard let client = clients[id] else { return }
         client.phase = .closing
@@ -553,8 +580,17 @@ public final class ViewerServer: @unchecked Sendable {
         } else {
             lines = backlog.lines(after: nil, now: now())
         }
+        // The newest lines that fit in the replay limit, sent oldest first.
+        var replay: [Data] = []
+        var replaySize = 0
+        for line in lines.reversed() {
+            let event = ViewerLine.event(line)
+            guard replaySize + event.count <= Self.replayLimit else { break }
+            replay.append(event)
+            replaySize += event.count
+        }
         var data = ViewerHTTP.streamHead()
-        for line in lines { data.append(ViewerLine.event(line)) }
+        for event in replay.reversed() { data.append(event) }
         write(data, to: id)
 
         touch(viewer.id)
@@ -601,9 +637,9 @@ public final class ViewerServer: @unchecked Sendable {
             answer(id, status: 429)
         case .pending(let pending):
             guard extra <= Self.receiveLimit else { return close(id) }
-            client.deadline?.cancel()
             client.phase = .holding(pending.id)
             client.received = extra
+            armDeadline(id)
             events(.pairingRequest(pending))
             emitPairing()
             receive(id)
