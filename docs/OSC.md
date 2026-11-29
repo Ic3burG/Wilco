@@ -94,7 +94,7 @@ Activity until you pick another destination.
 | Listen For | The phrases to match. Matching is on whole words and ignores case and punctuation, so "Stand by" and "standby" match each other. |
 | Match | **Contains any phrase** (the usual choice), **Contains all phrases**, **Starts with**, or **Matches regular expression**. |
 | Channels | Which comms channels the rule listens to. With none ticked, it listens to every channel. Listen only to the caller (for example the Stage Manager) so other channels can't fire cues by accident. |
-| Cooldown | Seconds before the rule can fire again. New rules start at 3 s. It stops one "standby, standby" from firing the cue twice. |
+| Cooldown | Seconds before the rule can fire again. Rules made with **New Rule** start at 3 s, but a rule from an imported or older show can be at 0 s. It stops "go… go" across two lines from firing the cue twice. |
 | Actions | What to do when it matches. A rule can have several actions: OSC, MIDI, webhook, notification or a cue marker. |
 
 Wilco also passes each rule's phrases to the speech engine as vocabulary, so
@@ -150,6 +150,7 @@ whatever is standing by.
 1. **Test Rule** in the rule's settings sends the message now, with a
    sample line such as `standby (test from Wilco)`. It doesn't need anyone
    to speak or capture to be running.
+   While you're there, check the rule's **Cooldown** isn't 0 s.
 2. **Activity** in the main window sidebar lists every message sent, for
    example `OSC /wilco/SM/go → Lighting desk`, and every failure with its
    reason.
@@ -225,7 +226,8 @@ default:
   way.
 - **Scope and cooldown are your safety net.** Listen only to the caller's
   channel, use distinctive phrases ("sound go" rather than "go"), and keep a
-  cooldown. Speech recognition makes mistakes, so a human should stay ready
+  cooldown of a few seconds on every cue rule. Check this on shows you import,
+  since their rules can have none. Speech recognition makes mistakes, so a human should stay ready
   to take over on the console.
 
 ## Troubleshooting
