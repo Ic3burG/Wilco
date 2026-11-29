@@ -66,7 +66,8 @@ let package = Package(
         ),
         .testTarget(
             name: "WilcoControlTests",
-            dependencies: ["WilcoControl"]
+            dependencies: ["WilcoControl"],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )

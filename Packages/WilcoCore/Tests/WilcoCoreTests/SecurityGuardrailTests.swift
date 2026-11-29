@@ -27,11 +27,11 @@ struct SecurityGuardrailTests {
              allowed: ["WebhookSender.swift"],
              why: "All HTTP goes through WebhookSender: no cookies, cache or credentials, and no redirects (model §4.3)."),
         Rule(name: "Outbound sockets", pattern: #"NWConnection|CFStream|\bsocket\("#,
-             allowed: ["OSCSender.swift"],
-             why: "A new way to send data needs its destination covered by OutboundRules on import (model §4.2, §4.3)."),
+             allowed: ["OSCSender.swift", "ViewerServer.swift"],
+             why: "A new way to send data needs its destination covered by OutboundRules on import (model §4.2, §4.3). ViewerServer only answers connections the browser viewer accepted: off by default, one chosen interface and subnet, code plus approval, and capped sizes, connections and time (model §4.4)."),
         Rule(name: "Listening on the network", pattern: #"NWListener|NWBrowser|NetService|CFSocket|\bbind\(|\blisten\("#,
-             allowed: [],
-             why: "Nothing listens yet. A listener needs authentication, size limits and to be off by default first (model §4.4, spec §12.1)."),
+             allowed: ["ViewerServer.swift"],
+             why: "Only the browser viewer listens: off by default, bound to one chosen interface, pairs with a code plus the operator's approval, and caps sizes, connections and time (ViewerServerTests). Anything else that listens needs the same first (model §4.4, spec §12.1)."),
         Rule(name: "Wildcard CORS", pattern: #"Access-Control-Allow-Origin"#,
              allowed: [],
              why: "With a CORS header any web page on the Mac could read live comms (model §4.4)."),
@@ -74,6 +74,7 @@ struct SecurityGuardrailTests {
                 "AudioCaptureEngine.swift", "AudioDevices.swift", "MultiDeviceCapture.swift", "MIDIOutput.swift",
                 "AudioRingBuffer.swift", "PeakSlots.swift", "KeywordMatcher.swift", "SampleRateConverter.swift",
                 "SoundClassifierQueue.swift", "VoiceprintExtractor.swift", "ViewerIdentityStore.swift",
+                "ViewerServer.swift",
              ],
              why: "Each one is a promise the compiler can't check. Say in a comment why it holds (model §4.9)."),
         Rule(name: "Deleting files", pattern: #"removeItem\(|trashItem\("#,
@@ -225,7 +226,12 @@ struct SecurityGuardrailTests {
             "p12", "pem", "key", "cer", "mobileprovision", "provisionprofile", "env", "ips", "crash", "app", "dmg", "pkg",
             "zip", "wav", "m4a", "caf", "aiff", "mp3", "sqlite", "mlmodelc", "mlpackage", "clips", "diagnostics",
         ]
-        let found = files.filter { banned.contains(URL(fileURLWithPath: $0).pathExtension.lowercased()) }
+        // The one exception: a throwaway key made for the viewer server's
+        // tests, public on purpose and trusted by nothing (see its README).
+        let testOnly: Set<String> = ["Packages/WilcoCore/Tests/WilcoControlTests/Fixtures/viewer-test-identity.p12"]
+        let found = files.filter {
+            banned.contains(URL(fileURLWithPath: $0).pathExtension.lowercased()) && !testOnly.contains($0)
+        }
         #expect(found.isEmpty, "These kinds of file don't belong in a public repository: \(found)")
         let ignore = try String(contentsOf: Self.root.appending(path: ".gitignore"), encoding: .utf8)
         #expect(ignore.contains("/reference/*"))
