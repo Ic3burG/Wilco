@@ -14,6 +14,7 @@ struct SharingSettingsView: View {
 
     @State private var portText = ""
     @State private var portInvalid = false
+    @FocusState private var portFocused: Bool
     @State private var confirmingNewCertificate = false
     @State private var confirmingRemoveAll = false
 
@@ -35,6 +36,12 @@ struct SharingSettingsView: View {
             portText = String(sharing.port)
         }
         .onChange(of: sharing.port) { _, port in portText = String(port) }
+        // Switching on or off drops any half-typed port, so the field always
+        // shows the port actually in use.
+        .onChange(of: sharing.isOn) { _, _ in
+            portText = String(sharing.port)
+            portInvalid = false
+        }
         .confirmationDialog("Make a new certificate?", isPresented: $confirmingNewCertificate) {
             Button("Make New Certificate", role: .destructive) { sharing.makeNewCertificate() }
             Button("Cancel", role: .cancel) {}
@@ -94,7 +101,11 @@ struct SharingSettingsView: View {
                         .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         .frame(width: 80)
+                        .focused($portFocused)
                         .onSubmit(commitPort)
+                        // Clicking away commits too, so the field never shows
+                        // a port that isn't the one in use.
+                        .onChange(of: portFocused) { _, focused in if !focused { commitPort() } }
                         .onChange(of: portText) { _, _ in portInvalid = false }
                         .disabled(sharing.isOn)
                     if portInvalid {
@@ -200,7 +211,7 @@ struct SharingSettingsView: View {
                         .accessibilityLabel("Pairing code \(code)")
                     if let expiry = sharing.codeExpiry {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(Self.remaining(until: expiry, now: context.date))
+                            Text(SharingFormat.remaining(until: expiry, now: context.date))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
@@ -213,6 +224,11 @@ struct SharingSettingsView: View {
                 Button("Pair a Viewer…", systemImage: "plus") { sharing.pair() }
                     .disabled(!sharing.isOn || sharing.isStarting)
                     .help(sharing.isOn ? "Show a code to type into the browser" : "Switch sharing on first")
+                if !sharing.isOn {
+                    Text("Switch sharing on to pair a viewer.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             if sharing.showsWrongCodeWarning {
                 Label {
@@ -223,18 +239,12 @@ struct SharingSettingsView: View {
                 .foregroundStyle(.orange)
             }
             ForEach(sharing.pending) { request in
-                PendingRow(request: request, isOnly: sharing.pending.count == 1,
-                           allow: { sharing.allow(request.id) }, deny: { sharing.deny(request.id) })
+                PendingRow(request: request, allow: { sharing.allow(request.id) }, deny: { sharing.deny(request.id) })
             }
         } footer: {
-            SettingsFooter("The code works for 5 minutes or until you allow one browser.",
+            SettingsFooter("The code works for \(SharingFormat.windowLength) or until you allow one browser.",
                            more: "The viewer opens the address, types the code and a name. You then see the request here with its IP address. Allow only a device you expect. A wrong code never closes the window, so nobody can stop you pairing.")
         }
-    }
-
-    static func remaining(until expiry: Date, now: Date) -> String {
-        let seconds = max(0, Int(expiry.timeIntervalSince(now).rounded(.up)))
-        return String(format: "%d:%02d left", seconds / 60, seconds % 60)
     }
 
     // MARK: Viewers
@@ -251,7 +261,8 @@ struct SharingSettingsView: View {
                         .accessibilityHidden(true)
                     Text(verbatim: viewer.name).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Text(Self.seen(viewer)).foregroundStyle(.secondary)
+                    Text(SharingFormat.seen(connected: viewer.connected, lastSeen: viewer.lastSeen))
+                        .foregroundStyle(.secondary)
                     Button("Remove") { sharing.remove(viewer.id) }
                         .help("Forget this browser and close its view now")
                 }
@@ -267,22 +278,13 @@ struct SharingSettingsView: View {
             Text("Viewers")
         }
     }
-
-    static func seen(_ viewer: ViewerStatus) -> String {
-        if viewer.connected { return "connected" }
-        guard let date = viewer.lastSeen else { return "not seen yet" }
-        let when = Calendar.current.isDateInToday(date)
-            ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(date: .abbreviated, time: .shortened)
-        return "last seen \(when)"
-    }
 }
 
-/// A browser that sent the right code, waiting for Allow or Deny.
+/// A browser that sent the right code, waiting for Allow or Deny. Neither
+/// button has a keyboard shortcut: Allow needs a real click, so a stray
+/// Return elsewhere in Settings can never let a browser in.
 private struct PendingRow: View {
     let request: PendingPairing
-    /// Allow is the default button only when nothing else is waiting.
-    let isOnly: Bool
     let allow: () -> Void
     let deny: () -> Void
 
@@ -296,14 +298,8 @@ private struct PendingRow: View {
             Spacer()
             Button("Deny", action: deny)
                 .help("Refuse this browser. The code keeps working.")
-            if isOnly {
-                Button("Allow", action: allow)
-                    .keyboardShortcut(.defaultAction)
-                    .help("Let this browser read the transcript")
-            } else {
-                Button("Allow", action: allow)
-                    .help("Let this browser read the transcript")
-            }
+            Button("Allow", action: allow)
+                .help("Let this browser read the transcript")
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 8).fill(.orange.opacity(0.12)))
