@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// One finished transcript line as a browser viewer sees it. Deliberately
 /// small: no keywords, highlights, confidence or channel IDs leave the Mac.
@@ -18,10 +19,24 @@ public struct ViewerLine: Codable, Equatable, Sendable {
         text = segment.text
         voice = segment.voice
         let zone = segment.timeZone.flatMap { TimeZone(identifier: $0) } ?? .current
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        formatter.timeZone = zone
-        time = formatter.string(from: segment.timestamp)
+        time = Self.timestamp(segment.timestamp, in: zone)
+    }
+
+    /// One formatter per time zone, reused: making one per line is slow.
+    /// Formatting happens under the lock, so a formatter is never shared
+    /// between threads. Few zones ever appear; the cache empties at 64.
+    private static let formatters = Mutex<[String: ISO8601DateFormatter]>([:])
+
+    static func timestamp(_ date: Date, in zone: TimeZone) -> String {
+        formatters.withLock { cache in
+            if let formatter = cache[zone.identifier] { return formatter.string(from: date) }
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime]
+            formatter.timeZone = zone
+            if cache.count >= 64 { cache = [:] }
+            cache[zone.identifier] = formatter
+            return formatter.string(from: date)
+        }
     }
 
     /// The line as one server-sent event: `id: <UUID>\ndata: <json>\n\n`.
