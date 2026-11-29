@@ -45,7 +45,7 @@ let package = Package(
         .target(
             name: "WilcoControl",
             dependencies: ["WilcoCore"],
-            linkerSettings: [.linkedFramework("CoreMIDI"), .linkedFramework("Network")]
+            linkerSettings: [.linkedFramework("CoreMIDI"), .linkedFramework("Network"), .linkedFramework("SystemConfiguration")]
         ),
         .testTarget(
             name: "WilcoCoreTests",
