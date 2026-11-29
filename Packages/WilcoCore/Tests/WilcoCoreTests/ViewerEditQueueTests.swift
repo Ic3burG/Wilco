@@ -97,4 +97,49 @@ struct ViewerEditQueueTests {
         _ = queue.serverStopped(7)
         #expect(!queue.isDraining(7))
     }
+
+    // MARK: Quitting
+
+    /// The app is ending: every server has been stopped and waited for, so
+    /// whatever hasn't reached a server's saved copy is written to the file.
+    @Test func quitWhileStartingReturnsTheQueuedEdits() {
+        var queue = ViewerEditQueue()
+        queue.switchingOn()
+        #expect(queue.enqueue(.remove(a)) == nil)
+        #expect(queue.quitting() == [.remove(a)])
+        #expect(queue.queued.isEmpty)
+        #expect(queue.quitting().isEmpty, "handed over once")
+    }
+
+    @Test func quitWhileDrainingReturnsTheQueuedEdits() {
+        var queue = ViewerEditQueue()
+        queue.switchingOn()
+        _ = queue.serverStarted()
+        queue.serverStopping(1)
+        #expect(queue.enqueue(.remove(a)) == nil)
+        #expect(queue.quitting() == [.remove(a)])
+        #expect(!queue.isDraining(1))
+        // Nothing is left waiting for a `.stopped` that will never come.
+        #expect(queue.enqueue(.remove(b)) == .writeFile([.remove(b)]))
+    }
+
+    @Test func quitWhileLiveAndAnOldServerDrainsReturnsTheResends() {
+        var queue = ViewerEditQueue()
+        queue.switchingOn()
+        _ = queue.serverStarted()
+        queue.serverStopping(1)
+        queue.switchingOn()
+        #expect(queue.enqueue(.remove(a)) == nil)
+        #expect(queue.serverStarted() == .send([.remove(a)]))
+        #expect(queue.enqueue(.remove(b)) == .send([.remove(b)]))
+        #expect(queue.quitting() == [.remove(a), .remove(b)])
+    }
+
+    @Test func quitWithNothingWaitingReturnsNothing() {
+        var queue = ViewerEditQueue()
+        queue.switchingOn()
+        _ = queue.serverStarted()
+        #expect(queue.enqueue(.remove(a)) == .send([.remove(a)]))
+        #expect(queue.quitting().isEmpty, "the live server saved it as it stopped")
+    }
 }

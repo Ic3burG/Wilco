@@ -106,6 +106,20 @@ public struct ViewerEditQueue: Sendable {
         }
     }
 
+    /// The app is quitting and every server has been stopped and waited for
+    /// (or the wait ran out): the edits no server has saved, to apply to the
+    /// file now. Edits sent to a live server with nothing draining aren't
+    /// included; that server saved them as it stopped. Leaves the queue off
+    /// and settled.
+    public mutating func quitting() -> [ViewerEdit] {
+        let edits = resend + queued
+        resend = []
+        queued = []
+        draining = []
+        state = .off
+        return edits
+    }
+
     private mutating func flushIfSettled() -> Action? {
         guard draining.isEmpty else { return nil }
         let edits = resend + queued
