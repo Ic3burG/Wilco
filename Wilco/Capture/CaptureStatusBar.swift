@@ -58,22 +58,20 @@ private struct SharingStatus: View {
             selectedPage = SettingsPage.sharing.rawValue
             openSettings()
         } label: {
-            Label(sharing.isReconnecting ? "Sharing · reconnecting" : "Sharing · \(count) \(count == 1 ? "viewer" : "viewers")",
-                  systemImage: "dot.radiowaves.left.and.right")
+            Label("Sharing · \(count) \(count == 1 ? "viewer" : "viewers")", systemImage: "dot.radiowaves.left.and.right")
                 .lineLimit(1)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(sharing.isReconnecting
-            ? "The network dropped; waiting for it to come back. Click to open Settings › Sharing."
-            : sharing.isStarting
+        .help(sharing.isStarting
             ? "Starting the browser viewer. Click to open Settings › Sharing."
             : "Browsers connected to the live transcript. Click to open Settings › Sharing.")
     }
 }
 
-/// Shown after sharing stopped without the operator asking, until clicked.
-/// Clicking opens Settings › Sharing, which says why.
+/// Shown after sharing stopped without the operator asking, until it is
+/// switched on again or dismissed. Clicking opens Settings › Sharing, which
+/// says why and offers Resume on the same network once it is back.
 private struct SharingStoppedStatus: View {
     let sharing: SharingController
     @AppStorage(SettingsPage.storageKey) private var selectedPage = SettingsPage.audio.rawValue
@@ -81,11 +79,10 @@ private struct SharingStoppedStatus: View {
 
     var body: some View {
         Button {
-            sharing.acknowledgeStopped()
             selectedPage = SettingsPage.sharing.rawValue
             openSettings()
         } label: {
-            Label("Sharing stopped", systemImage: "exclamationmark.triangle.fill")
+            Label("Sharing stopped — click to resume", systemImage: "exclamationmark.triangle.fill")
                 .lineLimit(1)
                 .foregroundStyle(.orange)
                 .contentShape(Rectangle())

@@ -42,6 +42,22 @@ struct PairedViewersWriterTests {
         #expect(PairedViewers.load(from: file).viewers.count == 3, "nothing written by the writer itself")
     }
 
+    /// At quit, batches still waiting on a stuck queue are written with the
+    /// last edits, and nothing the queue does later can write the file.
+    @Test func quitWritesWaitingBatchesAndClosesTheFile() throws {
+        let file = try fileWithViewers()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let writer = PairedViewersWriter(file: file)
+        let waiting = writer.submit([.remove(a.id)])
+        let written = writer.quit(applying: [.remove(b.id)])
+        #expect(written.saved)
+        #expect(written.viewers.viewers.map(\.id) == [c.id])
+        #expect(writer.apply(waiting) == nil)
+        #expect(writer.apply(writer.submit([.removeAll])) == nil, "closed after quit")
+        #expect(ViewersFileLock.save(PairedViewers(viewers: [a, b, c]), to: file) == .skipped)
+        #expect(PairedViewers.load(from: file).viewers.map(\.id) == [c.id])
+    }
+
     @Test func applyingEdits() {
         let list = PairedViewers(viewers: [a, b, c])
         #expect(PairedViewersWriter.applying([.remove(b.id)], to: list).viewers.map(\.id) == [a.id, c.id])

@@ -5,9 +5,10 @@ import Synchronization
 /// the caller's serial queue (only when `ViewerEditQueue` says no server
 /// holds a copy).
 ///
-/// At quit the queue may be stuck behind a keychain prompt; `takeAll` hands
-/// back every batch that hasn't started, and `apply` then skips them, so
-/// the caller can write them itself and a Remove isn't lost.
+/// Each batch is claimed and written inside `ViewersFileLock`, so at quit
+/// `quit(applying:)` writes every batch not yet written plus the last
+/// edits, and closes the file to any later write, even if the queue is
+/// stuck behind a keychain prompt. No Remove is lost and none is undone.
 public final class PairedViewersWriter: Sendable {
     public struct Written: Equatable, Sendable {
         /// The list as it now stands (what was read, with the edits applied).
@@ -39,8 +40,14 @@ public final class PairedViewersWriter: Sendable {
     /// Reads the file, applies the batch and saves. Nil when the batch was
     /// already written or taken back by `takeAll`.
     public func apply(_ ticket: Int) -> Written? {
-        guard let edits = state.withLock({ $0.waiting.removeValue(forKey: ticket) }) else { return nil }
-        return Self.write(edits, to: file)
+        ViewersFileLock.edit(file) { state.withLock { $0.waiting.removeValue(forKey: ticket) } }
+    }
+
+    /// App quit: under the file lock, every batch not yet written and then
+    /// `edits` are applied, and the file is closed to every later write.
+    @discardableResult
+    public func quit(applying edits: [ViewerEdit]) -> Written {
+        ViewersFileLock.quit(file) { takeAll() + edits }
     }
 
     /// Every batch not yet started, oldest first. They won't be applied by
@@ -51,14 +58,6 @@ public final class PairedViewersWriter: Sendable {
             state.waiting = [:]
             return edits
         }
-    }
-
-    /// Reads, edits and saves the file now, on the calling thread.
-    @discardableResult
-    public static func write(_ edits: [ViewerEdit], to file: URL) -> Written {
-        let viewers = applying(edits, to: PairedViewers.load(from: file))
-        let saved = (try? viewers.save(to: file)) != nil
-        return Written(viewers: viewers, saved: saved)
     }
 
     public static func applying(_ edits: [ViewerEdit], to list: PairedViewers) -> PairedViewers {

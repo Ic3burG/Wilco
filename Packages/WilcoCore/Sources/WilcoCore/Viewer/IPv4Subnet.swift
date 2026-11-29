@@ -29,18 +29,6 @@ public struct IPv4Subnet: Equatable, Sendable {
         return ip & mask == network
     }
 
-    /// True when both are the same network with the same mask, whatever
-    /// each interface's own address is.
-    public func sameNetwork(as other: IPv4Subnet) -> Bool {
-        network == other.network && mask == other.mask
-    }
-
-    /// True for a self-assigned address (169.254.0.0/16).
-    public var isSelfAssigned: Bool {
-        guard let ip = Self.parse(address) else { return false }
-        return ip & 0xFFFF_0000 == 0xA9FE_0000
-    }
-
     /// The `Host` header values a browser may use to reach the viewer, lowercased.
     public static func allowedHosts(localHostName: String, address: String, port: UInt16) -> Set<String> {
         [

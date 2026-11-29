@@ -760,10 +760,10 @@ public final class ViewerServer: @unchecked Sendable {
         paired.viewers[index].lastSeen = now()
     }
 
+    /// Under the process-wide viewers-file lock. Skipped once the app has
+    /// written its quit edits, so a late save can't bring a removed viewer back.
     private func save() {
-        do {
-            try paired.save(to: viewersFile)
-        } catch {
+        if ViewersFileLock.save(paired, to: viewersFile) == .failed {
             events(.notice("The list of paired browsers couldn't be saved"))
         }
     }

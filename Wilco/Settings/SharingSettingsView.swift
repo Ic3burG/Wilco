@@ -23,6 +23,7 @@ struct SharingSettingsView: View {
     var body: some View {
         @Bindable var sharing = sharing
         Form {
+            if sharing.stoppedUnexpectedly { stoppedSection }
             switchSection(isOn: $sharing.isOn)
             networkSection(interfaceID: $sharing.interfaceID)
             if sharing.isOn { addressSection }
@@ -56,6 +57,41 @@ struct SharingSettingsView: View {
         }
     }
 
+    // MARK: Stopped
+
+    /// Why sharing stopped by itself. After a network loss, Resume is offered
+    /// only on that same interface, and only while it is back; sharing never
+    /// restarts on its own (another network can look the same by address).
+    private var stoppedSection: some View {
+        Section {
+            if let lost = sharing.lostNetwork {
+                Label { Text(verbatim: "Sharing stopped: \(lost.displayName) was lost.") } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+                if let back = sharing.resumableNetwork {
+                    Button {
+                        sharing.resume()
+                    } label: {
+                        Text(verbatim: "Resume Sharing on \(back.displayName) (\(back.subnet.address))")
+                    }
+                    .help("Switch sharing on again on this network, with the same port and certificate")
+                } else {
+                    Text(verbatim: "Waiting for \(lost.displayName) to come back.").foregroundStyle(.secondary)
+                }
+            } else {
+                // The reason is in the switch section's message.
+                Label { Text("Sharing stopped by itself.") } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            }
+            Button("Dismiss") { sharing.dismissStopped() }
+                .help("Hide this notice and the status-bar item")
+        } footer: {
+            SettingsFooter("Check that the Mac is back on the show network before resuming.",
+                           more: "Wilco doesn't resume by itself: a guest network can use the same addresses as the show network, so only you can tell them apart.")
+        }
+    }
+
     // MARK: Switch
 
     private func switchSection(isOn: Binding<Bool>) -> some View {
@@ -69,12 +105,6 @@ struct SharingSettingsView: View {
                 HStack {
                     ProgressView().controlSize(.small)
                     Text("Starting…").foregroundStyle(.secondary)
-                }
-            }
-            if let network = sharing.reconnectingTo {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text(verbatim: "Reconnecting to \(network)…").foregroundStyle(.secondary)
                 }
             }
             if let message = sharing.message {
@@ -123,7 +153,7 @@ struct SharingSettingsView: View {
             }
         } footer: {
             SettingsFooter(sharing.isOn ? "Switch sharing off to change the network or port." : "Only browsers on this network can connect.",
-                           more: "Wilco listens on the chosen network only and refuses connections from anywhere else, so guest Wi-Fi, the audio network or a VPN never see it unless you pick them. If the network drops while sharing, Wilco waits 15 seconds for it to come back on the same addresses and carries on; otherwise sharing stops and the status bar says so.")
+                           more: "Wilco listens on the chosen network only and refuses connections from anywhere else, so guest Wi-Fi, the audio network or a VPN never see it unless you pick them. If the network drops while sharing, sharing stops and the status bar says so; resume it with one click once the Mac is back on that network.")
         }
     }
 
@@ -228,7 +258,7 @@ struct SharingSettingsView: View {
                 }
             } else {
                 Button("Pair a Viewer…", systemImage: "plus") { sharing.pair() }
-                    .disabled(!sharing.isOn || sharing.isStarting || sharing.isReconnecting)
+                    .disabled(!sharing.isOn || sharing.isStarting)
                     .help(sharing.isOn ? "Show a code to type into the browser" : "Switch sharing on first")
                 if !sharing.isOn {
                     Text("Switch sharing on to pair a viewer.")
