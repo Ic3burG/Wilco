@@ -22,6 +22,9 @@ struct CaptureStatusBar: View {
                 Label("\(dropped)", systemImage: "exclamationmark.triangle")
                     .help("Audio frames discarded because transcription fell behind")
             }
+            if model.sharing.isOn {
+                SharingStatus(sharing: model.sharing)
+            }
             Spacer()
             CaptureButton()
         }
@@ -38,6 +41,18 @@ struct CaptureStatusBar: View {
 
     private var reconnects: Int { model.deviceHealth.values.reduce(0) { $0 + $1.recoveryCount } }
     private var dropped: Int { model.deviceHealth.values.reduce(0) { $0 + $1.droppedFrames } }
+}
+
+/// Shown only while sharing is on, so the operator can't forget it is.
+private struct SharingStatus: View {
+    let sharing: SharingController
+
+    var body: some View {
+        let count = sharing.connectedViewers
+        Label("Sharing · \(count) \(count == 1 ? "viewer" : "viewers")", systemImage: "dot.radiowaves.left.and.right")
+            .lineLimit(1)
+            .help(sharing.isStarting ? "Starting the browser viewer" : "Browsers connected to the live transcript")
+    }
 }
 
 private struct DeviceStatus: View {

@@ -125,6 +125,8 @@ final class AppModel {
     let installer: ModelInstaller
     /// Labels kept clips after shows, when nothing is capturing.
     @ObservationIgnored private(set) var learning: LearningController!
+    /// The browser viewer (Settings › Sharing). Off at every launch.
+    let sharing = SharingController()
 
     init(store: ShowStore = ShowStore(), configurationStore: ConfigurationStore = ConfigurationStore()) {
         // One Parakeet store for Settings and running channels, so a removed model is seen by both.
@@ -166,6 +168,9 @@ final class AppModel {
         }
         performer.log = { [weak self] entry in self?.log(entry) }
         performer.mark = { [weak self] marker in self?.markers.append(marker) }
+        sharing.onNotice = { [weak self] notice in
+            self?.log(ActivityEntry(kind: .info, ruleName: "Sharing", detail: notice))
+        }
 
         let updates = transcription.updates
         Task { [weak self] in
@@ -356,6 +361,8 @@ final class AppModel {
         Task {
             await transcription.stopAll()
             await keeper?.finish()
+            // After the last line is in: the next show's viewers don't catch up on this one.
+            if sessionStart == nil { sharing.clearBacklog() }
             if sessionStart == nil, let finishing {
                 finishing.finish(show: document)
                 if writer === finishing { writer = nil }
@@ -473,7 +480,7 @@ final class AppModel {
     }
 
     /// Appends a stored line (`.complete` or `.annotated`, never
-    /// `.recognized`) to the session file.
+    /// `.recognized`) to the session file and sends it to paired browsers.
     private func write(_ segment: TranscriptSegment) {
         do {
             try writer?.append(segment)
@@ -481,6 +488,8 @@ final class AppModel {
             reportedWriteFailure = true
             lastMessage = "Could not write the transcript file: \(error.localizedDescription). Lines are still shown on screen."
         } catch {}
+        // Like the screen, browsers get the line even if the file couldn't take it.
+        sharing.publish(segment, show: document)
     }
 
     private func perform(

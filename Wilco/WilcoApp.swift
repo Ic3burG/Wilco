@@ -31,6 +31,7 @@ struct WilcoApp: App {
                 .onAppear { appDelegate.model = model }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.stopCapture()
+                    model.sharing.shutDown()
                     model.saveNow()
                 }
         }
