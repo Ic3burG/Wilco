@@ -12,7 +12,8 @@ struct SharingPreferencesTests {
     }
 
     @Test func portDefaultsTo8443() throws {
-        let (defaults, _) = try Self.freshDefaults()
+        let (defaults, name) = try Self.freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         #expect(Prefs.port(in: defaults) == 8443)
         #expect(Prefs.interfaceID(in: defaults) == nil)
     }
@@ -23,7 +24,8 @@ struct SharingPreferencesTests {
         #expect(Prefs.clampedPort(-5) == 1024)
         #expect(Prefs.clampedPort(9000) == 9000)
 
-        let (defaults, _) = try Self.freshDefaults()
+        let (defaults, name) = try Self.freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         // A hand-edited value out of range is clamped on read too.
         defaults.set(80, forKey: Prefs.portKey)
         #expect(Prefs.port(in: defaults) == 1024)
@@ -36,7 +38,8 @@ struct SharingPreferencesTests {
     }
 
     @Test func interfaceRoundTripsAndClears() throws {
-        let (defaults, _) = try Self.freshDefaults()
+        let (defaults, name) = try Self.freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         Prefs.setInterfaceID("en0", in: defaults)
         #expect(Prefs.interfaceID(in: defaults) == "en0")
         Prefs.setInterfaceID(nil, in: defaults)
@@ -49,6 +52,7 @@ struct SharingPreferencesTests {
     /// "on" is ever written.
     @Test func neverStoresOn() throws {
         let (defaults, name) = try Self.freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
         Prefs.setPort(9000, in: defaults)
         Prefs.setInterfaceID("en0", in: defaults)
         let written = Set(defaults.persistentDomain(forName: name)?.keys.map { $0 } ?? [])
@@ -58,6 +62,5 @@ struct SharingPreferencesTests {
             #expect(!last.contains("enabled"))
             #expect(!["on", "ison", "enabled", "active", "running"].contains(last))
         }
-        defaults.removePersistentDomain(forName: name)
     }
 }

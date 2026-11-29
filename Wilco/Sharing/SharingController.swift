@@ -16,6 +16,12 @@ import WilcoCore
 ///   sentence in `message`. Nothing in `message` ever comes from comms.
 /// - The server's events arrive on its queue and are moved to the main
 ///   actor in order. Events from a server already replaced are ignored.
+/// - The paired-viewers file is never written while any server might still
+///   hold or save its copy of it: while one is being started or running, a
+///   Remove goes to that server; while a stopped one hasn't reported
+///   `.stopped`, it waits. Only fully off with nothing stopping is the file
+///   edited here. `ViewerEditQueue` makes that decision (and is tested), so
+///   a revoked viewer can't be brought back by a server saving late.
 @MainActor
 @Observable
 final class SharingController {
@@ -84,22 +90,17 @@ final class SharingController {
     @ObservationIgnored private var server: ViewerServer?
     /// Counts each switch-on, so late work and events from an earlier one are dropped.
     @ObservationIgnored private var generation = 0
-    /// A stopped server that hasn't yet said so: it may still be saving the
-    /// viewers file, so edits made while off wait for it.
-    @ObservationIgnored private var draining: (generation: Int, server: ViewerServer)?
-    @ObservationIgnored private var editsAfterDrain: [ViewerEdit] = []
+    /// Where operator edits to the viewer list go; servers are known by generation.
+    @ObservationIgnored private var edits = ViewerEditQueue()
     @ObservationIgnored private var monitor: NWPathMonitor?
+    /// Network updates, kept apart from `work` so a keychain prompt can't hold them up.
+    @ObservationIgnored private let networkQueue = DispatchQueue(label: "Wilco sharing networks")
 
     /// Keychain work, the viewers file and server creation, one at a time and off the main actor.
     @ObservationIgnored private let work = DispatchQueue(label: "Wilco sharing")
     private let identityStore: ViewerIdentityStore
     private let viewersFile: URL
     private let defaults: UserDefaults
-
-    private enum ViewerEdit: Sendable {
-        case remove(UUID)
-        case removeAll
-    }
 
     init(
         identityStore: ViewerIdentityStore = ViewerIdentityStore(),
@@ -136,19 +137,13 @@ final class SharingController {
     func deny(_ id: UUID) { server?.decide(id, allow: false) }
 
     func remove(_ id: UUID) {
-        if let server {
-            server.remove(id)
-        } else {
-            edit(.remove(id))
-        }
+        if server == nil { viewers.removeAll { $0.id == id } }
+        perform(edits.enqueue(.remove(id)))
     }
 
     func removeAll() {
-        if let server {
-            server.removeAll()
-        } else {
-            edit(.removeAll)
-        }
+        if server == nil { viewers = [] }
+        perform(edits.enqueue(.removeAll))
     }
 
     /// Makes a new key and certificate. Every browser then sees a warning
@@ -199,6 +194,7 @@ final class SharingController {
         generation += 1
         let current = generation
         phase = .starting
+        edits.switchingOn()
         startMonitoring()
 
         let store = identityStore
@@ -230,6 +226,7 @@ final class SharingController {
                         self.address = "https://\(dnsName):\(configuration.port)"
                         self.ipAddress = "https://\(chosen.subnet.address):\(configuration.port)"
                         server.start()
+                        self.perform(self.edits.serverStarted())
                     case .failure(let error):
                         guard self.generation == current, self.phase == .starting else { return }
                         self.message = Self.sentence(for: error)
@@ -256,13 +253,12 @@ final class SharingController {
     /// Back to off. `stopping` is a server that was told to stop and will
     /// still report it; nil when it already stopped or never started.
     private func tearDown(stopping: ViewerServer?) {
-        if let stopping {
-            draining = (generation, stopping)
-            let waited = generation
-            // Backstop in case the server never reports its stop.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                MainActor.assumeIsolated { self?.drained(waited) }
-            }
+        // No time limit: a stopping server always reports `.stopped` after
+        // its last save. Until it does, edits wait (or go to a newer server).
+        if stopping != nil {
+            edits.serverStopping(generation)
+        } else {
+            perform(edits.serverEnded())
         }
         generation += 1
         phase = .off
@@ -274,14 +270,16 @@ final class SharingController {
         wrongAddresses = 0
         address = nil
         ipAddress = nil
-        if draining == nil { reloadViewersFromFile() }
+        if edits.draining.isEmpty && edits.queued.isEmpty { reloadViewersFromFile() }
     }
 
     // MARK: Server events
 
     private func handle(_ event: ViewerServerEvent, generation eventGeneration: Int) {
-        if case .stopped = event, draining?.generation == eventGeneration {
-            drained(eventGeneration)
+        if case .stopped = event, edits.isDraining(eventGeneration) {
+            let action = edits.serverStopped(eventGeneration)
+            perform(action)
+            if action == nil, server == nil, edits.draining.isEmpty, edits.queued.isEmpty { reloadViewersFromFile() }
             return
         }
         guard eventGeneration == generation, phase != .off else { return }
@@ -306,47 +304,37 @@ final class SharingController {
         }
     }
 
-    /// The stopped server is done with the viewers file; apply edits made since.
-    private func drained(_ drainedGeneration: Int) {
-        guard let draining, draining.generation == drainedGeneration else { return }
-        self.draining = nil
-        let edits = editsAfterDrain
-        editsAfterDrain = []
-        if edits.isEmpty {
-            reloadViewersFromFile()
-        } else {
-            // Switched on again meanwhile: the new server owns the list.
-            for edit in edits { server == nil ? apply(edit) : send(edit) }
+    // MARK: Viewer edits
+
+    private func perform(_ action: ViewerEditQueue.Action?) {
+        switch action {
+        case .send(let list):
+            for edit in list {
+                switch edit {
+                case .remove(let id): server?.remove(id)
+                case .removeAll: server?.removeAll()
+                }
+            }
+        case .writeFile(let list):
+            write(list)
+        case nil:
+            break
         }
     }
 
-    // MARK: The viewers file while off
-
-    private func send(_ edit: ViewerEdit) {
-        switch edit {
-        case .remove(let id): server?.remove(id)
-        case .removeAll: server?.removeAll()
-        }
-    }
-
-    private func edit(_ edit: ViewerEdit) {
-        if draining != nil {
-            editsAfterDrain.append(edit)
-        } else {
-            apply(edit)
-        }
-    }
-
-    private func apply(_ edit: ViewerEdit) {
+    /// Only ever called for `.writeFile`: no server holds a copy of the file.
+    private func write(_ list: [ViewerEdit]) {
         let file = viewersFile
         work.async { [weak self] in
-            var list = PairedViewers.load(from: file)
-            switch edit {
-            case .remove(let id): list.viewers.removeAll { $0.id == id }
-            case .removeAll: list.viewers = []
+            var paired = PairedViewers.load(from: file)
+            for edit in list {
+                switch edit {
+                case .remove(let id): paired.viewers.removeAll { $0.id == id }
+                case .removeAll: paired.viewers = []
+                }
             }
-            let saved = (try? list.save(to: file)) != nil
-            let statuses = Self.statuses(list)
+            let saved = (try? paired.save(to: file)) != nil
+            let statuses = Self.statuses(paired)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.server == nil else { return }
@@ -384,7 +372,7 @@ final class SharingController {
                 MainActor.assumeIsolated { self?.networksChanged() }
             }
         }
-        monitor.start(queue: work)
+        monitor.start(queue: networkQueue)
         self.monitor = monitor
     }
 
