@@ -353,7 +353,7 @@ public enum GuidePage {
     th,td{text-align:left;vertical-align:top;padding:10px 14px}
     th{font-weight:600;color:var(--muted);font-size:14px;border-bottom:1px solid var(--rule)}
     tbody tr+tr td{border-top:1px solid var(--rule)}
-    td:first-child{font-weight:600;white-space:nowrap}
+    td:first-child{font-weight:600;min-width:6em}
 
     @media (max-width:860px){
       .page{grid-template-columns:1fr;gap:24px;padding:28px 20px 72px}
@@ -366,7 +366,6 @@ public enum GuidePage {
       .flow::before{left:9px;right:auto;top:10px;bottom:10px;width:2px;height:auto;background:linear-gradient(180deg,var(--standby),var(--go))}
       .flow li{flex-direction:row;align-items:baseline;text-align:left;gap:12px}
       .lamp{flex:none;margin:0;align-self:center}
-      td:first-child{white-space:normal}
     }
     @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.lamp{animation:none}}
     """
