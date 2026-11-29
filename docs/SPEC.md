@@ -287,7 +287,7 @@ struct ShowDocument {            // formatVersion == 1
   var defaultEngine: SpeechEngine? // new in the rebuild; engine for added channels (Settings › Speech › New Channels); absent/unknown = platform default; an Apple engine falls back to Whisper before macOS 26
   var defaultLocaleIdentifier: String? // new in the rebuild; language for added channels; absent = "en_US"; "" (detect) becomes "en_US" on Apple engines
   var mcpEnabled: Bool;  var mcpPort: UInt16      // default 8787
-  var networkEnabled: Bool; var peerName: String
+  var networkEnabled: Bool; var peerName: String // kept so old files open; forced off on import and unused (sharing is a setting of this Mac, §10.4)
   var mosEnabled: Bool;  var mosHost: String; var mosPort: UInt16 // default 10540
   var mosID: String /* default "wilco" */;  var mosNCSID: String /* default "NCS" */
   var voiceChanges: VoiceChangeSettings  // default .standard; tuning shared by channels with detectsVoiceChanges; changes reach running channels from their next line, without a restart
@@ -608,11 +608,12 @@ missing or unknown → Audio). One window with a sidebar and a search field
 (global vocabulary, new-channel engine and language, Whisper model choice,
 voice-change tuning), Destinations (OSC), Rules & Highlights (editors,
 test button), Markers. Every page has an icon; there are no step numbers
-or set-up ticks. *This Mac*: General, Appearance, Speech Models
+or set-up ticks. *This Mac*: General, Appearance, Sharing (the browser
+viewer, §10.4), Speech Models
 (every download: the show's channel models, and the learning voters
 including Apple long-form en-US), Learning (keep-clips switch, voter count,
 Delete All Clips; see "Session clips folder"). Not built yet, and
-would join This Show: Integrations (Vor), Network (peers), MOS, MCP.
+would join This Show: Integrations (Vor), MOS, MCP.
 
 **Guides** (new in the rebuild). User guides are written in `docs/<name>.md`
 and shipped in the app as `Wilco/Guides/<name>.html`, made by `GuidePage`
@@ -697,7 +698,10 @@ rule-matched lines are pushed.
 MOS protocol specifies **UCS-2 / UTF-16 big-endian**, so strict NCS systems
 may reject it. Likely a latent bug; make the encoding selectable in the rebuild.
 
-### 10.4 Peer sharing (`PeerNetwork`)
+### 10.4 Peer sharing (`PeerNetwork`) and the browser viewer
+
+The reference app's protocol, kept as evidence. Wilco does not rebuild it.
+
 - Bonjour **`_wilco._tcp`**, `NWListener` on any port with
   `Service(name: peerName, type: "_wilco._tcp", domain: nil, txtRecord: nil)` —
   **no TXT record**. [dis 0x10011c610]
@@ -712,6 +716,60 @@ may reject it. Likely a latent bug; make the encoding selectable in the rebuild.
   sessionOffset, timestamp, confidence? }`.
 - Remote channels appear for reference only and **never fire local
   automation**. Text only, never audio.
+
+**Wilco replaces it with a browser viewer.** Any browser on the chosen
+network can read the live transcript. Nothing is installed, and there is no
+Bonjour advertising or browsing. Design:
+`docs/superpowers/specs/2026-11-29-web-viewer-design.md`.
+
+- **Switch and address.** Settings > Sharing, under This Mac. Off at every
+  launch; a show file can't switch it on (`networkEnabled` and `peerName`
+  stay in old files, are forced off on import and are otherwise unused). The
+  operator picks one network interface; the server listens on it only and
+  accepts peers in that interface's IPv4 subnet or IPv6 link-local range.
+  Port 8443 by default (1024-65535). The address is
+  `https://<LocalHostName>.local:<port>`, with the IPv4 address shown as
+  well. The QR code holds the address, never the pairing code.
+- **TLS.** A self-signed P-256 certificate made on first switch-on, valid 825
+  days (Apple's limit), covering `<LocalHostName>.local` only. The key is
+  non-extractable and lives in the login keychain; the identity is found by
+  public-key hash. TLS 1.2 minimum. The fingerprint is shown in Settings.
+  The first visit shows the browser's certificate warning once.
+- **Pairing.** *Pair a Viewer...* opens a window of 5 minutes with an
+  8-character code, Crockford base32 (0-9 and A-Z without I, L, O, U), shown
+  as `K7RM-2QXD`. It is typed case-insensitively; `-` and spaces are ignored,
+  O reads as 0 and I or L as 1. A right code puts a request on the show Mac
+  with the typed name and the sender's IP address; the operator must click
+  **Allow** (no keyboard shortcut) or **Deny**. Allow issues a 32-byte
+  token, stored only as a SHA-256 hash, and sets cookie
+  `wilco_viewer=<token>; Secure; HttpOnly; SameSite=Strict; Path=/;
+  Max-Age=31536000`. Wrong codes never close the window.
+- **Routes.** Anything else is 404, other methods 405.
+
+  | Route | Auth | Returns |
+  |---|---|---|
+  | `GET /` | none | The page, the same bytes paired or not |
+  | `GET /me` | cookie | `204` if paired, else `401` |
+  | `POST /pair` | none | `{"code","name"}` (at most 512 bytes), held until Allow or Deny (120 s at most): `204` + cookie, `403` or `429` |
+  | `GET /stream` | cookie | `text/event-stream`, one `id:` per line; `event: removed` when the operator removes the viewer |
+  | `POST /unpair` | cookie | `204`; forgets this browser |
+
+- **Stream.** One SSE `data:` line per `ViewerLine`, encoded with
+  `JSONEncoder`: `{ id (UUID), channel, tint, text, time (ISO 8601 with
+  offset), voice? }`. Never sent: audio, confidence, rules, highlights,
+  device or file names, the show name. A reconnecting browser sends
+  `Last-Event-ID` and gets up to 50 lines or 5 minutes of backlog, capped at
+  128 KB (newest lines kept). The page keeps at most 1,000 lines and sets
+  text with `textContent` only.
+- **Limits.** Headers 8 KB, body 512 bytes, `Content-Length` required, no
+  chunked bodies, a complete request within 10 s, one request per connection,
+  32 connections and 20 streams, 256 KB outgoing per stream, at most 3
+  waiting pair requests, 50 paired viewers, names 64 characters. Wrong codes
+  are throttled at 10 per second per sender (§12.1).
+- Viewers are stored in `Viewers.json` (hashes only), decoded through
+  `WilcoJSON` and repaired in `FileRepair`. Removing a viewer closes its
+  stream at once and its token stops working.
+- Viewer lines **never fire local automation**. Text only, never audio.
 
 ### 10.5 MCP server (`MCPServer`)
 Plain HTTP/1.1 on `NWListener` bound to **127.0.0.1:`mcpPort`** (default 8787),
@@ -759,7 +817,8 @@ notifications (→ `202 Accepted`). Errors: parse error, invalid request,
 ### 12.1 Security for the network features
 
 The reference app's MCP server and peer sharing (§10.4, §10.5) trust anyone
-who can reach them. Wilco does not copy that:
+who can reach them. Wilco does not copy that. Its peer sharing is replaced
+by the browser viewer:
 
 - **MCP server.** Bind to `127.0.0.1` only. Send **no**
   `Access-Control-Allow-Origin` header: with `*`, any web page open on the
@@ -767,14 +826,22 @@ who can reach them. Wilco does not copy that:
   `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding) and any request
   carrying a browser `Origin`. Require a bearer token generated per install
   and shown in Settings. Off by default.
-- **Peer sharing.** Peers pair before any text flows: a short code shown on
-  one Mac and typed on the other, used to derive a shared key (CryptoKit) that
-  authenticates every line. Unpaired connections are closed. Off by default.
-- **Bounded input.** Cap each peer line (e.g. 16 KB) and each per-connection
-  buffer; drop the connection when a line is too long or doesn't decode.
-  Limit open inbound connections. Peer text is untrusted like speech:
-  sanitise it before display, reports and exports.
-- Remote lines still **never fire local automation** (§10.4).
+- **Browser viewer.** Off by default and at every launch. Bound to one
+  interface the operator picks; peers outside its subnet are closed before a
+  byte is read. TLS only. A browser pairs with an 8-character code and then
+  needs the operator's click on Allow before it gets a token; no text flows
+  before that. No CORS header. Wrong codes are throttled per sender, never
+  globally (a global cap would let anyone on the network block pairing):
+  10 per second each; IPv4 by address (IPv4-mapped IPv6 unmapped), global
+  unicast IPv6 by /64, link-local, ULA and loopback by full address. A full
+  table of 256 active senders fails closed for new senders. Settings warns
+  "Many wrong codes from N addresses" at 50 or more in a window. Wrong codes
+  never close pairing.
+- **Bounded input.** Limits on header, body, time to complete a request,
+  connections, streams, waiting requests and backlog (§10.4). Drop a
+  connection that breaks them. Viewer names are untrusted: capped and
+  cleaned before they reach the screen.
+- Viewer traffic still **never fires local automation** (§10.4).
 
 ### 12.2 Show files from other people
 
@@ -793,7 +860,7 @@ A `.wilco` file can come from anyone, and its rules run on every line heard.
   A search still running after 50 ms is stopped, and that pattern is
   switched off until restart and reported in the Activity log.
 - **Import also turns off sharing.** `mcpEnabled`, `networkEnabled` and
-  `mosEnabled` are set to off, and files over 20 MB are refused.
+  `mosEnabled` are set to off (the viewer ignores `networkEnabled` anyway), and files over 20 MB are refused.
 - **Files are repaired as they are read** (`FileRepair`): time offsets,
   minutes, counts and cooldowns are held within limits and repeated IDs
   are dropped, so no file can crash a report, an export or the sidebar.
@@ -835,8 +902,6 @@ new features.
 
 - Confirm the `AutomationAction` JSON shape with a saved show that has rules.
 - `{time}` / `{offset}` formatting in templates (cosmetic; choose our own).
-- How a peer filters out its own advertisement (likely by service name;
-  we're free to add a TXT `id=<instanceID>` while staying wire-compatible).
 - Whisper chunking/VAD parameters and Apple analyzer options (tuning; can be
   re-derived empirically).
 - Exact SwiftUI layouts (screenshots of the reference app running are the best reference).

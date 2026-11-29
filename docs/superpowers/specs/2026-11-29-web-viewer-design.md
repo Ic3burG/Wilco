@@ -175,7 +175,7 @@ A new page in the **This Mac** group, called **Sharing**. Sketch:
            ▓▓ QR ▓▓
  Certificate  SHA-256 4F:A2:…:9C              ⓘ
 
- [ Pair a Viewer… ]      code 482 913   4:59 left
+ [ Pair a Viewer… ]      code K7RM-2QXD   4:59 left
  ┌ "Stage manager iPad" wants to view  [Deny] [Allow] ┐
 
  Viewers
@@ -217,7 +217,7 @@ A new page in the **This Mac** group, called **Sharing**. Sketch:
   not access.
 - **Certificate fingerprint** shown so a careful viewer can compare it with
   what their browser shows.
-- **Pair a Viewer…** shows a fresh 6-digit code for 5 minutes or until one
+- **Pair a Viewer…** shows a fresh 8-character code (Crockford base32, shown `K7RM-2QXD`) for 5 minutes or until one
   browser is allowed, whichever is first. Without an open pairing window no
   code works. A browser that sends the right code appears as a request
   ("Stage manager iPad wants to view", with its IP address) with **Allow**
@@ -236,14 +236,15 @@ A new page in the **This Mac** group, called **Sharing**. Sketch:
    in its "pair" state: a code field and a name field ("Stage manager iPad",
    prefilled from the browser's platform).
 2. Viewer submits; the page sends `POST /pair` with
-   `{"code":"482913","name":"…"}` (JSON, at most 512 bytes).
+   `{"code":"K7RM2QXD","name":"…"}` (JSON, at most 512 bytes).
 3. The server checks, in `ViewerPairing`:
    - a pairing window is open;
    - the code matches (constant-time compare). A wrong code gets `403` and
      **never closes the window**, so nobody on the network can stop the
-     operator pairing. Wrong codes are throttled to 10 per second across all
-     senders (excess get `429`); over a 5-minute window that is at most
-     3,000 guesses, a 0.3% chance at the code, and a correct guess still
+     operator pairing. Wrong codes are throttled to 10 per second per
+     sender (excess get `429`), never globally, so nobody can block pairing.
+     An attacker with many addresses gets more guesses; the 8-character code
+     (about 10^12 values) makes that impractical, and a correct guess still
      only reaches the operator's Allow/Deny.
 4. Right code: the request shows on the show Mac with the name and IP
    address. The `POST /pair` is held open (up to 2 minutes) until the
@@ -273,6 +274,7 @@ Routes (anything else `404`, any other method `405`):
 | Route | Auth | Returns |
 |---|---|---|
 | `GET /` | none | The page. Same bytes paired or not; the script decides which state to show. |
+| `GET /me` | cookie | `204` if paired, else `401`; the page asks first to choose its state. |
 | `POST /pair` | none | Held open until Allow/Deny: `204` + cookie, `403`, or `429`. |
 | `GET /stream` | cookie | `text/event-stream`, kept open. |
 | `POST /unpair` | cookie | `204`; forgets this browser (a "Forget this device" link on the page). |
@@ -353,7 +355,7 @@ Self-contained HTML with inline CSS and script, built into the app as strings
 - At first switch-on, make a P-256 key (`SecKeyCreateRandomKey`, stored in the
   login keychain, not extractable), and a self-signed X.509 v3 certificate:
   subject `CN=Wilco on <name>`, SAN = `<LocalHostName>.local`,
-  valid 825 days (Apple's limit for TLS certs), key usage digital
+  valid 825 days in total (Apple's limit for TLS certs), key usage digital
   signature, extended key usage server auth. Signed with ECDSA-SHA256.
 - DER is built by a small hand-written encoder (only the few ASN.1 types
   needed), with tests against known-good bytes (`openssl x509 -text` output
@@ -381,6 +383,29 @@ Self-contained HTML with inline CSS and script, built into the app as strings
   owner before building on, with the options (accept repeat warnings for
   that browser, or offer a certificate download the viewer trusts, which
   changes the security story) rather than the builder choosing.
+
+### Changes during build
+
+What was built differs from the text above in these ways; the text above has
+been updated to match.
+
+- The pairing code is 8 characters of Crockford base32, not 6 digits. Typed
+  case-insensitively; `-` and spaces ignored; O reads as 0, I and L as 1.
+- Wrong codes are throttled per sender (10 per second each), never globally.
+  IPv4 by address (IPv4-mapped unmapped), global-unicast IPv6 by /64,
+  link-local, ULA and loopback by full address. A full table of 256 active
+  senders fails closed for new senders. Settings warns "Many wrong codes from
+  N addresses" at 50 or more in a window.
+- Allow needs a click; there is no keyboard default.
+- `GET /me` was added (204 or 401) so the page can pick its state.
+  `/stream` sends an `id:` per line and `event: removed`.
+- Peers are accepted only on the chosen interface and in its IPv4 subnet or
+  IPv6 link-local range. Backlog replay is capped at 128 KB, newest lines.
+- The certificate is valid 825 days in total. The key is non-extractable
+  (`kSecAttrIsExtractable` at the top level of the request), the identity is
+  found by public-key hash, and only verified items are deleted, by reference.
+- Viewer list edits are never written while a server may still save
+  (`ViewerEditQueue`).
 
 ### Spec and doc changes
 

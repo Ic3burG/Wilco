@@ -13,11 +13,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Wilco transcribes comms audio using on-device speech recognition. No audio leaves this Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Wilco sends OSC and HTTP show-control messages to consoles on your local network, and can share transcripts with other Wilco machines.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_wilco._tcp</string>
-	</array>
+	<string>Wilco sends OSC and HTTP show-control messages to consoles on your local network, and can share the live transcript with browsers on a network you choose.</string>
 	<key>SUFeedURL</key>
 	<string>https://ic3burg.github.io/Wilco/appcast.xml</string>
 	<key>SUEnableAutomaticChecks</key>

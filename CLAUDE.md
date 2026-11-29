@@ -102,7 +102,7 @@ of truth: what is trusted, the rules, and a checklist for new features.
   be able to crash or stall the app.
 - **New way to send data or reach another machine:** add it to
   `OutboundRules` so an imported show can't switch it on.
-- **Network listeners** (MCP server, peer sharing) follow spec §12.1: off
+- **Network listeners** (MCP server, browser viewer) follow spec §12.1: off
   by default, authenticated, size-limited, never firing automation.
 - **Before merging a feature** that touches files, the network, automation
   or exported pages, run `/security-review` on the change and fix what it

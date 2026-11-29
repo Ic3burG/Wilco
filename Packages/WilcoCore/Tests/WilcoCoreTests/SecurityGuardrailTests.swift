@@ -151,7 +151,7 @@ struct SecurityGuardrailTests {
         #expect(info["CFBundleURLTypes"] == nil, "A URL scheme lets any web page or app send Wilco input (model §4.4).")
         #expect(info["CFBundleDocumentTypes"] == nil, "Opening files by double-click is a new way in; it needs the import rules (model §4.2).")
         #expect(info["NSServices"] == nil)
-        #expect(info["NSBonjourServices"] as? [String] == ["_wilco._tcp"])
+        #expect(info["NSBonjourServices"] == nil, "The browser viewer is reached by address; Wilco advertises and browses nothing (model §4.4).")
         #expect((info["SUFeedURL"] as? String)?.hasPrefix("https://") == true, "Updates are fetched over HTTPS only.")
     }
 

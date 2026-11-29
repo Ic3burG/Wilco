@@ -37,11 +37,11 @@ Browser checks from other devices are still to do (see the table at the end).
 SecKeyCreateRandomKey([
     kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
     kSecAttrKeySizeInBits: 256,
+    kSecAttrIsExtractable: false,   // top level; inside kSecPrivateKeyAttrs it is ignored
     kSecPrivateKeyAttrs: [
         kSecAttrIsPermanent: true,
         kSecAttrLabel: "Wilco viewer spike",
         kSecAttrApplicationTag: Data("viewer-spike.key".utf8),
-        kSecAttrIsExtractable: false,
     ],
 ], &error)
 ```
@@ -55,6 +55,12 @@ BIT STRING.
 
 **Storing the certificate:** `SecItemAdd([kSecClass: kSecClassCertificate,
 kSecValueRef: cert, kSecAttrLabel: …])`.
+
+**Correction (found during build):** the spike put `kSecAttrIsExtractable`
+inside `kSecPrivateKeyAttrs`, where it is ignored, so the key could be
+exported. It must be a top-level key of the request (shown above). Wilco
+also finds the identity by public-key hash rather than by label, and deletes
+only verified items by reference.
 
 **Identity lookup** (see the gotchas for why it is done this way):
 

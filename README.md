@@ -19,17 +19,18 @@ for macOS 15 or later, are on the
 
 | Working | Still to rebuild |
 |---|---|
-| Show editor; import and export of `.wilco` shows | Peer sharing between Macs (`_wilco._tcp`) |
-| Multichannel, multi-device capture with meters and auto-recovery | MCP server |
-| On-device transcription (Apple speech on macOS 26+, Whisper, Parakeet with vocabulary and live preview) | MOS |
-| Automation: OSC, MIDI, webhooks, notifications, cue markers | Automatic updates (Sparkle) |
-| Post-show report with HTML, SRT and VTT export | Vor preset |
+| Show editor; import and export of `.wilco` shows | MCP server |
+| Multichannel, multi-device capture with meters and auto-recovery | MOS |
+| On-device transcription (Apple speech on macOS 26+, Whisper, Parakeet with vocabulary and live preview) | Automatic updates (Sparkle) |
+| Automation: OSC, MIDI, webhooks, notifications, cue markers | Vor preset |
+| Post-show report with HTML, SRT and VTT export | |
 | Appearance, including Light / Dark / Match System | |
 | Using OSC guide in the app: Help › Using OSC with Wilco and a ? button in Settings (see `docs/OSC.md`) (new) | |
 | Settings in one sidebar window: This Show (in setup order) and This Mac, with search and back/forward like System Settings (new; tested, not yet tried in the app) | |
 | Show-day safety in Settings › General: the Mac stays awake while capturing, a check before quitting mid-capture, open at login and start capture on open (off by default), old sessions moved to the Trash after a chosen period (new; tested, not yet tried in the app) | |
 | Configurations: saved show setups, load in one click, import/export (new) | |
 | Multichannel transcription benchmark, `wilco-bench` (see `docs/BENCHMARK.md`) | |
+| Browser viewer: share the live transcript over TLS with paired browsers, in Settings › Sharing (new; tested, not yet tried on other devices) | |
 | Voice letters: who's speaking within an exchange, in the transcript and reports (new) | |
 | Report markers editable per show, with presets (built-in Concert, Corporate, Theatre) and a Talkback category (new) | |
 | Post-show Review: findings, one-click fixes, vocabulary suggestions and trends across shows; per-minute session diagnostics (levels, dropouts, music/singing) behind its quiet, music, level and lost-audio checks (new) | |

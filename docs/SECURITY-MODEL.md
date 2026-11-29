@@ -101,17 +101,21 @@ index past the end, or a dictionary built from repeated keys. So:
 
 ### 4.4 Listening and other ways in
 
-Wilco has no listener, URL scheme, document type or drop target today.
-(Guardrails: *Listening on the network*, *Wildcard CORS*, and the
+Wilco's only listener is the browser viewer (`ViewerServer`). It has no URL
+scheme, document type or drop target. (Guardrails: *Listening on the network*, *Wildcard CORS*, and the
 Info.plist check.) Before adding one:
 
 - It is **off by default** and switched on by the operator on this Mac.
 - **MCP server:** bind to `127.0.0.1` only; no CORS header; reject requests
   whose `Host` isn't the loopback address and port, and any request with a
   browser `Origin`; require a per-install bearer token.
-- **Peer sharing:** pair first (a code shown on one Mac, typed on the
-  other), authenticate every line with the shared key, close unpaired
-  connections.
+- **Browser viewer:** off at every launch; one interface chosen by the
+  operator, peers accepted only in its IPv4 subnet or IPv6 link-local range;
+  TLS with a non-extractable key; pairing by an 8-character code (5-minute
+  window) and then a click on Allow, which shows the name and IP; only a
+  hash of the token is stored; wrong codes throttled per sender, never
+  globally, and never able to close pairing; one request per connection;
+  replay capped at 128 KB; no CORS; viewer text is data only.
 - Cap the size of a message, the per-connection buffer and the number of
   connections. Drop a connection that breaks the rules.
 - What arrives is untrusted like speech, and **never fires automation**.
@@ -234,6 +238,21 @@ it) and `/security-review` on the change.
   console on the LAN stays on; that is what shows are made of.
 - **Notifications** that include `{text}` show comms on the lock screen.
 - **Anything running as the user** can read Wilco's files and settings.
+- **Viewer: first visit trusts on sight.** Someone on the network could show
+  a viewer their own certificate on the very first visit, and catch the code
+  typed there. The request then reaches the operator with the attacker's IP,
+  not the viewer's. The fingerprint in Settings and a check of the IP are
+  the defence.
+- **Viewer: a paired device is trusted until removed.** A lost iPad keeps
+  access on the network until the operator removes it.
+- **Viewer: someone with the code reaches only Allow or Deny.** An operator
+  who allows without looking lets them in. Anyone on the network who has the
+  code can put up to 3 requests on the show Mac's screen.
+- **Viewer: the IP address doesn't match the certificate**, so a browser
+  using it shows a second warning once.
+- **Viewer: an attacker with many addresses gets more guesses**, because the
+  throttle is per sender. The 8-character code (about 10^12 values) makes
+  that impractical, and a right guess still only reaches Allow or Deny.
 
 ## 8. Findings so far
 
@@ -250,3 +269,8 @@ it) and `/security-review` on the change.
 | 2026-11-24 | Webhooks followed redirects, kept cookies and downloaded whole replies | `WebhookSender` |
 | 2026-11-24 | Environment variables could move model downloads to another host | Cleared at launch |
 | 2026-11-24 | HTML report relied on escaping alone | Content security policy by script hash |
+| 2026-11-29 | Viewer pairing throttle was global, so anyone on the network could block pairing | Per-sender throttle (fails closed at 256 senders) and an 8-character code |
+| 2026-11-29 | Viewer private key could be exported: the non-extractable attribute was set in the wrong place and ignored | Set at the top level of the key request; a test reads it back |
+| 2026-11-29 | A viewer Remove made while sharing was restarting could be undone by the old server's save | `ViewerEditQueue`: edits are never written while a server may still save |
+| 2026-11-29 | Allow was the Return-key default, so a stray key press could admit a viewer | Allow needs a click |
+| 2026-11-29 | Keychain delete trusted query filters and could remove other items | Deletes only verified items, by reference |
