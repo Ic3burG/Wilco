@@ -7,7 +7,18 @@ struct SettingsPageTests {
         #expect(SettingsPage.allCases.filter { $0.area == .show }
             == [.audio, .speech, .destinations, .rules, .markers])
         #expect(SettingsPage.allCases.filter { $0.area == .mac }
-            == [.general, .appearance, .speechModels, .learning])
+            == [.general, .appearance, .speechModels, .learning, .sharing])
+    }
+
+    @Test func sharingIsOnThisMac() {
+        #expect(SettingsPage.sharing.area == .mac)
+        #expect(SettingsPage.sharing.title == "Sharing")
+        #expect(SettingsPage.restored(from: "sharing") == .sharing)
+    }
+
+    @Test func searchFindsSharing() {
+        #expect(SettingsIndex.search("browser").contains { $0.page == .sharing })
+        #expect(SettingsIndex.search("pair").contains { $0.title == "Pair a Viewer" && $0.page == .sharing })
     }
 
     @Test func unknownStoredPageFallsBackToAudio() {

@@ -43,6 +43,7 @@ extension SettingsPage {
         case .appearance: "How the transcript looks on this Mac."
         case .speechModels: "Downloads shared by every show on this Mac."
         case .learning: "Clips Wilco keeps to learn from your shows."
+        case .sharing: "Let people on this network read the transcript in a browser."
         }
     }
 }

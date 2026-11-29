@@ -84,6 +84,7 @@ struct SettingsView: View {
         case .appearance: LookAndFeelSettingsView()
         case .speechModels: SpeechModelsSettingsView()
         case .learning: LearningSettingsView()
+        case .sharing: SharingSettingsView()
         }
     }
 }

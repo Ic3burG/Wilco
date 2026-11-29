@@ -60,6 +60,8 @@ final class SharingController {
     private(set) var interfaces: [LocalInterface] = []
     /// The pairing code as shown ("K7RM-2QXD") while a pairing window is open.
     private(set) var code: String?
+    /// When the shown code stops working, for the page's countdown.
+    private(set) var codeExpiry: Date?
     private(set) var pending: [PendingPairing] = []
     private(set) var viewers: [ViewerStatus] = []
     /// Wrong codes and distinct sender addresses since the window opened.
@@ -265,6 +267,7 @@ final class SharingController {
         server = nil
         stopMonitoring()
         code = nil
+        codeExpiry = nil
         pending = []
         wrongCodes = 0
         wrongAddresses = 0
@@ -293,7 +296,11 @@ final class SharingController {
         case .pairingRequest(let request):
             if !pending.contains(where: { $0.id == request.id }) { pending.append(request) }
         case .pairingChanged(let code, let pending, let wrongCodes, let wrongAddresses):
-            self.code = code.map(ViewerPairing.displayCode)
+            let shown = code.map(ViewerPairing.displayCode)
+            if shown != self.code {
+                codeExpiry = shown == nil ? nil : Date().addingTimeInterval(ViewerPairing.windowSeconds)
+            }
+            self.code = shown
             self.pending = pending
             self.wrongCodes = wrongCodes
             self.wrongAddresses = wrongAddresses

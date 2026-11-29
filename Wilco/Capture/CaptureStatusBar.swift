@@ -44,14 +44,26 @@ struct CaptureStatusBar: View {
 }
 
 /// Shown only while sharing is on, so the operator can't forget it is.
+/// Clicking it opens Settings › Sharing.
 private struct SharingStatus: View {
     let sharing: SharingController
+    @AppStorage(SettingsPage.storageKey) private var selectedPage = SettingsPage.audio.rawValue
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let count = sharing.connectedViewers
-        Label("Sharing · \(count) \(count == 1 ? "viewer" : "viewers")", systemImage: "dot.radiowaves.left.and.right")
-            .lineLimit(1)
-            .help(sharing.isStarting ? "Starting the browser viewer" : "Browsers connected to the live transcript")
+        Button {
+            selectedPage = SettingsPage.sharing.rawValue
+            openSettings()
+        } label: {
+            Label("Sharing · \(count) \(count == 1 ? "viewer" : "viewers")", systemImage: "dot.radiowaves.left.and.right")
+                .lineLimit(1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(sharing.isStarting
+            ? "Starting the browser viewer. Click to open Settings › Sharing."
+            : "Browsers connected to the live transcript. Click to open Settings › Sharing.")
     }
 }
 

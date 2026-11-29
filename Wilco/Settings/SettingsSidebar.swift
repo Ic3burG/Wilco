@@ -86,6 +86,7 @@ extension SettingsPage {
         case .appearance: "circle.lefthalf.filled"
         case .speechModels: "arrow.down"
         case .learning: "graduationcap.fill"
+        case .sharing: "dot.radiowaves.left.and.right"
         }
     }
 
@@ -101,6 +102,7 @@ extension SettingsPage {
         case .appearance: Color(white: 0.15)
         case .speechModels: .teal
         case .learning: .indigo
+        case .sharing: .blue
         }
     }
 }

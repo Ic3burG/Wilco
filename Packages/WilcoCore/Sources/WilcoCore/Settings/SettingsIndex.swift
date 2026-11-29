@@ -72,6 +72,13 @@ public enum SettingsIndex {
         Entry("Keep Audio Clips", .learning, keywords: ["clips", "learn", "record"]),
         Entry("Delete All Clips", .learning, keywords: ["clips", "space", "disk"]),
         Entry("Voters", .learning, keywords: ["labelling", "labeling", "agree"]),
+        // Sharing
+        Entry("Share the Live Transcript", .sharing, keywords: ["browser", "web", "network", "peer", "iPad", "phone", "viewer"]),
+        Entry("Pair a Viewer", .sharing, keywords: ["code", "browser", "iPad", "allow"]),
+        Entry("Viewers", .sharing, keywords: ["browser", "paired", "remove", "devices"]),
+        Entry("Sharing Port", .sharing, keywords: ["port", "network", "https"]),
+        Entry("Sharing Network", .sharing, keywords: ["network", "interface", "wi-fi", "ethernet"]),
+        Entry("Certificate Fingerprint", .sharing, keywords: ["certificate", "sha-256", "warning", "browser"]),
     ]
 
     /// Entries whose title or keywords contain a word starting with each word

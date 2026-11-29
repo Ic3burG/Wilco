@@ -13,6 +13,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
     case appearance
     case speechModels
     case learning
+    case sharing
 
     /// Which sidebar heading a page sits under. Not called `Group`, which
     /// would shadow SwiftUI's inside the app.
@@ -29,7 +30,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
     public var area: Area {
         switch self {
         case .audio, .speech, .destinations, .rules, .markers: .show
-        case .general, .appearance, .speechModels, .learning: .mac
+        case .general, .appearance, .speechModels, .learning, .sharing: .mac
         }
     }
 
@@ -44,6 +45,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         case .appearance: "Appearance"
         case .speechModels: "Speech Models"
         case .learning: "Learning"
+        case .sharing: "Sharing"
         }
     }
 
