@@ -30,44 +30,69 @@ public struct ViewerPairing: Sendable {
 
     /// Most sender addresses whose wrong codes are tracked at once.
     public static let trackedAddressLimit = 256
+    /// Most distinct addresses counted for the operator warning.
+    public static let warningAddressLimit = 1_024
 
     public private(set) var code: String?
     public private(set) var pending: [PendingPairing] = []
+    /// Wrong codes seen since the window was opened (for an operator warning; never blocks).
+    public private(set) var wrongThisWindow = 0
+    /// Distinct sender addresses behind those wrong codes; stops growing at 1,024.
+    public var wrongAddressesThisWindow: Int { wrongKeysThisWindow.count }
+    private var wrongKeysThisWindow = Set<String>()
     private var opened: Date?
-    /// Wrong-code times in the last second, per sender address.
+    /// Wrong-code times in the last second, per normalised sender address.
     private var wrongAttempts: [String: [Date]] = [:]
-    /// Requests removed by an internal sweep that the caller has not heard about yet.
+    /// Requests removed without the caller being told (by `open`, `close` or a
+    /// sweep). The next `expire` or `decide` returns them, so each held
+    /// connection can be answered.
     private var unreported: [UUID] = []
+
+    /// How many sender addresses currently have live throttle entries.
+    var trackedAddressCount: Int { wrongAttempts.count }
 
     public init() {}
 
+    /// Opens a window with this code. Requests still waiting are reported by
+    /// the next `expire` or `decide`.
     public mutating func open(code: String, now: Date) {
+        unreported += pending.map(\.id)
         self.code = code
         opened = now
         pending = []
         wrongAttempts = [:]
-        unreported = []
+        wrongThisWindow = 0
+        wrongKeysThisWindow = []
     }
 
+    /// Closes the window. Requests still waiting are reported by the next
+    /// `expire` or `decide`.
     public mutating func close() {
+        unreported += pending.map(\.id)
         code = nil
         opened = nil
         pending = []
     }
 
-    /// Wrong codes are counted per sender address over a sliding second.
-    /// While ten or more from one address fall in the last second, every
-    /// submit from that address (right or wrong) is throttled; other
-    /// addresses are unaffected. Expired requests and an expired window are
+    /// Wrong codes are counted per sender over a sliding second, where the
+    /// sender is the normalised address (no port or scope; IPv6 by /64). While
+    /// ten or more from one sender fall in the last second, every submit from
+    /// it (right or wrong) is throttled; other senders are unaffected. If 256
+    /// senders have live entries, a new sender is throttled too (fail closed)
+    /// rather than evicting anyone. Expired requests and an expired window are
     /// dealt with first, whether or not the caller has run `expire`.
     public mutating func submit(code presented: String, name: String, address: String, now: Date) -> PairSubmit {
         sweep(now: now)
         guard let code else { return .noWindow }
-        let key = String(address.prefix(64))
+        let key = Self.throttleKey(address)
+        dropAgedOut(now: now)
         let recent = prune(key, now: now)
         if recent.count >= Self.wrongPerSecond { return .throttled }
+        if recent.isEmpty, wrongAttempts.count >= Self.trackedAddressLimit { return .throttled }
         guard ViewerToken.constantTimeEqual(Array(presented.utf8), Array(code.utf8)) else {
-            record(wrong: now, for: key, recent: recent)
+            wrongAttempts[key] = recent + [now]
+            wrongThisWindow += 1
+            if wrongKeysThisWindow.count < Self.warningAddressLimit { wrongKeysThisWindow.insert(key) }
             return .wrongCode
         }
         guard pending.count < Self.pendingLimit else { return .tooManyPending }
@@ -80,8 +105,9 @@ public struct ViewerPairing: Sendable {
     /// - `viewer`: the new viewer when the request was allowed; nil for a deny
     ///   or for an ID that is unknown or has expired.
     /// - `dropped`: other requests that are no longer waiting (cleared by an
-    ///   allow, or expired on the way in). The caller must answer each held
-    ///   connection. Empty after a plain deny.
+    ///   allow, expired on the way in, or left over from `open`/`close`). The
+    ///   caller must answer each held connection. Empty after a plain deny
+    ///   with nothing else pending.
     public struct Decision: Equatable, Sendable {
         public var viewer: PairedViewer?
         public var dropped: [UUID]
@@ -91,20 +117,19 @@ public struct ViewerPairing: Sendable {
     /// requests (listed in `dropped`). Deny removes only that request.
     public mutating func decide(_ id: UUID, allow: Bool, token: String, now: Date) -> Decision {
         sweep(now: now)
-        var dropped = takeUnreported()
         guard let index = pending.firstIndex(where: { $0.id == id }) else {
-            return Decision(viewer: nil, dropped: dropped)
+            return Decision(viewer: nil, dropped: takeUnreported())
         }
         let request = pending.remove(at: index)
-        guard allow else { return Decision(viewer: nil, dropped: dropped) }
-        dropped += pending.map(\.id)
+        guard allow else { return Decision(viewer: nil, dropped: takeUnreported()) }
         close()
         let viewer = PairedViewer(name: request.name, tokenHash: ViewerToken.hash(token), paired: now)
-        return Decision(viewer: viewer, dropped: dropped)
+        return Decision(viewer: viewer, dropped: takeUnreported())
     }
 
     /// Drops requests older than 120 s and closes the window after 300 s.
-    /// Returns the IDs removed, including any a `submit` or `decide` already swept.
+    /// Returns the IDs removed, including any already swept or cleared by
+    /// `submit`, `decide`, `open` or `close`.
     public mutating func expire(now: Date) -> [UUID] {
         sweep(now: now)
         return takeUnreported()
@@ -122,8 +147,13 @@ public struct ViewerPairing: Sendable {
             return old
         }
         if let opened, now.timeIntervalSince(opened) >= Self.windowSeconds {
-            unreported += pending.map(\.id)
             close()
+        }
+    }
+
+    private mutating func dropAgedOut(now: Date) {
+        for (key, times) in wrongAttempts where !times.contains(where: { now.timeIntervalSince($0) < 1 && $0 <= now }) {
+            wrongAttempts[key] = nil
         }
     }
 
@@ -133,18 +163,34 @@ public struct ViewerPairing: Sendable {
         return recent
     }
 
-    private mutating func record(wrong now: Date, for key: String, recent: [Date]) {
-        if wrongAttempts[key] == nil, wrongAttempts.count >= Self.trackedAddressLimit {
-            // Drop entries that have aged out, then the oldest-touched if still full.
-            for (other, times) in wrongAttempts where !times.contains(where: { now.timeIntervalSince($0) < 1 }) {
-                wrongAttempts[other] = nil
-            }
-            if wrongAttempts.count >= Self.trackedAddressLimit,
-               let oldest = wrongAttempts.min(by: { ($0.value.last ?? .distantPast) < ($1.value.last ?? .distantPast) })?.key {
-                wrongAttempts[oldest] = nil
-            }
+    /// The sender a throttle budget belongs to: no `%scope`, no port, lower
+    /// case; an IPv6 address becomes its /64 and an IPv4 address its dotted
+    /// form. Anything unparseable is its own key, at most 64 bytes.
+    static func throttleKey(_ address: String) -> String {
+        var bytes = Array(address.utf8)
+        while let first = bytes.first, first == 0x20 || first == 0x09 { bytes.removeFirst() }
+        while let last = bytes.last, last == 0x20 || last == 0x09 { bytes.removeLast() }
+        let fallback = String(decoding: bytes.prefix(64), as: UTF8.self).lowercased()
+        guard !bytes.isEmpty, bytes.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { return fallback }
+
+        var host = bytes
+        if host.first == UInt8(ascii: "["), let close = host.firstIndex(of: UInt8(ascii: "]")) {
+            host = Array(host[1..<close])
+        } else if host.filter({ $0 == UInt8(ascii: ":") }).count == 1, let colon = host.firstIndex(of: UInt8(ascii: ":")) {
+            host = Array(host[..<colon])
         }
-        wrongAttempts[key] = recent + [now]
+        if let percent = host.firstIndex(of: UInt8(ascii: "%")) { host = Array(host[..<percent]) }
+        let text = String(decoding: host, as: UTF8.self).lowercased()
+
+        var raw = [UInt8](repeating: 0, count: 16)
+        if inet_pton(AF_INET6, text, &raw) == 1 {
+            return "v6:" + raw.prefix(8).map { String(format: "%02x", $0) }.joined()
+        }
+        var raw4 = [UInt8](repeating: 0, count: 4)
+        if inet_pton(AF_INET, text, &raw4) == 1 {
+            return "v4:" + raw4.map { String($0) }.joined(separator: ".")
+        }
+        return fallback
     }
 
     /// Trimmed, control characters dropped, at most 64 characters and at most

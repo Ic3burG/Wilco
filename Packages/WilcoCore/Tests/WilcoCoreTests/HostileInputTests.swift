@@ -240,7 +240,14 @@ struct HostileInputTests {
         let past = Date(timeIntervalSince1970: 1_700_000_000)
         let sharedID = UUID()
         var entries: [PairedViewer] = []
-        // 0...59 have unique IDs; the hostile ones are among them.
+        // The duplicates come first, so they sit well inside the 50 cap and
+        // only dedupe can remove them: ten repeat one ID, one repeats a hash.
+        for i in 0..<10 {
+            entries.append(PairedViewer(id: sharedID, name: "dup\(i)", tokenHash: String(format: "%064x", 1000 + i), paired: past))
+        }
+        entries.append(PairedViewer(name: "samehash", tokenHash: String(format: "%064x", 1000), paired: past))
+        // 40 more valid entries with the hostile ones among them, then
+        // 20 more that only the cap can remove.
         for i in 0..<60 {
             entries.append(PairedViewer(
                 name: i == 3 ? String(repeating: "n", count: 10_000) : "v\(i)",
@@ -248,11 +255,6 @@ struct HostileInputTests {
                 paired: past,
                 lastSeen: i == 7 ? Date(timeIntervalSince1970: 4e12) : nil))
         }
-        // 60...69 repeat one ID; 70 repeats a token hash already used.
-        for i in 60..<70 {
-            entries.append(PairedViewer(id: sharedID, name: "dup\(i)", tokenHash: String(format: "%064x", i + 1), paired: past))
-        }
-        entries.append(PairedViewer(name: "samehash", tokenHash: String(format: "%064x", 11), paired: past))
         try WilcoJSON.encoder().encode(PairedViewers(viewers: entries)).write(to: url)
 
         let loaded = PairedViewers.load(from: url)
@@ -261,6 +263,9 @@ struct HostileInputTests {
         #expect(Set(loaded.viewers.map(\.tokenHash)).count == loaded.viewers.count)
         #expect(!loaded.viewers.contains { $0.tokenHash == "zz" })
         #expect(!loaded.viewers.contains { $0.name == "samehash" })
+        #expect(loaded.viewers.filter { $0.id == sharedID }.count == 1)
+        #expect(loaded.viewers.contains { $0.name == "dup0" })
+        #expect(!loaded.viewers.contains { $0.name == "dup1" })
         #expect(loaded.viewers.contains { $0.name.count == PairedViewers.nameLimit })
         #expect(loaded.viewers.allSatisfy { $0.name.count <= PairedViewers.nameLimit && !$0.name.isEmpty })
         #expect(loaded.viewers.allSatisfy { ViewerToken.isHexHash($0.tokenHash) })
