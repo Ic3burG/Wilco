@@ -25,10 +25,12 @@ public struct SelfSignedCertificate {
         case badSerial
         /// The validity would fall outside the years 1–9999.
         case badDate
-        /// The signer's public key isn't a 65-byte uncompressed point.
+        /// The signer's public key isn't an uncompressed point on P-256.
         case badPublicKey
         /// The signer returned something that isn't a DER signature.
         case badSignature
+        /// The signature doesn't verify with the signer's own public key.
+        case signerMismatch
     }
 
     /// macOS refuses a TLS server certificate valid for longer than 825 days
@@ -48,7 +50,9 @@ public struct SelfSignedCertificate {
         guard (1...maxDays).contains(days) else { throw Failure.badDays }
         guard (1...20).contains(serial.count), serial.contains(where: { $0 != 0 }) else { throw Failure.badSerial }
         let publicKey = signer.publicKeyX963
-        guard publicKey.count == 65, publicKey.first == 0x04 else { throw Failure.badPublicKey }
+        guard publicKey.count == 65, publicKey.first == 0x04,
+              let verifier = try? P256.Signing.PublicKey(x963Representation: publicKey)
+        else { throw Failure.badPublicKey }
 
         let start = notBefore.addingTimeInterval(-day)
         let end = start.addingTimeInterval(TimeInterval(days) * day)
@@ -74,7 +78,12 @@ public struct SelfSignedCertificate {
         ])
 
         let signature = try signer.sign(tbs)
-        guard signature.count >= 8, signature.first == DER.sequenceTag else { throw Failure.badSignature }
+        guard signature.count >= 8, signature.first == DER.sequenceTag,
+              let parsed = try? P256.Signing.ECDSASignature(derRepresentation: signature)
+        else { throw Failure.badSignature }
+        // A signer whose key doesn't match what it reports would make a
+        // certificate no client can verify.
+        guard verifier.isValidSignature(parsed, for: tbs) else { throw Failure.signerMismatch }
         return DER.sequence([tbs, signatureAlgorithm, DER.bitString(signature)])
     }
 

@@ -224,6 +224,37 @@ struct SelfSignedCertificateTests {
         }
     }
 
+    /// A signer that signs with one key but reports another would make a
+    /// certificate no client can verify.
+    @Test func rejectsSignerWithAnotherPublicKey() {
+        struct MismatchedSigner: CertificateSigner {
+            let signing = P256.Signing.PrivateKey()
+            let other = P256.Signing.PrivateKey()
+            var publicKeyX963: Data { other.publicKey.x963Representation }
+            func sign(_ message: Data) throws -> Data { try signing.signature(for: message).derRepresentation }
+        }
+        #expect(throws: SelfSignedCertificate.Failure.signerMismatch) {
+            try SelfSignedCertificate.make(
+                commonName: "x", dnsName: "a.local", notBefore: Self.notBefore, serial: Self.serial,
+                signer: MismatchedSigner()
+            )
+        }
+    }
+
+    /// A public key that is 65 bytes starting 04 but not a point on P-256.
+    @Test func rejectsPublicKeyOffTheCurve() {
+        struct OffCurveSigner: CertificateSigner {
+            var publicKeyX963: Data { Data([0x04] + Array(repeating: 0x01, count: 64)) }
+            func sign(_ message: Data) throws -> Data { Data([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]) }
+        }
+        #expect(throws: SelfSignedCertificate.Failure.badPublicKey) {
+            try SelfSignedCertificate.make(
+                commonName: "x", dnsName: "a.local", notBefore: Self.notBefore, serial: Self.serial,
+                signer: OffCurveSigner()
+            )
+        }
+    }
+
     /// The system's own TLS server check, with the certificate as its own
     /// anchor: the check a browser makes once the user accepts it. A
     /// validity of 826 days fails here with "certificate suspended".

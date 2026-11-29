@@ -17,6 +17,8 @@ clean rebuild of a reference app that shipped only as a compiled binary. Read th
   `cd Packages/WilcoCore && swift test`
 - **Real speech recognition tests:** `WILCO_ASR_TESTS=1 swift test`. These
   are slow and need speech models installed.
+- `WILCO_KEYCHAIN_TESTS=1 swift test` runs the viewer's keychain tests (they
+  add and delete items in the login keychain).
 - **App build** (the same command CI runs, unsigned):
   `xcodebuild build -project Wilco.xcodeproj -scheme Wilco -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""`
 - **Multichannel benchmark:** `cd Packages/WilcoCore && swift run -c release

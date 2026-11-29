@@ -73,7 +73,7 @@ struct SecurityGuardrailTests {
              allowed: [
                 "AudioCaptureEngine.swift", "AudioDevices.swift", "MultiDeviceCapture.swift", "MIDIOutput.swift",
                 "AudioRingBuffer.swift", "PeakSlots.swift", "KeywordMatcher.swift", "SampleRateConverter.swift",
-                "SoundClassifierQueue.swift", "VoiceprintExtractor.swift",
+                "SoundClassifierQueue.swift", "VoiceprintExtractor.swift", "ViewerIdentityStore.swift",
              ],
              why: "Each one is a promise the compiler can't check. Say in a comment why it holds (model §4.9)."),
         Rule(name: "Deleting files", pattern: #"removeItem\(|trashItem\("#,
