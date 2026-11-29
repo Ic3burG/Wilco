@@ -71,6 +71,12 @@ struct SharingSettingsView: View {
                     Text("Starting…").foregroundStyle(.secondary)
                 }
             }
+            if let network = sharing.reconnectingTo {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: "Reconnecting to \(network)…").foregroundStyle(.secondary)
+                }
+            }
             if let message = sharing.message {
                 Label { Text(verbatim: message) } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -117,7 +123,7 @@ struct SharingSettingsView: View {
             }
         } footer: {
             SettingsFooter(sharing.isOn ? "Switch sharing off to change the network or port." : "Only browsers on this network can connect.",
-                           more: "Wilco listens on the chosen network only and refuses connections from anywhere else, so guest Wi-Fi, the audio network or a VPN never see it unless you pick them. If the network goes away while sharing, sharing stops.")
+                           more: "Wilco listens on the chosen network only and refuses connections from anywhere else, so guest Wi-Fi, the audio network or a VPN never see it unless you pick them. If the network drops while sharing, Wilco waits 15 seconds for it to come back on the same addresses and carries on; otherwise sharing stops and the status bar says so.")
         }
     }
 
@@ -222,7 +228,7 @@ struct SharingSettingsView: View {
                 }
             } else {
                 Button("Pair a Viewer…", systemImage: "plus") { sharing.pair() }
-                    .disabled(!sharing.isOn || sharing.isStarting)
+                    .disabled(!sharing.isOn || sharing.isStarting || sharing.isReconnecting)
                     .help(sharing.isOn ? "Show a code to type into the browser" : "Switch sharing on first")
                 if !sharing.isOn {
                     Text("Switch sharing on to pair a viewer.")

@@ -24,6 +24,8 @@ struct CaptureStatusBar: View {
             }
             if model.sharing.isOn {
                 SharingStatus(sharing: model.sharing)
+            } else if model.sharing.stoppedUnexpectedly {
+                SharingStoppedStatus(sharing: model.sharing)
             }
             Spacer()
             CaptureButton()
@@ -56,14 +58,40 @@ private struct SharingStatus: View {
             selectedPage = SettingsPage.sharing.rawValue
             openSettings()
         } label: {
-            Label("Sharing · \(count) \(count == 1 ? "viewer" : "viewers")", systemImage: "dot.radiowaves.left.and.right")
+            Label(sharing.isReconnecting ? "Sharing · reconnecting" : "Sharing · \(count) \(count == 1 ? "viewer" : "viewers")",
+                  systemImage: "dot.radiowaves.left.and.right")
                 .lineLimit(1)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(sharing.isStarting
+        .help(sharing.isReconnecting
+            ? "The network dropped; waiting for it to come back. Click to open Settings › Sharing."
+            : sharing.isStarting
             ? "Starting the browser viewer. Click to open Settings › Sharing."
             : "Browsers connected to the live transcript. Click to open Settings › Sharing.")
+    }
+}
+
+/// Shown after sharing stopped without the operator asking, until clicked.
+/// Clicking opens Settings › Sharing, which says why.
+private struct SharingStoppedStatus: View {
+    let sharing: SharingController
+    @AppStorage(SettingsPage.storageKey) private var selectedPage = SettingsPage.audio.rawValue
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button {
+            sharing.acknowledgeStopped()
+            selectedPage = SettingsPage.sharing.rawValue
+            openSettings()
+        } label: {
+            Label("Sharing stopped", systemImage: "exclamationmark.triangle.fill")
+                .lineLimit(1)
+                .foregroundStyle(.orange)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Browsers can't see the transcript any more. Click to open Settings › Sharing.")
     }
 }
 

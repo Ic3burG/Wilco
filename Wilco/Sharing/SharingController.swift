@@ -22,19 +22,36 @@ import WilcoCore
 ///   `.stopped`, it waits. Only fully off with nothing stopping is the file
 ///   edited here. `ViewerEditQueue` makes that decision (and is tested), so
 ///   a revoked viewer can't be brought back by a server saving late.
+/// - If the chosen network drops while sharing, the server stops and the
+///   switch stays on for 15 s while `SharingRecovery` watches for the same
+///   interface on the same subnet; then a fresh server starts there (same
+///   port and certificate; paired browsers reconnect by themselves). Else
+///   sharing stops for good and `stoppedUnexpectedly` keeps a status-bar
+///   item up until the operator clicks it. It never moves to another network.
+/// - At quit, servers are stopped and waited for (2 s at most) and edits
+///   still waiting are written to the file before the app goes.
+/// - Reading the Mac's networks happens on `networkQueue`, never the main actor.
 @MainActor
 @Observable
 final class SharingController {
     // MARK: What Settings shows
 
-    /// The switch. Setting it starts or stops sharing.
+    /// The switch. Setting it starts or stops sharing. Stays on while reconnecting.
     var isOn: Bool {
         get { phase != .off }
         set { newValue ? switchOn() : switchOff() }
     }
 
     /// True from the switch going on until the server is listening.
-    var isStarting: Bool { phase == .starting }
+    var isStarting: Bool { phase == .starting && recovery == nil }
+
+    /// The chosen network's name while sharing waits for it to come back.
+    private(set) var reconnectingTo: String?
+    var isReconnecting: Bool { reconnectingTo != nil }
+
+    /// Sharing stopped without the operator asking (the network didn't come
+    /// back, or the server failed). The status bar shows it until clicked.
+    private(set) var stoppedUnexpectedly = false
 
     var port: UInt16 {
         didSet {
@@ -86,22 +103,35 @@ final class SharingController {
 
     // MARK: State
 
-    private enum Phase { case off, starting, on }
+    private enum Phase { case off, starting, on, reconnecting }
 
     private var phase = Phase.off
     @ObservationIgnored private var server: ViewerServer?
-    /// Counts each switch-on, so late work and events from an earlier one are dropped.
+    /// Servers told to stop that haven't reported `.stopped`, by generation,
+    /// so quitting can wait for them.
+    @ObservationIgnored private var stopping: [Int: ViewerServer] = [:]
+    /// Counts each server start, so late work and events from an earlier one are dropped.
     @ObservationIgnored private var generation = 0
     /// Where operator edits to the viewer list go; servers are known by generation.
     @ObservationIgnored private var edits = ViewerEditQueue()
     @ObservationIgnored private var monitor: NWPathMonitor?
     /// Network updates, kept apart from `work` so a keychain prompt can't hold them up.
     @ObservationIgnored private let networkQueue = DispatchQueue(label: "Wilco sharing networks")
+    /// The network the current server was started on.
+    @ObservationIgnored private var serving: LocalInterface?
+    /// The current server said its stop is a network loss.
+    @ObservationIgnored private var networkLost = false
+    /// Set while waiting for the network to come back.
+    @ObservationIgnored private var recovery: SharingRecovery?
+    @ObservationIgnored private var recoveryTimer: DispatchSourceTimer?
+    @ObservationIgnored private var checkingRecovery = false
+    @ObservationIgnored private var quitting = false
 
     /// Keychain work, the viewers file and server creation, one at a time and off the main actor.
     @ObservationIgnored private let work = DispatchQueue(label: "Wilco sharing")
     private let identityStore: ViewerIdentityStore
     private let viewersFile: URL
+    private let writer: PairedViewersWriter
     private let defaults: UserDefaults
 
     init(
@@ -111,10 +141,11 @@ final class SharingController {
     ) {
         self.identityStore = identityStore
         self.viewersFile = viewersFile
+        writer = PairedViewersWriter(file: viewersFile)
         self.defaults = defaults
         port = SharingPreferences.port(in: defaults)
         interfaceID = SharingPreferences.interfaceID(in: defaults)
-        interfaces = NetworkInterfaces.current()
+        refreshInterfaces()
         reloadViewersFromFile()
     }
 
@@ -173,23 +204,54 @@ final class SharingController {
         }
     }
 
+    /// Reads the Mac's networks off the main actor, then shows them and
+    /// tells a running server.
     func refreshInterfaces() {
-        interfaces = NetworkInterfaces.current()
-        server?.interfacesChanged(interfaces)
+        readInterfaces { [weak self] list in
+            guard let self else { return }
+            self.interfaces = list
+            self.server?.interfacesChanged(list)
+        }
     }
 
-    /// App quit: owners must stop the server.
+    /// The status-bar item was clicked: the operator has seen that sharing stopped.
+    func acknowledgeStopped() {
+        stoppedUnexpectedly = false
+    }
+
+    /// App quit. Stops every server and waits for each to finish its last
+    /// save (2 s in all at most), then writes the edits no server saved:
+    /// those queued while one was starting or stopping, and those sent to a
+    /// server that a stopping one might have overwritten. Safe to write now
+    /// because the process is ending and every server has stopped. If a
+    /// server doesn't finish in time it might still save afterwards; that
+    /// is the limit of a bounded quit.
     func shutDown() {
-        switchOff()
+        guard !quitting else { return }
+        quitting = true
+        let deadline = Self.uptime() + 2
+        var servers = Array(stopping.values)
+        if let server { servers.append(server) }
+        for server in servers {
+            _ = server.stopAndWait(timeout: max(0, deadline - Self.uptime()))
+        }
+        let unsaved = edits.quitting()
+        generation += 1
+        phase = .off
+        server = nil
+        stopping = [:]
+        stopMonitoring()
+        stopRecovery()
+        if !unsaved.isEmpty { writeAtQuit(unsaved) }
     }
 
     // MARK: Switching
 
     private func switchOn() {
-        guard phase == .off else { return }
+        guard phase == .off, !quitting else { return }
         message = nil
-        interfaces = NetworkInterfaces.current()
-        guard let interfaceID, let chosen = interfaces.first(where: { $0.id == interfaceID }) else {
+        stoppedUnexpectedly = false
+        guard interfaceID != nil else {
             message = "Pick a network"
             return
         }
@@ -198,7 +260,23 @@ final class SharingController {
         phase = .starting
         edits.switchingOn()
         startMonitoring()
+        readInterfaces { [weak self] list in
+            guard let self, self.generation == current, self.phase == .starting else { return }
+            self.interfaces = list
+            guard let interfaceID = self.interfaceID, let chosen = list.first(where: { $0.id == interfaceID }) else {
+                self.message = "Pick a network"
+                self.tearDown(stopping: nil)
+                return
+            }
+            self.startServer(on: chosen, generation: current)
+        }
+    }
 
+    /// Loads the identity and makes a server on `work`, then starts it.
+    /// The phase is `.starting` and `generation` is this start's.
+    private func startServer(on chosen: LocalInterface, generation current: Int) {
+        serving = chosen
+        networkLost = false
         let store = identityStore
         let hostName = NetworkInterfaces.localHostName()
         let configuration = ViewerServerConfiguration(port: port, interface: chosen, localHostName: hostName)
@@ -227,12 +305,17 @@ final class SharingController {
                         self.server = server
                         self.address = "https://\(dnsName):\(configuration.port)"
                         self.ipAddress = "https://\(chosen.subnet.address):\(configuration.port)"
-                        server.start()
+                        // Queued Removes reach the server's queue before it starts listening.
                         self.perform(self.edits.serverStarted())
+                        server.start()
                     case .failure(let error):
                         guard self.generation == current, self.phase == .starting else { return }
-                        self.message = Self.sentence(for: error)
-                        self.tearDown(stopping: nil)
+                        if self.recovery != nil {
+                            self.stopForGood(Self.sentence(for: error))
+                        } else {
+                            self.message = Self.sentence(for: error)
+                            self.tearDown(stopping: nil)
+                        }
                     }
                 }
             }
@@ -257,42 +340,142 @@ final class SharingController {
     private func tearDown(stopping: ViewerServer?) {
         // No time limit: a stopping server always reports `.stopped` after
         // its last save. Until it does, edits wait (or go to a newer server).
-        if stopping != nil {
+        if let stopping {
             edits.serverStopping(generation)
+            self.stopping[generation] = stopping
         } else {
             perform(edits.serverEnded())
         }
         generation += 1
         phase = .off
         server = nil
+        serving = nil
+        networkLost = false
+        stopRecovery()
         stopMonitoring()
-        code = nil
-        codeExpiry = nil
-        pending = []
-        wrongCodes = 0
-        wrongAddresses = 0
+        clearServerState()
         address = nil
         ipAddress = nil
         if edits.draining.isEmpty && edits.queued.isEmpty { reloadViewersFromFile() }
     }
 
+    private func clearServerState() {
+        code = nil
+        codeExpiry = nil
+        pending = []
+        wrongCodes = 0
+        wrongAddresses = 0
+    }
+
+    // MARK: Network loss
+
+    /// The current server stopped because its network went: wait for it.
+    /// The server saved before reporting `.stopped`, so it holds nothing.
+    private func beginReconnecting(after reason: String?) {
+        guard let serving else { return stopForGood(reason ?? "Sharing stopped") }
+        perform(edits.serverEnded())
+        generation += 1
+        phase = .reconnecting
+        server = nil
+        networkLost = false
+        clearServerState()
+        if recovery == nil {
+            recovery = SharingRecovery(interfaceID: serving.id, subnet: serving.subnet, lostAt: Self.uptime())
+            reconnectingTo = serving.displayName
+            if let reason { onNotice?("\(reason). Waiting 15 seconds for it to come back.") }
+        }
+        if recoveryTimer == nil {
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now() + 1, repeating: 1)
+            timer.setEventHandler { [weak self] in
+                MainActor.assumeIsolated { self?.checkRecovery() }
+            }
+            timer.resume()
+            recoveryTimer = timer
+        }
+        if edits.draining.isEmpty && edits.queued.isEmpty { reloadViewersFromFile() }
+        checkRecovery()
+    }
+
+    private func checkRecovery() {
+        guard phase == .reconnecting, recovery != nil, !checkingRecovery else { return }
+        checkingRecovery = true
+        readInterfaces { [weak self] list in
+            guard let self else { return }
+            self.checkingRecovery = false
+            self.interfaces = list
+            guard self.phase == .reconnecting, let recovery = self.recovery else { return }
+            var available: [String: IPv4Subnet] = [:]
+            for interface in list where available[interface.id] == nil { available[interface.id] = interface.subnet }
+            let name = self.reconnectingTo ?? recovery.interfaceID
+            switch recovery.decide(available, now: Self.uptime()) {
+            case .keepWaiting:
+                break
+            case .restart:
+                guard let back = list.first(where: { $0.id == recovery.interfaceID }) else { return }
+                self.generation += 1
+                let current = self.generation
+                self.phase = .starting
+                self.edits.switchingOn()
+                self.startServer(on: back, generation: current)
+            case .giveUp:
+                self.stopForGood(available[recovery.interfaceID] == nil
+                    ? "\(name) didn't come back, so sharing stopped"
+                    : "\(name) came back on a different network, so sharing stopped")
+            }
+        }
+    }
+
+    /// Ends sharing without the operator asking, and says so in the status bar.
+    private func stopForGood(_ reason: String) {
+        message = reason
+        onNotice?(reason)
+        stoppedUnexpectedly = true
+        tearDown(stopping: nil)
+    }
+
+    private func stopRecovery() {
+        recoveryTimer?.cancel()
+        recoveryTimer = nil
+        recovery = nil
+        reconnectingTo = nil
+    }
+
+    nonisolated private static func uptime() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
     // MARK: Server events
 
     private func handle(_ event: ViewerServerEvent, generation eventGeneration: Int) {
+        guard !quitting else { return }
         if case .stopped = event, edits.isDraining(eventGeneration) {
+            stopping[eventGeneration] = nil
             let action = edits.serverStopped(eventGeneration)
             perform(action)
             if action == nil, server == nil, edits.draining.isEmpty, edits.queued.isEmpty { reloadViewersFromFile() }
             return
         }
-        guard eventGeneration == generation, phase != .off else { return }
+        guard eventGeneration == generation, phase == .starting || phase == .on else { return }
         switch event {
         case .started:
             phase = .on
+            if recovery != nil {
+                if let name = reconnectingTo { onNotice?("\(name) is back; sharing again") }
+                message = nil
+                stopRecovery()
+            }
+        case .networkLost:
+            networkLost = true
         case .stopped(let reason):
-            message = reason ?? "Sharing stopped"
-            if let reason { onNotice?(reason) }
-            tearDown(stopping: nil)
+            // A network loss after sharing was running (or while reconnecting) waits for it to come back.
+            if networkLost && (phase == .on || recovery != nil) {
+                beginReconnecting(after: reason)
+            } else if phase == .on || recovery != nil {
+                stopForGood(reason ?? "Sharing stopped")
+            } else {
+                message = reason ?? "Sharing stopped"
+                if let reason { onNotice?(reason) }
+                tearDown(stopping: nil)
+            }
         case .pairingRequest(let request):
             if !pending.contains(where: { $0.id == request.id }) { pending.append(request) }
         case .pairingChanged(let code, let pending, let wrongCodes, let wrongAddresses):
@@ -331,25 +514,35 @@ final class SharingController {
 
     /// Only ever called for `.writeFile`: no server holds a copy of the file.
     private func write(_ list: [ViewerEdit]) {
-        let file = viewersFile
+        let writer = writer
+        let ticket = writer.submit(list)
         work.async { [weak self] in
-            var paired = PairedViewers.load(from: file)
-            for edit in list {
-                switch edit {
-                case .remove(let id): paired.viewers.removeAll { $0.id == id }
-                case .removeAll: paired.viewers = []
-                }
-            }
-            let saved = (try? paired.save(to: file)) != nil
-            let statuses = Self.statuses(paired)
+            guard let written = writer.apply(ticket) else { return }
+            let statuses = Self.statuses(written.viewers)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.server == nil else { return }
                     self.viewers = statuses
-                    if !saved { self.message = "The list of paired browsers couldn't be saved" }
+                    if !written.saved { self.message = "The list of paired browsers couldn't be saved" }
                 }
             }
         }
+    }
+
+    /// Writes on `work` after anything already there, waiting up to 1 s.
+    /// If `work` is stuck (a keychain prompt), every batch it hasn't
+    /// started is taken back and written here instead.
+    private func writeAtQuit(_ list: [ViewerEdit]) {
+        let writer = writer
+        let ticket = writer.submit(list)
+        let done = DispatchSemaphore(value: 0)
+        work.async {
+            _ = writer.apply(ticket)
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + 1) == .timedOut else { return }
+        let left = writer.takeAll()
+        if !left.isEmpty { PairedViewersWriter.write(left, to: viewersFile) }
     }
 
     private func reloadViewersFromFile() {
@@ -371,6 +564,16 @@ final class SharingController {
 
     // MARK: Networks
 
+    /// `NetworkInterfaces.current()` on `networkQueue`; `then` runs on the main actor.
+    private func readInterfaces(_ then: @escaping @MainActor @Sendable ([LocalInterface]) -> Void) {
+        networkQueue.async {
+            let list = NetworkInterfaces.current()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { then(list) }
+            }
+        }
+    }
+
     private func startMonitoring() {
         stopMonitoring()
         let monitor = NWPathMonitor()
@@ -389,8 +592,11 @@ final class SharingController {
     }
 
     private func networksChanged() {
-        guard phase != .off else { return }
-        refreshInterfaces()
+        switch phase {
+        case .off: break
+        case .reconnecting: checkRecovery()
+        case .starting, .on: refreshInterfaces()
+        }
     }
 
     // MARK: Keychain
