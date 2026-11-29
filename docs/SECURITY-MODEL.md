@@ -258,12 +258,13 @@ it) and `/security-review` on the change.
 - **Viewer: connection slots can be held.** Anyone on the chosen network can
   hold the 32 connection slots with slow requests (each cut at 10 s),
   delaying reconnects.
-- **Viewer: a network drop leaves a 15 s gap.** While Wilco waits for the
-  chosen network to come back, nothing listens; it restarts only on the
-  same interface and subnet, never another network.
+- **Viewer: a network drop needs the operator.** Sharing stops and stays
+  off until someone clicks Resume, because nothing Wilco can see without
+  Location permission tells the show network from another with the same
+  addresses.
 - **Viewer: quit is bounded at 2 s.** A server that doesn't finish stopping
-  in time could still save its copy of the viewer list after the waiting
-  Removes were written.
+  in time can no longer save over the waiting Removes (the file is closed
+  to it first); only its own last "last seen" update may be lost.
 
 ## 8. Findings so far
 
@@ -287,3 +288,5 @@ it) and `/security-review` on the change.
 | 2026-11-29 | Keychain delete trusted query filters and could remove other items | Deletes only verified items, by reference |
 | 2026-11-29 | A viewer Remove queued while sharing was starting or stopping was lost if Wilco quit then | At quit, servers are stopped and waited for, then waiting edits are written |
 | 2026-11-29 | A pairing request stayed on the show Mac after its browser left; Allow on it paired nobody | The request is withdrawn when its connection closes |
+| 2026-11-29 | Reconnect matched a network by subnet only, so it could restart on a guest network with the same range | No automatic restart; one click to resume on the same interface |
+| 2026-11-29 | A server too slow to stop at quit could save over the waiting Removes | One lock for every viewers-file write; the file is closed to later saves before the quit write |

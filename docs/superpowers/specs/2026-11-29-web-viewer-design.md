@@ -197,9 +197,8 @@ A new page in the **This Mac** group, called **Sharing**. Sketch:
   The choice is remembered on this Mac by interface name (`en0`); if it is
   missing when the switch is turned on, the switch stays off and the page
   says "Pick a network". If the chosen interface goes away while sharing,
-  the listener stops and the page says "Reconnecting to <network>…"; if the
-  same interface comes back on the same subnet within 15 s, listening
-  resumes, else sharing stops and the status bar says so. It does not move
+  sharing stops and the status bar says so; Settings offers one click to
+  resume on that same interface once it is back. It never restarts or moves
   to another network on its own.
 - **This Mac, not This Show.** The listener, certificate and paired viewers
   belong to this Mac. Opening another show doesn't drop viewers, and a show
@@ -409,14 +408,18 @@ been updated to match.
 - Viewer list edits are never written while a server may still save
   (`ViewerEditQueue`). At quit, servers are stopped and waited for (2 s in
   all at most) and edits still waiting are written to the file.
-- A network drop no longer stops sharing for good (ruling R22, the owner
-  can veto). When the chosen interface disappears, changes address or the
-  listener goes `.waiting`, the server stops and the switch stays on for
-  15 s ("Reconnecting to <network>…"). If the same BSD interface returns on
-  the same IPv4 subnet in that time, a fresh server starts on the same port
-  with the same identity; otherwise sharing stops and a "Sharing stopped"
-  status-bar item stays until clicked (it opens Settings › Sharing). It
-  never moves to another interface. `SharingRecovery` makes the decision.
+- A network drop stops sharing and never restarts it automatically (ruling
+  R24, replacing R22's 15 s auto-restart: matching by subnet can't tell the
+  venue Wi-Fi from a guest network on the same range, and the SSID needs
+  Location permission). A "Sharing stopped — click to resume" status-bar
+  item stays up; Settings › Sharing says which network was lost and, while
+  that same BSD interface is available, offers "Resume Sharing on <name>
+  (<address>)" with the stored port and the same identity. No other
+  interface is offered there.
+- Every viewers-file write (operator edits and a server's save) takes one
+  process-wide lock around load→apply→save (`ViewersFileLock`, ruling R25).
+  At quit the file is closed to later saves under that lock before the
+  waiting edits are written.
 - A held `/pair` whose browser disconnects is withdrawn from the pending
   list, so Allow can't be clicked on a request nobody is waiting for.
 - Device names drop Unicode format characters (bidi overrides, zero-width),

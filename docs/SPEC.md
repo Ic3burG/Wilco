@@ -770,19 +770,21 @@ Bonjour advertising or browsing. Design:
   `WilcoJSON` and repaired in `FileRepair`. Removing a viewer closes its
   stream at once and its token stops working.
 - **Network drops.** If the chosen interface disappears, changes address or
-  the listener can't use it, the server stops listening and the switch stays
-  on, with Settings showing "Reconnecting to <network>…" for up to 15 s. If
-  the same interface (BSD name) comes back on the same IPv4 subnet in that
-  time, a fresh server starts on the same port with the same certificate;
-  paired viewers are kept in the file and browsers reconnect by themselves.
-  A self-assigned 169.254 address while DHCP settles counts as not back yet.
-  Otherwise, or if it comes back on a different subnet, sharing stops for
-  good and a "Sharing stopped" item stays in the status bar until clicked
-  (it opens Settings › Sharing). Sharing never moves to another interface.
-  Viewer list edits are treated as a stop and a start, so a Remove made
-  during the wait goes to the file and the new server reads it.
+  the listener can't use it (`.waiting`, except "port in use"), sharing
+  stops. It never restarts by itself: a subnet can't tell the venue network
+  from a guest network on the same addresses, and the Wi-Fi name needs
+  Location permission. A "Sharing stopped — click to resume" item stays in
+  the status bar (it opens Settings › Sharing) until sharing is switched on
+  again or the notice is dismissed. Settings › Sharing shows "Sharing
+  stopped: <network> was lost." and, while that same interface (BSD name) is
+  available, a "Resume Sharing on <network> (<address>)" button that switches
+  on with the stored network and port and the same certificate; otherwise
+  "Waiting for <network> to come back." No other interface is offered there.
+  Paired viewers stay in the file and browsers reconnect by themselves.
 - **Quit.** Running and stopping servers are stopped and waited for (2 s in
-  all at most), then any Remove still waiting is written to the file.
+  all at most). Then, under the one lock every viewers-file write takes, the
+  file is closed to later saves and any Remove still waiting is written, so
+  a server that stops late can't save over it.
 - Viewer lines **never fire local automation**. Text only, never audio.
 
 ### 10.5 MCP server (`MCPServer`)
