@@ -89,6 +89,30 @@ extension VoiceChangeSettings {
     }
 }
 
+extension PairedViewers {
+    /// Run after decoding `Viewers.json`: drops entries whose token hash
+    /// isn't 64 lowercase hex characters, keeps the first of any repeated ID
+    /// or hash, cleans names, pulls dates that lie in the future back to now,
+    /// and cuts the list to the limit.
+    mutating func repair() {
+        let now = Date.now
+        var ids = Set<UUID>()
+        var hashes = Set<String>()
+        var kept: [PairedViewer] = []
+        for var viewer in viewers {
+            guard kept.count < Self.limit,
+                  ViewerToken.isHexHash(viewer.tokenHash),
+                  ids.insert(viewer.id).inserted,
+                  hashes.insert(viewer.tokenHash).inserted else { continue }
+            viewer.name = ViewerPairing.cleanName(viewer.name)
+            if viewer.paired > now { viewer.paired = now }
+            if let seen = viewer.lastSeen, seen > now { viewer.lastSeen = now }
+            kept.append(viewer)
+        }
+        viewers = kept
+    }
+}
+
 extension ShowDocument {
     /// Run at the end of decoding, so every show in memory has unique IDs
     /// and in-range numbers however its file was written.
