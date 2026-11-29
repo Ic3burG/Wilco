@@ -2035,3 +2035,18 @@ worked.
   it's rebuilt.
 - Still open from earlier: decide on a contributor agreement before taking
   outside code.
+
+## 2026-11-29: Commits without attribution lines
+
+- Commits and pull requests no longer get the `Co-Authored-By` trailer, the
+  `Claude-Session` link or the "Generated with Claude Code" footer. This is
+  set in the maintainer's own Claude Code settings, not in the repo.
+- Earlier commits keep their lines. The session links in them open only for
+  the account that ran the session, so no prompts are public, and rewriting
+  `main` would need a force-push, which the ruleset blocks.
+
+### Next steps / where we left off
+
+- Unchanged from the release entry above: next release follows
+  `docs/RELEASING.md`; Sparkle can use the release files once rebuilt;
+  decide on a contributor agreement before taking outside code.
