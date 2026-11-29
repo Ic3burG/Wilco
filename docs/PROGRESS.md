@@ -2050,3 +2050,48 @@ worked.
 - Unchanged from the release entry above: next release follows
   `docs/RELEASING.md`; Sparkle can use the release files once rebuilt;
   decide on a contributor agreement before taking outside code.
+
+## 2026-11-29: OSC guide, in the app
+
+### Features
+
+- `docs/OSC.md` is a user guide to sending OSC from Wilco: what OSC is,
+  destinations, rules, addresses and arguments, placeholders (and how spoken
+  text is made safe in addresses), testing with Test Rule and Activity,
+  examples, import safety, troubleshooting and the wire format. It warns that
+  rules from imported or older shows can have no cooldown and fire a cue
+  twice. The README links it.
+- The guide ships inside the app as `Wilco/Guides/OSC.html` and opens in the
+  default browser from **Help › Using OSC with Wilco** and from a ? button at
+  the top right of Settings › Destinations and Rules & Highlights. It works
+  with no network and matches the installed build.
+- The page is designed rather than plain: a header with the signal chain
+  from headset to console drawn as cue lamps (amber standby, green go) that
+  flash once in order (still with Reduce Motion), a contents sidebar,
+  numbered steps, tables in panels, Avenir Next and SF Mono, light and dark.
+
+### Tooling
+
+- `GuidePage` (WilcoCore) turns a guide's Markdown into the page: a small
+  subset, all text escaped, links only to `#anchors` and `https://`, and a
+  content security policy that loads and runs nothing. A `flow` code block
+  draws the signal chain; on GitHub it reads as plain text.
+- `GuidePageTests` rewrites `Wilco/Guides/<name>.html` when it falls behind
+  `docs/<name>.md` and fails once, so the two are committed together, and
+  checks every `#anchor` has a section.
+- The guide opens in the browser, not a Wilco window, so the app still never
+  renders markup and the "Markup from text" guardrail is unchanged. The §5
+  checklist was done by hand: a bundled file, nothing sent or heard.
+
+Verified: the user opened the guide from a build and approved the design.
+The later fix to the Troubleshooting table (its first column now wraps) is
+tested only.
+
+### Next steps / where we left off
+
+- Try the ? buttons in Settings › Destinations and Rules & Highlights.
+- Link the guide from the next release's notes.
+- Possible follow-up: warn about, or raise, 0 s cooldowns on rules from
+  imported shows rather than only documenting it.
+- More guides (MIDI, webhooks) can reuse `GuidePage`: add `docs/<name>.md`,
+  a `Guide` case and the name to `GuidePageTests`.
