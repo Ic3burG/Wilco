@@ -108,4 +108,39 @@ import Testing
     @Test func removedEventIsExact() {
         #expect(ViewerHTTP.removedEvent() == Data("event: removed\ndata: {}\n\n".utf8))
     }
+
+    // MARK: Script behaviour (read from the source; there is no DOM here)
+
+    /// The text of `function name(...) { ... }` in the script, up to its closing brace.
+    private func function(_ name: String) -> String {
+        let script = ViewerPage.script
+        guard let start = script.range(of: "function \(name)("),
+              let end = script.range(of: "\n  }", range: start.upperBound..<script.endIndex)
+        else { return "" }
+        return String(script[start.lowerBound..<end.upperBound])
+    }
+
+    @Test func returningToThePairFormResetsScrolling() {
+        let body = function("showPair")
+        #expect(body.contains("setPaused(false)"), "the button says Pause again")
+        #expect(body.contains("following = true"))
+        #expect(body.contains("jumping = false"))
+    }
+
+    /// A jump that is already at the bottom fires no scroll event, so the
+    /// flag is cleared on the next frame, and by the reader's next gesture.
+    @Test func jumpingNeverSticks() {
+        let body = function("jump")
+        #expect(body.contains("requestAnimationFrame"))
+        #expect(body.contains("nearBottom()"))
+        #expect(ViewerPage.script.contains("addEventListener(\"wheel\""))
+        #expect(ViewerPage.script.contains("addEventListener(\"touchstart\""))
+    }
+
+    @Test func startupExplainsAWrongAddressOrABusyMac() {
+        let script = ViewerPage.script
+        #expect(script.contains("status === 421"))
+        #expect(script.contains("Open this page at the address shown on the show Mac."))
+        #expect(script.contains("The show Mac is busy — reload in a moment."))
+    }
 }

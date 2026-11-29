@@ -116,6 +116,9 @@ public enum ViewerPage {
         seen.clear();
         $("empty").hidden = false;
         $("jump").hidden = true;
+        setPaused(false);
+        following = true;
+        jumping = false;
         show("pair");
         $("pair-message").textContent = message;
         $("pair-button").disabled = false;
@@ -198,12 +201,18 @@ public enum ViewerPage {
         jumping = true;
         $("jump").hidden = true;
         toBottom(true);
+        // Already at the bottom, no scroll event comes to clear the flag.
+        requestAnimationFrame(() => { if (nearBottom()) jumping = false; });
       }
       lines.addEventListener("scroll", () => {
         if (jumping) { if (nearBottom()) jumping = false; return; }
         following = nearBottom();
         if (following && !paused) $("jump").hidden = true;
       });
+      // The reader scrolling by hand ends any jump still under way.
+      const handScroll = () => { jumping = false; };
+      lines.addEventListener("wheel", handScroll, { passive: true });
+      lines.addEventListener("touchstart", handScroll, { passive: true });
       $("jump").addEventListener("click", jump);
       $("pause").addEventListener("click", () => { if (paused) jump(); else setPaused(true); });
 
@@ -269,7 +278,11 @@ public enum ViewerPage {
       $("name").value = bounded(navigator.userAgentData?.platform || navigator.platform || "", 64);
       me().then((status) => {
         if (status === 204) goLive();
-        else showPair(status === 0 ? "Can't reach the show Mac. Check the network, then reload this page." : "");
+        else if (status === 401) showPair("");
+        else if (status === 0) showPair("Can't reach the show Mac. Check the network, then reload this page.");
+        else $("start-message").textContent = status === 421
+          ? "Open this page at the address shown on the show Mac."
+          : "The show Mac is busy — reload in a moment.";
       });
     })();
     """#
@@ -291,7 +304,7 @@ public enum ViewerPage {
       </div>
     </header>
     <main>
-      <section id="start" class="center"><p class="muted">Connecting to the show Mac…</p></section>
+      <section id="start" class="center"><p class="muted" id="start-message" role="status">Connecting to the show Mac…</p></section>
       <section id="pair" class="center" hidden>
         <form id="pair-form" class="card" novalidate>
           <h2>Pair this device</h2>
