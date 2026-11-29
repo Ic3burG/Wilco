@@ -249,4 +249,10 @@ public enum ViewerHTTP {
         head += "\r\nretry: 3000\n\n"
         return Data(head.utf8)
     }
+
+    /// Sent to a viewer the operator removed, just before its stream closes,
+    /// so the page can say why rather than show "reconnecting".
+    public static func removedEvent() -> Data {
+        Data("event: removed\ndata: {}\n\n".utf8)
+    }
 }
