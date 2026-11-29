@@ -253,6 +253,17 @@ it) and `/security-review` on the change.
 - **Viewer: an attacker with many addresses gets more guesses**, because the
   throttle is per sender. The 8-character code (about 10^12 values) makes
   that impractical, and a right guess still only reaches Allow or Deny.
+- **Viewer: the cookie is not isolated by port.** Another HTTPS service on
+  the same host name would receive it (HttpOnly; same Mac).
+- **Viewer: connection slots can be held.** Anyone on the chosen network can
+  hold the 32 connection slots with slow requests (each cut at 10 s),
+  delaying reconnects.
+- **Viewer: a network drop leaves a 15 s gap.** While Wilco waits for the
+  chosen network to come back, nothing listens; it restarts only on the
+  same interface and subnet, never another network.
+- **Viewer: quit is bounded at 2 s.** A server that doesn't finish stopping
+  in time could still save its copy of the viewer list after the waiting
+  Removes were written.
 
 ## 8. Findings so far
 
@@ -274,3 +285,5 @@ it) and `/security-review` on the change.
 | 2026-11-29 | A viewer Remove made while sharing was restarting could be undone by the old server's save | `ViewerEditQueue`: edits are never written while a server may still save |
 | 2026-11-29 | Allow was the Return-key default, so a stray key press could admit a viewer | Allow needs a click |
 | 2026-11-29 | Keychain delete trusted query filters and could remove other items | Deletes only verified items, by reference |
+| 2026-11-29 | A viewer Remove queued while sharing was starting or stopping was lost if Wilco quit then | At quit, servers are stopped and waited for, then waiting edits are written |
+| 2026-11-29 | A pairing request stayed on the show Mac after its browser left; Allow on it paired nobody | The request is withdrawn when its connection closes |

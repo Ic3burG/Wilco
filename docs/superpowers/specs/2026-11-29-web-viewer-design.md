@@ -197,8 +197,10 @@ A new page in the **This Mac** group, called **Sharing**. Sketch:
   The choice is remembered on this Mac by interface name (`en0`); if it is
   missing when the switch is turned on, the switch stays off and the page
   says "Pick a network". If the chosen interface goes away while sharing,
-  the listener stops and the page says so; it does not move to another
-  network on its own.
+  the listener stops and the page says "Reconnecting to <network>…"; if the
+  same interface comes back on the same subnet within 15 s, listening
+  resumes, else sharing stops and the status bar says so. It does not move
+  to another network on its own.
 - **This Mac, not This Show.** The listener, certificate and paired viewers
   belong to this Mac. Opening another show doesn't drop viewers, and a show
   file can't switch sharing on. The existing `networkEnabled` / `peerName`
@@ -287,7 +289,7 @@ Limits, all in `ViewerHTTP` / `ViewerServer` with tests:
   is closed. One request per connection apart from `/stream` and a waiting
   `/pair` (`Connection: close`).
 - Connections not on the chosen interface, or from outside its subnet, are
-  closed before any byte is read.
+  closed before any request is read (the listener is bound to the chosen interface).
 - At most 32 open connections in all, and at most 20 streams. Beyond that,
   new connections are closed at once.
 - `Host` must be the Mac's `.local` name or the chosen interface's IPv4
@@ -405,7 +407,22 @@ been updated to match.
   (`kSecAttrIsExtractable` at the top level of the request), the identity is
   found by public-key hash, and only verified items are deleted, by reference.
 - Viewer list edits are never written while a server may still save
-  (`ViewerEditQueue`).
+  (`ViewerEditQueue`). At quit, servers are stopped and waited for (2 s in
+  all at most) and edits still waiting are written to the file.
+- A network drop no longer stops sharing for good (ruling R22, the owner
+  can veto). When the chosen interface disappears, changes address or the
+  listener goes `.waiting`, the server stops and the switch stays on for
+  15 s ("Reconnecting to <network>…"). If the same BSD interface returns on
+  the same IPv4 subnet in that time, a fresh server starts on the same port
+  with the same identity; otherwise sharing stops and a "Sharing stopped"
+  status-bar item stays until clicked (it opens Settings › Sharing). It
+  never moves to another interface. `SharingRecovery` makes the decision.
+- A held `/pair` whose browser disconnects is withdrawn from the pending
+  list, so Allow can't be clicked on a request nobody is waiting for.
+- Device names drop Unicode format characters (bidi overrides, zero-width),
+  checked explicitly by general category.
+- The page explains a startup `421` ("Open this page at the address shown
+  on the show Mac.") and other unexpected answers ("The show Mac is busy").
 
 ### Spec and doc changes
 

@@ -769,6 +769,20 @@ Bonjour advertising or browsing. Design:
 - Viewers are stored in `Viewers.json` (hashes only), decoded through
   `WilcoJSON` and repaired in `FileRepair`. Removing a viewer closes its
   stream at once and its token stops working.
+- **Network drops.** If the chosen interface disappears, changes address or
+  the listener can't use it, the server stops listening and the switch stays
+  on, with Settings showing "Reconnecting to <network>…" for up to 15 s. If
+  the same interface (BSD name) comes back on the same IPv4 subnet in that
+  time, a fresh server starts on the same port with the same certificate;
+  paired viewers are kept in the file and browsers reconnect by themselves.
+  A self-assigned 169.254 address while DHCP settles counts as not back yet.
+  Otherwise, or if it comes back on a different subnet, sharing stops for
+  good and a "Sharing stopped" item stays in the status bar until clicked
+  (it opens Settings › Sharing). Sharing never moves to another interface.
+  Viewer list edits are treated as a stop and a start, so a Remove made
+  during the wait goes to the file and the new server reads it.
+- **Quit.** Running and stopping servers are stopped and waited for (2 s in
+  all at most), then any Remove still waiting is written to the file.
 - Viewer lines **never fire local automation**. Text only, never audio.
 
 ### 10.5 MCP server (`MCPServer`)
@@ -827,9 +841,10 @@ by the browser viewer:
   carrying a browser `Origin`. Require a bearer token generated per install
   and shown in Settings. Off by default.
 - **Browser viewer.** Off by default and at every launch. Bound to one
-  interface the operator picks; peers outside its subnet are closed before a
-  byte is read. TLS only. A browser pairs with an 8-character code and then
-  needs the operator's click on Allow before it gets a token; no text flows
+  interface the operator picks; peers outside its subnet are closed before
+  any request is read (the listener is bound to the chosen interface). TLS
+  only. A browser pairs with an 8-character code and then needs the
+  operator's click on Allow before it gets a token; no text flows
   before that. No CORS header. Wrong codes are throttled per sender, never
   globally (a global cap would let anyone on the network block pairing):
   10 per second each; IPv4 by address (IPv4-mapped IPv6 unmapped), global
