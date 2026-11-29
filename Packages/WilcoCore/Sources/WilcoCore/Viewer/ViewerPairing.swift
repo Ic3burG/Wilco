@@ -164,13 +164,20 @@ public struct ViewerPairing: Sendable {
     }
 
     /// The sender a throttle budget belongs to: no `%scope`, no port, lower
-    /// case; an IPv6 address becomes its /64 and an IPv4 address its dotted
-    /// form. Anything unparseable is its own key, at most 64 bytes.
+    /// case. An IPv4-mapped IPv6 address is its IPv4 address. A global
+    /// unicast IPv6 address becomes its /64; link-local, unique-local,
+    /// loopback and unspecified addresses keep all 128 bits, because every
+    /// device on a LAN shares one such prefix. Anything unparseable is its
+    /// own `raw:` key. Keys are at most 64 bytes.
     static func throttleKey(_ address: String) -> String {
         var bytes = Array(address.utf8)
-        while let first = bytes.first, first == 0x20 || first == 0x09 { bytes.removeFirst() }
-        while let last = bytes.last, last == 0x20 || last == 0x09 { bytes.removeLast() }
-        let fallback = String(decoding: bytes.prefix(64), as: UTF8.self).lowercased()
+        if let start = bytes.firstIndex(where: { $0 != 0x20 && $0 != 0x09 }),
+           let end = bytes.lastIndex(where: { $0 != 0x20 && $0 != 0x09 }) {
+            bytes = Array(bytes[start...end])
+        } else {
+            bytes = []
+        }
+        let fallback = capped("raw:" + String(decoding: bytes, as: UTF8.self).lowercased())
         guard !bytes.isEmpty, bytes.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { return fallback }
 
         var host = bytes
@@ -184,13 +191,33 @@ public struct ViewerPairing: Sendable {
 
         var raw = [UInt8](repeating: 0, count: 16)
         if inet_pton(AF_INET6, text, &raw) == 1 {
-            return "v6:" + raw.prefix(8).map { String(format: "%02x", $0) }.joined()
+            if raw[0..<10].allSatisfy({ $0 == 0 }) && raw[10] == 0xff && raw[11] == 0xff {
+                return "v4:" + raw[12..<16].map { String($0) }.joined(separator: ".")
+            }
+            let linkLocal = raw[0] == 0xfe && (raw[1] & 0xc0) == 0x80
+            let uniqueLocal = (raw[0] & 0xfe) == 0xfc
+            let special = raw[0..<15].allSatisfy { $0 == 0 } && raw[15] <= 1   // :: and ::1
+            let kept = (linkLocal || uniqueLocal || special) ? raw[0..<16] : raw[0..<8]
+            return "v6:" + kept.map { String(format: "%02x", $0) }.joined()
         }
         var raw4 = [UInt8](repeating: 0, count: 4)
         if inet_pton(AF_INET, text, &raw4) == 1 {
             return "v4:" + raw4.map { String($0) }.joined(separator: ".")
         }
         return fallback
+    }
+
+    /// The string cut to at most 64 UTF-8 bytes, on a scalar boundary.
+    private static func capped(_ key: String) -> String {
+        var out = String.UnicodeScalarView()
+        var size = 0
+        for scalar in key.unicodeScalars {
+            let width = String(scalar).utf8.count
+            if size + width > 64 { break }
+            size += width
+            out.append(scalar)
+        }
+        return String(out)
     }
 
     /// Trimmed, control characters dropped, at most 64 characters and at most

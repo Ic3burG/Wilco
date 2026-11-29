@@ -75,6 +75,15 @@ struct ViewerPairingTests {
     @Test func throttleKeysAreNormalised() {
         #expect(ViewerPairing.throttleKey("10.0.1.5:1111") == ViewerPairing.throttleKey("10.0.1.5:2222"))
         #expect(ViewerPairing.throttleKey("[fe80::1]:443") == ViewerPairing.throttleKey("fe80::1%en0"))
+        #expect(ViewerPairing.throttleKey("FE80::1") == ViewerPairing.throttleKey("fe80::1"))
+        #expect(ViewerPairing.throttleKey("fe80::1%en0") != ViewerPairing.throttleKey("fe80::2%en0"))
+        #expect(ViewerPairing.throttleKey("fd00::1") != ViewerPairing.throttleKey("fd00::2"))
+        #expect(ViewerPairing.throttleKey("::1") != ViewerPairing.throttleKey("::"))
+        #expect(ViewerPairing.throttleKey("::ffff:10.0.1.5") == ViewerPairing.throttleKey("10.0.1.5"))
+        #expect(ViewerPairing.throttleKey("::ffff:10.0.1.5") != ViewerPairing.throttleKey("::1"))
+        #expect(ViewerPairing.throttleKey("::ffff:10.0.1.5") != ViewerPairing.throttleKey("::ffff:10.0.1.6"))
+        #expect(ViewerPairing.throttleKey("not an ip").hasPrefix("raw:"))
+        #expect(ViewerPairing.throttleKey(String(repeating: "\u{e9}", count: 100)).utf8.count <= 64)
         #expect(ViewerPairing.throttleKey("2001:DB8:1:2::a") == ViewerPairing.throttleKey("2001:db8:1:2::b"))
         #expect(ViewerPairing.throttleKey("2001:db8:1:2::a") != ViewerPairing.throttleKey("2001:db8:1:3::a"))
         #expect(ViewerPairing.throttleKey("10.0.1.5") != ViewerPairing.throttleKey("10.0.1.6"))
@@ -109,11 +118,13 @@ struct ViewerPairingTests {
 
     @Test func warningAddressSetStopsGrowing() {
         var p = opened()
-        for i in 0..<1_500 {
-            _ = p.submit(code: "000000", name: "x", address: "host\(i)", now: t0.addingTimeInterval(Double(i) * 2))
-            if i % 140 == 139 { p.open(code: "123456", now: t0.addingTimeInterval(Double(i) * 2 + 1)) }
+        // 1,100 distinct senders, one wrong code each, 0.2 s apart (220 s, inside
+        // the 300 s window), so no sender is throttled and the table never fills.
+        for i in 0..<1_100 {
+            #expect(p.submit(code: "000000", name: "x", address: "host\(i)", now: t0.addingTimeInterval(Double(i) * 0.2)) == .wrongCode)
         }
-        #expect(p.wrongAddressesThisWindow <= ViewerPairing.warningAddressLimit)
+        #expect(p.wrongThisWindow == 1_100)
+        #expect(p.wrongAddressesThisWindow == ViewerPairing.warningAddressLimit)
     }
 
     @Test func openAndCloseReportWaitingRequests() {
