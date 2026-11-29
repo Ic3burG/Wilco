@@ -20,7 +20,7 @@ public enum PairSubmit: Equatable, Sendable {
     case pending(PendingPairing)
 }
 
-/// The pairing window: a 6-digit code on the show Mac, and requests waiting
+/// The pairing window: an 8-character code on the show Mac, and requests waiting
 /// for the operator's Allow. Pure state; the caller supplies the time.
 public struct ViewerPairing: Sendable {
     public static let windowSeconds: TimeInterval = 300
@@ -89,7 +89,8 @@ public struct ViewerPairing: Sendable {
         let recent = prune(key, now: now)
         if recent.count >= Self.wrongPerSecond { return .throttled }
         if recent.isEmpty, wrongAttempts.count >= Self.trackedAddressLimit { return .throttled }
-        guard ViewerToken.constantTimeEqual(Array(presented.utf8), Array(code.utf8)) else {
+        let candidate = Self.normalisedCode(presented)
+        guard let candidate, ViewerToken.constantTimeEqual(Array(candidate.utf8), Array(code.utf8)) else {
             wrongAttempts[key] = recent + [now]
             wrongThisWindow += 1
             if wrongKeysThisWindow.count < Self.warningAddressLimit { wrongKeysThisWindow.insert(key) }
@@ -234,21 +235,42 @@ public struct ViewerPairing: Sendable {
         return text.isEmpty ? "Browser" : text
     }
 
-    /// Six digits, uniform: random 32-bit values at or above the largest
-    /// multiple of a million are rejected, so there is no modulo bias.
+    /// Crockford base32: digits and letters without I, L, O or U.
+    static let codeAlphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ".utf8)
+    static let codeLength = 8
+
+    /// Eight Crockford symbols, uniform: each symbol is the low 5 bits of a
+    /// random byte, and 32 divides 256, so there is no bias.
     public static func newCode() -> String {
-        let limit = UInt32.max - (UInt32.max % 1_000_000)
-        for _ in 0..<16 {
-            var bytes = [UInt8](repeating: 0, count: 4)
-            if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess { break }
-            let value = bytes.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
-            if value < limit { return format(value % 1_000_000) }
+        var bytes = [UInt8](repeating: 0, count: codeLength)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            var generator = SystemRandomNumberGenerator()
+            for i in bytes.indices { bytes[i] = UInt8.random(in: .min ... .max, using: &generator) }
         }
-        return format(UInt32.random(in: 0..<1_000_000))
+        return String(decoding: bytes.map { codeAlphabet[Int($0 & 0x1F)] }, as: UTF8.self)
     }
 
-    private static func format(_ n: UInt32) -> String {
-        let s = String(n)
-        return String(repeating: "0", count: 6 - s.count) + s
+    /// The code as shown to the operator: `XXXX-XXXX`.
+    public static func displayCode(_ code: String) -> String {
+        let symbols = Array(code.utf8)
+        guard symbols.count == codeLength else { return code }
+        return String(decoding: symbols[0..<4], as: UTF8.self) + "-" + String(decoding: symbols[4..<8], as: UTF8.self)
+    }
+
+    /// What a person typed, as the canonical code: upper case, hyphens and
+    /// spaces removed, O read as 0 and I or L as 1. Nil when any other byte
+    /// falls outside the alphabet or the length isn't 8. Checked by bytes.
+    public static func normalisedCode(_ input: String) -> String? {
+        var out: [UInt8] = []
+        for byte in input.utf8 {
+            var b = byte
+            if b >= 0x61 && b <= 0x7A { b -= 0x20 }
+            if b == UInt8(ascii: "-") || b == UInt8(ascii: " ") { continue }
+            if b == UInt8(ascii: "O") { b = UInt8(ascii: "0") }
+            if b == UInt8(ascii: "I") || b == UInt8(ascii: "L") { b = UInt8(ascii: "1") }
+            guard codeAlphabet.contains(b), out.count < codeLength else { return nil }
+            out.append(b)
+        }
+        return out.count == codeLength ? String(decoding: out, as: UTF8.self) : nil
     }
 }
