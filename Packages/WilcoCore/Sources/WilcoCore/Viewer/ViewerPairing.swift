@@ -28,10 +28,16 @@ public struct ViewerPairing: Sendable {
     public static let pendingLimit = 3
     public static let wrongPerSecond = 10
 
+    /// Most sender addresses whose wrong codes are tracked at once.
+    public static let trackedAddressLimit = 256
+
     public private(set) var code: String?
     public private(set) var pending: [PendingPairing] = []
     private var opened: Date?
-    private var wrongAttempts: [Date] = []
+    /// Wrong-code times in the last second, per sender address.
+    private var wrongAttempts: [String: [Date]] = [:]
+    /// Requests removed by an internal sweep that the caller has not heard about yet.
+    private var unreported: [UUID] = []
 
     public init() {}
 
@@ -39,7 +45,8 @@ public struct ViewerPairing: Sendable {
         self.code = code
         opened = now
         pending = []
-        wrongAttempts = []
+        wrongAttempts = [:]
+        unreported = []
     }
 
     public mutating func close() {
@@ -48,14 +55,19 @@ public struct ViewerPairing: Sendable {
         pending = []
     }
 
-    /// Wrong codes are counted over a sliding second across all senders.
-    /// While ten or more fall in the last second, every submit is throttled.
+    /// Wrong codes are counted per sender address over a sliding second.
+    /// While ten or more from one address fall in the last second, every
+    /// submit from that address (right or wrong) is throttled; other
+    /// addresses are unaffected. Expired requests and an expired window are
+    /// dealt with first, whether or not the caller has run `expire`.
     public mutating func submit(code presented: String, name: String, address: String, now: Date) -> PairSubmit {
+        sweep(now: now)
         guard let code else { return .noWindow }
-        wrongAttempts.removeAll { now.timeIntervalSince($0) >= 1 || $0 > now }
-        if wrongAttempts.count >= Self.wrongPerSecond { return .throttled }
+        let key = String(address.prefix(64))
+        let recent = prune(key, now: now)
+        if recent.count >= Self.wrongPerSecond { return .throttled }
         guard ViewerToken.constantTimeEqual(Array(presented.utf8), Array(code.utf8)) else {
-            wrongAttempts.append(now)
+            record(wrong: now, for: key, recent: recent)
             return .wrongCode
         }
         guard pending.count < Self.pendingLimit else { return .tooManyPending }
@@ -64,37 +76,87 @@ public struct ViewerPairing: Sendable {
         return .pending(request)
     }
 
+    /// The result of `decide`.
+    /// - `viewer`: the new viewer when the request was allowed; nil for a deny
+    ///   or for an ID that is unknown or has expired.
+    /// - `dropped`: other requests that are no longer waiting (cleared by an
+    ///   allow, or expired on the way in). The caller must answer each held
+    ///   connection. Empty after a plain deny.
+    public struct Decision: Equatable, Sendable {
+        public var viewer: PairedViewer?
+        public var dropped: [UUID]
+    }
+
     /// Allow returns the new viewer, closes the window and drops the other
-    /// requests. Deny removes only that request.
-    public mutating func decide(_ id: UUID, allow: Bool, token: String, now: Date) -> PairedViewer? {
-        guard let index = pending.firstIndex(where: { $0.id == id }) else { return nil }
+    /// requests (listed in `dropped`). Deny removes only that request.
+    public mutating func decide(_ id: UUID, allow: Bool, token: String, now: Date) -> Decision {
+        sweep(now: now)
+        var dropped = takeUnreported()
+        guard let index = pending.firstIndex(where: { $0.id == id }) else {
+            return Decision(viewer: nil, dropped: dropped)
+        }
         let request = pending.remove(at: index)
-        guard allow else { return nil }
+        guard allow else { return Decision(viewer: nil, dropped: dropped) }
+        dropped += pending.map(\.id)
         close()
-        return PairedViewer(name: request.name, tokenHash: ViewerToken.hash(token), paired: now)
+        let viewer = PairedViewer(name: request.name, tokenHash: ViewerToken.hash(token), paired: now)
+        return Decision(viewer: viewer, dropped: dropped)
     }
 
     /// Drops requests older than 120 s and closes the window after 300 s.
-    /// Returns the IDs removed.
+    /// Returns the IDs removed, including any a `submit` or `decide` already swept.
     public mutating func expire(now: Date) -> [UUID] {
-        var removed: [UUID] = []
+        sweep(now: now)
+        return takeUnreported()
+    }
+
+    private mutating func takeUnreported() -> [UUID] {
+        defer { unreported = [] }
+        return unreported
+    }
+
+    private mutating func sweep(now: Date) {
         pending.removeAll { request in
             let old = now.timeIntervalSince(request.asked) >= Self.pendingSeconds
-            if old { removed.append(request.id) }
+            if old { unreported.append(request.id) }
             return old
         }
         if let opened, now.timeIntervalSince(opened) >= Self.windowSeconds {
-            removed += pending.map(\.id)
+            unreported += pending.map(\.id)
             close()
         }
-        return removed
     }
 
-    /// Trimmed, control characters dropped, at most 64 characters; empty becomes "Browser".
+    private mutating func prune(_ key: String, now: Date) -> [Date] {
+        let recent = (wrongAttempts[key] ?? []).filter { now.timeIntervalSince($0) < 1 && $0 <= now }
+        if recent.isEmpty { wrongAttempts[key] = nil } else { wrongAttempts[key] = recent }
+        return recent
+    }
+
+    private mutating func record(wrong now: Date, for key: String, recent: [Date]) {
+        if wrongAttempts[key] == nil, wrongAttempts.count >= Self.trackedAddressLimit {
+            // Drop entries that have aged out, then the oldest-touched if still full.
+            for (other, times) in wrongAttempts where !times.contains(where: { now.timeIntervalSince($0) < 1 }) {
+                wrongAttempts[other] = nil
+            }
+            if wrongAttempts.count >= Self.trackedAddressLimit,
+               let oldest = wrongAttempts.min(by: { ($0.value.last ?? .distantPast) < ($1.value.last ?? .distantPast) })?.key {
+                wrongAttempts[oldest] = nil
+            }
+        }
+        wrongAttempts[key] = recent + [now]
+    }
+
+    /// Trimmed, control characters dropped, at most 64 characters and at most
+    /// 64 unicode scalars (so stacked combining marks can't pad it); empty
+    /// becomes "Browser".
     public static func cleanName(_ name: String) -> String {
         let kept = name.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
         var text = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.count > PairedViewers.nameLimit { text = String(text.prefix(PairedViewers.nameLimit)) }
+        if text.unicodeScalars.count > PairedViewers.nameLimit {
+            text = String(String.UnicodeScalarView(text.unicodeScalars.prefix(PairedViewers.nameLimit)))
+        }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "Browser" : text
     }

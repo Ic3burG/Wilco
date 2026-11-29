@@ -29,16 +29,71 @@ struct ViewerPairingTests {
         guard case .pending = r else { Issue.record("expected pending, got \(r)"); return }
     }
 
-    @Test func wrongCodesAreThrottled() {
+    @Test func wrongCodesAreThrottledPerAddress() {
         var p = opened()
         for i in 0..<10 {
             #expect(p.submit(code: "000000", name: "x", address: "a", now: t0.addingTimeInterval(Double(i) * 0.05)) == .wrongCode)
         }
         #expect(p.submit(code: "000000", name: "x", address: "a", now: t0.addingTimeInterval(0.6)) == .throttled)
         #expect(p.submit(code: "123456", name: "x", address: "a", now: t0.addingTimeInterval(0.7)) == .throttled)
-        // A second later the window has slid past.
+        // A second after the burst the window has slid past.
         let r = p.submit(code: "123456", name: "x", address: "a", now: t0.addingTimeInterval(1.6))
         guard case .pending = r else { Issue.record("expected pending, got \(r)"); return }
+    }
+
+    @Test func otherSendersAreNotThrottled() {
+        var p = opened()
+        for _ in 0..<11 { _ = p.submit(code: "000000", name: "x", address: "A", now: t0) }
+        #expect(p.submit(code: "123456", name: "x", address: "A", now: t0) == .throttled)
+        guard case .pending = p.submit(code: "123456", name: "b", address: "B", now: t0) else {
+            Issue.record("B should not be throttled"); return
+        }
+    }
+
+    @Test func trackedAddressesAreBounded() {
+        var p = opened()
+        for i in 0..<1_000 {
+            _ = p.submit(code: "000000", name: "x", address: "addr\(i)", now: t0.addingTimeInterval(Double(i) * 0.0001))
+        }
+        guard case .pending = p.submit(code: "123456", name: "x", address: "fresh", now: t0.addingTimeInterval(0.2)) else {
+            Issue.record("expected pending"); return
+        }
+    }
+
+    @Test func submitEnforcesWindowWithoutExpire() {
+        var p = opened()
+        #expect(p.submit(code: "123456", name: "x", address: "a", now: t0.addingTimeInterval(301)) == .noWindow)
+        #expect(p.code == nil)
+    }
+
+    @Test func decideEnforcesPendingLimitWithoutExpire() {
+        var p = opened()
+        guard case .pending(let a) = p.submit(code: "123456", name: "x", address: "a", now: t0) else {
+            Issue.record("expected pending"); return
+        }
+        let d = p.decide(a.id, allow: true, token: "t", now: t0.addingTimeInterval(121))
+        #expect(d.viewer == nil)
+        #expect(d.dropped == [a.id])
+    }
+
+    @Test func allowReportsTheOtherPendingIDs() {
+        var p = opened()
+        guard case .pending(let a) = p.submit(code: "123456", name: "a", address: "a", now: t0),
+              case .pending(let b) = p.submit(code: "123456", name: "b", address: "b", now: t0),
+              case .pending(let c) = p.submit(code: "123456", name: "c", address: "c", now: t0) else {
+            Issue.record("expected pending"); return
+        }
+        let d = p.decide(b.id, allow: true, token: "t", now: t0)
+        #expect(d.viewer != nil)
+        #expect(Set(d.dropped) == [a.id, c.id])
+    }
+
+    @Test func stackedCombiningMarksAreCapped() {
+        let name = "a" + String(repeating: "\u{301}", count: 5_000)
+        #expect(ViewerPairing.cleanName(name).unicodeScalars.count <= 64)
+        var file = PairedViewers(viewers: [PairedViewer(name: name, tokenHash: String(repeating: "a", count: 64), paired: Date(timeIntervalSince1970: 1_700_000_000))])
+        file.repair()
+        #expect(file.viewers.first.map { $0.name.unicodeScalars.count <= 64 } == true)
     }
 
     @Test func atMostThreePending() {
@@ -58,7 +113,7 @@ struct ViewerPairingTests {
             Issue.record("expected pending"); return
         }
         let token = ViewerToken.make()
-        guard let viewer = p.decide(a.id, allow: true, token: token, now: t0.addingTimeInterval(5)) else {
+        guard let viewer = p.decide(a.id, allow: true, token: token, now: t0.addingTimeInterval(5)).viewer else {
             Issue.record("expected a viewer"); return
         }
         #expect(viewer.tokenHash == ViewerToken.hash(token))
@@ -72,7 +127,7 @@ struct ViewerPairingTests {
         guard case .pending(let a) = p.submit(code: "123456", name: "x", address: "a", now: t0) else {
             Issue.record("expected pending"); return
         }
-        #expect(p.decide(a.id, allow: false, token: "t", now: t0) == nil)
+        #expect(p.decide(a.id, allow: false, token: "t", now: t0) == ViewerPairing.Decision(viewer: nil, dropped: []))
         #expect(p.code == "123456")
         #expect(p.pending.isEmpty)
     }

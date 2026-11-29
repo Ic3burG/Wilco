@@ -237,25 +237,35 @@ struct HostileInputTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appending(path: "Viewers.json")
+        let past = Date(timeIntervalSince1970: 1_700_000_000)
         let sharedID = UUID()
         var entries: [PairedViewer] = []
-        for i in 0..<80 {
+        // 0...59 have unique IDs; the hostile ones are among them.
+        for i in 0..<60 {
             entries.append(PairedViewer(
-                id: i < 40 ? sharedID : UUID(),
                 name: i == 3 ? String(repeating: "n", count: 10_000) : "v\(i)",
                 tokenHash: i == 5 ? "zz" : String(format: "%064x", i + 1),
-                paired: Date(timeIntervalSince1970: 1_800_000_000),
+                paired: past,
                 lastSeen: i == 7 ? Date(timeIntervalSince1970: 4e12) : nil))
         }
+        // 60...69 repeat one ID; 70 repeats a token hash already used.
+        for i in 60..<70 {
+            entries.append(PairedViewer(id: sharedID, name: "dup\(i)", tokenHash: String(format: "%064x", i + 1), paired: past))
+        }
+        entries.append(PairedViewer(name: "samehash", tokenHash: String(format: "%064x", 11), paired: past))
         try WilcoJSON.encoder().encode(PairedViewers(viewers: entries)).write(to: url)
 
         let loaded = PairedViewers.load(from: url)
-        #expect(!loaded.viewers.isEmpty)
-        #expect(loaded.viewers.count <= PairedViewers.limit)
+        #expect(loaded.viewers.count == PairedViewers.limit)
         #expect(Set(loaded.viewers.map(\.id)).count == loaded.viewers.count)
+        #expect(Set(loaded.viewers.map(\.tokenHash)).count == loaded.viewers.count)
+        #expect(!loaded.viewers.contains { $0.tokenHash == "zz" })
+        #expect(!loaded.viewers.contains { $0.name == "samehash" })
+        #expect(loaded.viewers.contains { $0.name.count == PairedViewers.nameLimit })
         #expect(loaded.viewers.allSatisfy { $0.name.count <= PairedViewers.nameLimit && !$0.name.isEmpty })
         #expect(loaded.viewers.allSatisfy { ViewerToken.isHexHash($0.tokenHash) })
         #expect(loaded.viewers.allSatisfy { ($0.lastSeen ?? .distantPast) <= Date.now.addingTimeInterval(1) })
+        #expect(loaded.viewers.contains { $0.lastSeen != nil })
 
         try Data([0xFF, 0x00, 0x7B, 0x22]).write(to: url)
         #expect(PairedViewers.load(from: url).viewers.isEmpty)
