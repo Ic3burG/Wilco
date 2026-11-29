@@ -25,6 +25,14 @@ public struct ViewerIdentity: @unchecked Sendable {
 /// public key hash (`kSecAttrApplicationLabel`) finds the certificate
 /// (`kSecAttrPublicKeyHash`), and the two are checked against each other
 /// before they are paired.
+///
+/// Deleting never trusts a query's filter either: items are fetched, each
+/// one is checked to be this store's, and only those are deleted by
+/// reference, so a keychain that ignored a filter can't take other items
+/// with it.
+///
+/// Call `loadOrCreate` and `remake` off the main thread: they block on the
+/// keychain and on trust evaluation.
 public struct ViewerIdentityStore: Sendable {
     public enum Failure: Error, Equatable, Sendable {
         /// The keychain refused to make or store the key or certificate.
@@ -45,16 +53,21 @@ public struct ViewerIdentityStore: Sendable {
 
     /// The stored identity if it is whole and its certificate is for
     /// `<localHostName>.local` and still valid; otherwise a new one.
+    /// Throws ``SelfSignedCertificate/Failure/badDNSName``, leaving the
+    /// keychain alone, when `<localHostName>.local` isn't a host name.
     public func loadOrCreate(localHostName: String) throws -> ViewerIdentity {
-        try Self.lock.withLock { _ in
-            if let identity = load(dnsName: Self.dnsName(localHostName)) { return identity }
-            return try remakeLocked(localHostName: localHostName)
+        let dnsName = try Self.checkedDNSName(localHostName)
+        return try Self.lock.withLock { _ in
+            if let identity = load(dnsName: dnsName) { return identity }
+            return try remakeLocked(localHostName: localHostName, dnsName: dnsName)
         }
     }
 
-    /// Deletes this store's key and certificate and makes new ones.
+    /// Deletes this store's key and certificate and makes new ones. Throws
+    /// without deleting anything when the name isn't a host name.
     public func remake(localHostName: String) throws -> ViewerIdentity {
-        try Self.lock.withLock { _ in try remakeLocked(localHostName: localHostName) }
+        let dnsName = try Self.checkedDNSName(localHostName)
+        return try Self.lock.withLock { _ in try remakeLocked(localHostName: localHostName, dnsName: dnsName) }
     }
 
     /// Deletes this store's keys and the certificates that go with them.
@@ -68,28 +81,33 @@ public struct ViewerIdentityStore: Sendable {
     /// that runs alongside another.
     private static let lock = Mutex(())
 
-    private func remakeLocked(localHostName: String) throws -> ViewerIdentity {
+    private func remakeLocked(localHostName: String, dnsName: String) throws -> ViewerIdentity {
         deleteLocked()
-        return try create(localHostName: localHostName)
+        return try create(localHostName: localHostName, dnsName: dnsName)
     }
 
+    /// Deletes, one by one and by reference, the certificates whose public
+    /// key is one of this store's keys, then those keys.
     private func deleteLocked() {
-        for hash in storedKeyHashes() {
-            deleteAll([kSecClass: kSecClassCertificate, kSecAttrPublicKeyHash: hash])
+        let keys = storedKeys()
+        for key in keys {
+            for certificate in certificates(publicKeyHash: key.hash) {
+                SecItemDelete([kSecClass: kSecClassCertificate, kSecValueRef: certificate] as CFDictionary)
+            }
         }
-        deleteAll(keyQuery)
-    }
-
-    /// Deletes every item matching `query`, a bounded number of times in
-    /// case the keychain deletes one match per call.
-    private func deleteAll(_ query: [CFString: Any]) {
-        var attempts = 0
-        while attempts < 64, SecItemDelete(query as CFDictionary) == errSecSuccess { attempts += 1 }
+        for key in keys {
+            SecItemDelete([kSecClass: kSecClassKey, kSecValueRef: key.reference] as CFDictionary)
+        }
     }
 
     // MARK: Loading
 
-    static func dnsName(_ localHostName: String) -> String { "\(localHostName).local" }
+    /// `<localHostName>.local` in lower case, or `badDNSName`.
+    static func checkedDNSName(_ localHostName: String) throws -> String {
+        let name = "\(localHostName).local".lowercased()
+        guard SelfSignedCertificate.isValidDNSName(name) else { throw SelfSignedCertificate.Failure.badDNSName }
+        return name
+    }
 
     /// How long before it expires the certificate is made again (30 days),
     /// so it never runs out mid-show.
@@ -104,38 +122,61 @@ public struct ViewerIdentityStore: Sendable {
         ]
     }
 
-    /// The public key hashes (`kSecAttrApplicationLabel`: SHA-1 of the
-    /// uncompressed point) of this store's private keys.
-    private func storedKeyHashes() -> [Data] {
+    private struct StoredKey {
+        /// The keychain item, used only to delete it.
+        var reference: Any
+        /// `kSecAttrApplicationLabel`: SHA-1 of the uncompressed public point.
+        var hash: Data
+    }
+
+    /// This store's private keys: the query asks for its label and tag, and
+    /// each result is checked for them again in case a filter was ignored.
+    private func storedKeys() -> [StoredKey] {
         var query = keyQuery
         query[kSecMatchLimit] = kSecMatchLimitAll
         query[kSecReturnAttributes] = true
+        query[kSecReturnRef] = true
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let items = result as? [[CFString: Any]]
         else { return [] }
-        return items.compactMap { $0[kSecAttrApplicationLabel] as? Data }
+        return items.compactMap { item in
+            guard item[kSecAttrLabel] as? String == label,
+                  item[kSecAttrApplicationTag] as? Data == tag,
+                  item[kSecAttrKeyClass] as? String == kSecAttrKeyClassPrivate as String,
+                  let hash = item[kSecAttrApplicationLabel] as? Data, hash.count == 20,
+                  let reference = item[kSecValueRef]
+            else { return nil }
+            return StoredKey(reference: reference, hash: hash)
+        }
     }
 
-    private func load(dnsName: String) -> ViewerIdentity? {
-        let hashes = storedKeyHashes()
-        // More than one key means something went wrong; start again.
-        guard hashes.count == 1, let hash = hashes.first else { return nil }
-
+    /// Certificates whose public point hashes to `publicKeyHash`, checked
+    /// one by one rather than trusting the query.
+    private func certificates(publicKeyHash: Data) -> [SecCertificate] {
         var result: CFTypeRef?
         let query: [CFString: Any] = [
             kSecClass: kSecClassCertificate,
-            kSecAttrPublicKeyHash: hash,
+            kSecAttrPublicKeyHash: publicKeyHash,
             kSecMatchLimit: kSecMatchLimitAll,
             kSecReturnRef: true,
         ]
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let certificates = result as? [SecCertificate]
-        else { return nil }
-        for certificate in certificates {
+        else { return [] }
+        return certificates.filter { certificate in
+            guard let key = SecCertificateCopyKey(certificate), let point = Self.publicKeyX963(key) else { return false }
+            return Data(Insecure.SHA1.hash(data: point)) == publicKeyHash
+        }
+    }
+
+    private func load(dnsName: String) -> ViewerIdentity? {
+        let keys = storedKeys()
+        // More than one key means something went wrong; start again.
+        guard keys.count == 1, let hash = keys.first?.hash else { return nil }
+        for certificate in certificates(publicKeyHash: hash) {
             guard let key = SecCertificateCopyKey(certificate),
                   let publicKey = Self.publicKeyX963(key),
-                  Data(Insecure.SHA1.hash(data: publicKey)) == hash,
                   Self.isUsable(certificate, for: dnsName),
                   let identity = pairedIdentity(for: certificate, publicKey: publicKey)
             else { continue }
@@ -181,8 +222,7 @@ public struct ViewerIdentityStore: Sendable {
 
     // MARK: Making
 
-    private func create(localHostName: String) throws -> ViewerIdentity {
-        let dnsName = Self.dnsName(localHostName)
+    private func create(localHostName: String, dnsName: String) throws -> ViewerIdentity {
         let attributes: [CFString: Any] = [
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrKeySizeInBits: 256,

@@ -44,8 +44,48 @@ struct ViewerIdentityStoreTests {
         query[kSecMatchLimit] = kSecMatchLimitAll
         query[kSecReturnAttributes] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return 0 }
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return 0 }
+        guard status == errSecSuccess else {
+            Issue.record("SecItemCopyMatching returned \(status)")
+            return -1
+        }
         return (result as? [Any])?.count ?? 0
+    }
+
+    /// Deleting one store leaves another store's key and certificate alone.
+    @Test func deleteLeavesOtherStoresAlone() throws {
+        let other = ViewerIdentityStore(label: "Wilco viewer test \(UUID().uuidString)")
+        let otherHost = "wilco-test-\(UUID().uuidString.prefix(8).lowercased())"
+        defer {
+            store.delete()
+            other.delete()
+        }
+        let kept = try other.loadOrCreate(localHostName: otherHost)
+        _ = try store.loadOrCreate(localHostName: host)
+        store.delete()
+        #expect(count([kSecClass: kSecClassKey, kSecAttrLabel: store.label]) == 0)
+        #expect(try other.loadOrCreate(localHostName: otherHost).fingerprint == kept.fingerprint)
+        #expect(count([kSecClass: kSecClassKey, kSecAttrLabel: other.label]) == 1)
+        #expect(count([kSecClass: kSecClassCertificate, kSecAttrPublicKeyHash: try publicKeyHash(kept)]) == 1)
+    }
+
+    /// A bad name throws before the keychain is touched, so the stored
+    /// identity survives it.
+    @Test func badNameKeepsIdentity() throws {
+        defer { store.delete() }
+        let first = try store.loadOrCreate(localHostName: host)
+        #expect(throws: SelfSignedCertificate.Failure.badDNSName) { try store.loadOrCreate(localHostName: "") }
+        #expect(throws: SelfSignedCertificate.Failure.badDNSName) { try store.remake(localHostName: "bad name") }
+        #expect(try store.loadOrCreate(localHostName: host).fingerprint == first.fingerprint)
+    }
+
+    /// The SAN is the name in lower case.
+    @Test func nameIsLowercased() throws {
+        defer { store.delete() }
+        let identity = try store.loadOrCreate(localHostName: host.uppercased())
+        #expect(identity.dnsName == "\(host).local")
+        #expect(try store.loadOrCreate(localHostName: host).fingerprint == identity.fingerprint)
     }
 
     @Test func createsThenLoadsSameIdentity() throws {
@@ -115,5 +155,54 @@ struct ViewerIdentityStoreTests {
         #expect(SecIdentityCopyPrivateKey(identity.identity, &key) == errSecSuccess)
         let privateKey = try #require(key)
         #expect(SecKeyCopyExternalRepresentation(privateKey, nil) == nil)
+    }
+}
+
+/// Signs with an in-memory CryptoKit key, so these tests need no keychain.
+private struct MemorySigner: CertificateSigner {
+    let key = P256.Signing.PrivateKey()
+    var publicKeyX963: Data { key.publicKey.x963Representation }
+    func sign(_ message: Data) throws -> Data { try key.signature(for: message).derRepresentation }
+}
+
+/// The parts of the store that don't touch the keychain. Always run.
+@Suite("Viewer identity store, without the keychain")
+struct ViewerIdentityStoreOfflineTests {
+    private func certificate(days: Int, dnsName: String = "show-mac.local") throws -> SecCertificate {
+        let der = try SelfSignedCertificate.make(
+            commonName: "Wilco on show-mac", dnsName: dnsName, notBefore: Date(), days: days,
+            serial: ViewerIdentityStore.randomSerial(), signer: MemorySigner()
+        )
+        return try #require(SecCertificateCreateWithData(nil, der as CFData))
+    }
+
+    @Test func fullLengthCertificateIsUsableForItsName() throws {
+        let made = try certificate(days: 825)
+        #expect(ViewerIdentityStore.isUsable(made, for: "show-mac.local"))
+        #expect(!ViewerIdentityStore.isUsable(made, for: "other.local"))
+    }
+
+    /// Inside the 30-day renewal margin, so it is made again.
+    @Test func certificateNearItsEndIsNotUsable() throws {
+        #expect(!ViewerIdentityStore.isUsable(try certificate(days: 20), for: "show-mac.local"))
+    }
+
+    @Test(arguments: ["", "bad name", "bad_name", "sh\u{0}w"])
+    func badNamesThrowWithoutTheKeychain(_ name: String) {
+        // A label no keychain item has; the name check comes first anyway.
+        let store = ViewerIdentityStore(label: "Wilco viewer test \(UUID().uuidString)")
+        #expect(throws: SelfSignedCertificate.Failure.badDNSName) { try store.loadOrCreate(localHostName: name) }
+        #expect(throws: SelfSignedCertificate.Failure.badDNSName) { try store.remake(localHostName: name) }
+    }
+
+    @Test func dnsNameIsLowercased() throws {
+        #expect(try ViewerIdentityStore.checkedDNSName("Show-Mac") == "show-mac.local")
+    }
+
+    @Test func serialIsPositiveAndSixteenBytes() {
+        let serial = ViewerIdentityStore.randomSerial()
+        #expect(serial.count == 16)
+        #expect(serial[serial.startIndex] & 0x80 == 0)
+        #expect(serial.contains { $0 != 0 })
     }
 }
