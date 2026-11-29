@@ -21,6 +21,23 @@ struct IPv4SubnetTests {
         #expect(!subnet.contains(""))
     }
 
+    @Test func embeddedNulDoesNotBypassStrictParse() throws {
+        #expect(IPv4Subnet(address: "10.0.1.20\0", netmask: "255.255.255.0") == nil)
+        #expect(IPv4Subnet(address: "10.0.1.20", netmask: "255.255.255.0\0x") == nil)
+        let subnet = try #require(IPv4Subnet(address: "10.0.1.20", netmask: "255.255.255.0"))
+        #expect(!subnet.contains("10.0.1.20\0.evil"))
+        #expect(!subnet.contains("10.0.1.20 "))
+        #expect(!IPv4Subnet.isLinkLocalIPv6("fe80::1\0junk"))
+        #expect(!IPv4Subnet.isLinkLocalIPv6("fe80::1%en0\0"))
+        #expect(!IPv4Subnet.isLinkLocalIPv6("fe80::1%en 0"))
+        #expect(!IPv4Subnet.isLinkLocalIPv6("fe80::1%en0%x"))
+    }
+
+    @Test func nonContiguousNetmaskIsRejected() {
+        #expect(IPv4Subnet(address: "10.0.1.20", netmask: "255.0.255.0") == nil)
+        #expect(IPv4Subnet(address: "10.0.1.20", netmask: "0.0.0.255") == nil)
+    }
+
     @Test func allowedHostsAreNameAndAddressWithPort() {
         #expect(IPv4Subnet.allowedHosts(localHostName: "Show-Mac", address: "10.0.1.20", port: 8443)
             == ["show-mac.local:8443", "10.0.1.20:8443"])

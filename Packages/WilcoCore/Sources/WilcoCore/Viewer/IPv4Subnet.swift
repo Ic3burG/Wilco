@@ -39,7 +39,17 @@ public struct IPv4Subnet: Equatable, Sendable {
 
     /// True for an IPv6 link-local address (`fe80::/10`). Any `%scope` suffix is ignored.
     public static func isLinkLocalIPv6(_ address: String) -> Bool {
-        let bare = address.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        // Swift's C-string bridging stops at a NUL, so check every byte first.
+        let parts = address.split(separator: "%", maxSplits: 2, omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return false }
+        for byte in parts[0].utf8 where !(isDigit(byte) || isHexLetter(byte) || byte == UInt8(ascii: ":") || byte == UInt8(ascii: ".")) {
+            return false
+        }
+        if parts.count == 2 {
+            guard !parts[1].isEmpty else { return false }
+            for byte in parts[1].utf8 where !(isDigit(byte) || isLetter(byte)) { return false }
+        }
+        let bare = String(parts[0])
         var raw = in6_addr()
         guard inet_pton(AF_INET6, bare, &raw) == 1 else { return false }
         let bytes = raw.__u6_addr.__u6_addr8
@@ -48,6 +58,8 @@ public struct IPv4Subnet: Equatable, Sendable {
 
     /// Host-order value of a dotted quad, or nil.
     private static func parse(_ text: String) -> UInt32? {
+        // Swift's C-string bridging stops at a NUL, so only digits and dots may reach inet_pton.
+        for byte in text.utf8 where !(isDigit(byte) || byte == UInt8(ascii: ".")) { return nil }
         // Darwin's inet_pton accepts leading zeros ("010.0.1.20"), which some
         // parsers read as octal. Refuse them so every reader agrees on the address.
         for part in text.split(separator: ".", omittingEmptySubsequences: false)
@@ -58,4 +70,8 @@ public struct IPv4Subnet: Equatable, Sendable {
         guard inet_pton(AF_INET, text, &raw) == 1 else { return nil }
         return UInt32(bigEndian: raw.s_addr)
     }
+
+    private static func isDigit(_ b: UInt8) -> Bool { b >= 0x30 && b <= 0x39 }
+    private static func isHexLetter(_ b: UInt8) -> Bool { (b | 0x20) >= 0x61 && (b | 0x20) <= 0x66 }
+    private static func isLetter(_ b: UInt8) -> Bool { (b | 0x20) >= 0x61 && (b | 0x20) <= 0x7a }
 }
