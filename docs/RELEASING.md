@@ -1,0 +1,116 @@
+# Releasing Wilco
+
+How to build, sign, notarize and publish a Wilco release on GitHub. Releases
+are built by hand on the maintainer's Mac: CI builds unsigned and has no
+access to the signing certificate.
+
+A release takes about 10 minutes, most of it waiting for Apple.
+
+## What you need (once)
+
+- A **Developer ID Application** certificate for team `B46GNF8BU6` in the
+  login keychain. Check with:
+  ```
+  security find-identity -v -p codesigning
+  ```
+- A **notary profile** called `wilco-notary` in the keychain. Make an
+  app-specific password at account.apple.com (Sign-In and Security, then
+  App-Specific Passwords), then run this in Terminal and paste the password
+  when asked:
+  ```
+  xcrun notarytool store-credentials wilco-notary --apple-id <Apple ID> --team-id B46GNF8BU6
+  ```
+  Don't pass `--password` on the command line; it ends up in shell history.
+  Check the profile works with
+  `xcrun notarytool history --keychain-profile wilco-notary`.
+- The GitHub CLI, logged in: `gh auth status`.
+
+## Before you build
+
+1. Decide what goes out. Releases are built from a commit on `main`. Note
+   which features in the README status table are "tested, not yet tried in
+   the app" and say so in the notes, or wait until they're verified.
+2. Bump the version in `Wilco.xcodeproj` (Debug and Release both): raise
+   `MARKETING_VERSION` (0.3.0, 0.3.1, 0.4.0…) and `CURRENT_PROJECT_VERSION`
+   (the build number, which only goes up). Land it on `main`.
+3. Run the package tests and the CI build command from `CLAUDE.md`.
+
+## Build, sign and notarize
+
+Work in a scratch folder outside the repo, for example:
+
+```
+R=~/Desktop/wilco-release && mkdir -p $R
+```
+
+1. **Archive** a Release build:
+   ```
+   xcodebuild archive -project Wilco.xcodeproj -scheme Wilco \
+     -configuration Release -destination 'generic/platform=macOS' \
+     -archivePath $R/Wilco.xcarchive -allowProvisioningUpdates
+   ```
+2. **Export** with Developer ID signing, using `Config/ExportOptions.plist`:
+   ```
+   xcodebuild -exportArchive -archivePath $R/Wilco.xcarchive \
+     -exportPath $R/export -exportOptionsPlist Config/ExportOptions.plist \
+     -allowProvisioningUpdates
+   ```
+3. **Check the signature.** The authority should be
+   "Developer ID Application" and the flags should include `runtime`
+   (hardened runtime, which notarization requires):
+   ```
+   codesign -dv --verbose=2 $R/export/Wilco.app
+   codesign --verify --deep --strict $R/export/Wilco.app
+   ```
+4. **Notarize.** Zip with `ditto` (it keeps signatures intact) and wait for
+   Apple, usually a few minutes:
+   ```
+   ditto -c -k --keepParent $R/export/Wilco.app $R/Wilco-notarize.zip
+   xcrun notarytool submit $R/Wilco-notarize.zip --keychain-profile wilco-notary --wait
+   ```
+   If the status is `Invalid`, read why with
+   `xcrun notarytool log <submission id> --keychain-profile wilco-notary`.
+5. **Staple** the ticket so Gatekeeper can check the app offline (venues
+   often have no internet), then run the same check a download gets. It
+   should say `accepted` and `source=Notarized Developer ID`:
+   ```
+   xcrun stapler staple $R/export/Wilco.app
+   spctl --assess --type execute -vv $R/export/Wilco.app
+   ```
+6. **Make the download** from the stapled app, and note its checksum:
+   ```
+   ditto -c -k --keepParent $R/export/Wilco.app $R/Wilco-<version>.zip
+   shasum -a 256 $R/Wilco-<version>.zip
+   ```
+
+## Publish
+
+1. Tag the exact commit you built, and push the tag:
+   ```
+   git tag -a v<version> <commit> -m "Wilco <version>"
+   git push origin v<version>
+   ```
+2. Write release notes: what's new, what isn't in the build yet, macOS 15
+   or later, and install steps. Use the previous release as a template.
+3. Create the release. Use `--prerelease` while the README says Wilco is in
+   testing:
+   ```
+   gh release create v<version> $R/Wilco-<version>.zip --prerelease \
+     --verify-tag --title "Wilco <version>" --notes-file notes.md
+   ```
+4. Download it back and check the checksum matches step 6:
+   ```
+   gh release download v<version> -p 'Wilco-<version>.zip' -D $R/check
+   shasum -a 256 $R/check/Wilco-<version>.zip
+   ```
+5. Open the download on another Mac. It should open with only the usual
+   "downloaded from the internet" prompt, then ask for the microphone.
+6. Add the release to `docs/PROGRESS.md`.
+
+## Later
+
+- **Automatic updates (Sparkle)** will read a feed that points at these
+  release files. Sparkle needs its own signing key; keep it out of the repo.
+- **Building releases in CI** would need the Developer ID certificate and
+  notary credentials as GitHub secrets. Until releases are frequent,
+  building by hand keeps those off GitHub.

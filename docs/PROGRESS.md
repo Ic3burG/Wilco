@@ -2008,3 +2008,30 @@ the user.
   (Speech Models) at the minimum window width.
 - Still open from earlier: try Settings › General in the app; Settings
   search, the ⓘ popovers and Dark mode to hand check.
+
+## 2026-11-29: First release, 0.3.0 test build
+
+- Wilco 0.3.0 is published as a GitHub pre-release (tag `v0.3.0` on
+  `9154fe8`): a Release build signed with the Developer ID certificate,
+  notarized by Apple and stapled, as `Wilco-0.3.0.zip`. Gatekeeper accepts
+  it as "Notarized Developer ID", and the downloaded file's checksum matches
+  the build. Releases are pre-releases while Wilco is in testing.
+- `docs/RELEASING.md` is the release checklist: one-time setup (Developer ID
+  certificate, the `wilco-notary` keychain profile, `gh`), version bump,
+  archive, export, notarize, staple, tag, publish and check. The export
+  settings are in `Config/ExportOptions.plist`.
+- Releases are built by hand on the maintainer's Mac, so the signing
+  certificate and notary password stay off GitHub. The README links the
+  Releases page.
+
+Verified: the user downloaded the release on another Mac and it opened and
+worked.
+
+### Next steps / where we left off
+
+- Next release: bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, then
+  follow `docs/RELEASING.md`.
+- Automatic updates (Sparkle) can point its feed at these release files once
+  it's rebuilt.
+- Still open from earlier: decide on a contributor agreement before taking
+  outside code.

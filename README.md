@@ -10,7 +10,10 @@ post-show report of every call.
 
 ## Status
 
-The core app works and is in testing; it is not yet released. See
+The core app works and is in testing. Test builds, signed and notarized
+for macOS 15 or later, are on the
+[Releases](https://github.com/Ic3burG/Wilco/releases) page as pre-releases;
+[`docs/RELEASING.md`](docs/RELEASING.md) says how they're made. See
 [`docs/PROGRESS.md`](docs/PROGRESS.md) for the session-by-session log.
 
 | Working | Still to rebuild |
