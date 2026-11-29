@@ -613,6 +613,16 @@ or set-up ticks. *This Mac*: General, Appearance, Speech Models
 including Apple long-form en-US), Learning (keep-clips switch, voter count,
 Delete All Clips; see "Session clips folder"). Not built yet, and
 would join This Show: Integrations (Vor), Network (peers), MOS, MCP.
+
+**Guides** (new in the rebuild). User guides are written in `docs/<name>.md`
+and shipped in the app as `Wilco/Guides/<name>.html`, made by `GuidePage`
+(a small Markdown subset; all text escaped; links only to `#anchors` and
+`https://`; a content security policy that loads and runs nothing).
+`GuidePageTests` rewrites a page that has fallen behind its guide and fails
+once, so the two are committed together. A guide opens in the default
+browser, never in a Wilco window, from **Help** in the menu bar and from a
+? button at the top right of the Settings pages it covers. Today there is one,
+*Using OSC with Wilco* (`docs/OSC.md`), on Destinations and Rules & Highlights.
 License (→ remove). See
 `docs/superpowers/specs/2026-11-25-settings-redesign-design.md`.
 

@@ -8,8 +8,15 @@ struct SettingsPageHeader: View {
     let page: SettingsPage
 
     var body: some View {
-        Text(page.summary)
-            .foregroundStyle(.secondary)
+        HStack(alignment: .center) {
+            Text(page.summary)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            if let guide = page.guide {
+                HelpLink(action: guide.open)
+                    .help("Open “\(guide.title)”")
+            }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 12)
@@ -17,6 +24,14 @@ struct SettingsPageHeader: View {
 }
 
 extension SettingsPage {
+    /// The guide the page's ? button opens, if it has one.
+    var guide: Guide? {
+        switch self {
+        case .destinations, .rules: .osc
+        default: nil
+        }
+    }
+
     var summary: String {
         switch self {
         case .audio: "Where this show's sound comes from."

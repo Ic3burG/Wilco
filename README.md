@@ -63,7 +63,7 @@ Requires macOS 15 or later and Xcode 26 or later.
 | `Config/` | Info.plist and entitlements |
 | `docs/SPEC.md` | Data formats, protocols, UI and known bugs |
 | `docs/PROGRESS.md` | Work log, updated at the end of every session |
-| `docs/OSC.md` | How to send OSC from Wilco to consoles and show-control apps |
+| `docs/OSC.md` | How to send OSC from Wilco to consoles and show-control apps; shipped in the app under Help and the ? button in Settings |
 
 ## License
 

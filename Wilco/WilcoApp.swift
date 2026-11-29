@@ -80,6 +80,11 @@ struct WilcoApp: App {
                 Button("New Group", action: model.addGroup)
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+            CommandGroup(replacing: .help) {
+                ForEach(Guide.allCases, id: \.self) { guide in
+                    Button(guide.title, action: guide.open)
+                }
+            }
             ConfigurationCommands(model: model)
             CaptureCommands(model: model)
         }
