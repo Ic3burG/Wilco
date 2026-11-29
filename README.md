@@ -6,7 +6,8 @@ Live comms transcription for show control on macOS. Wilco captures every
 channel of a multichannel audio interface (Dante, MADI, USB), transcribes each
 one on-device, and fires OSC, MIDI, webhook and notification actions when
 phrases like "Standby" or "Go" are heard on comms. After the show it builds a
-post-show report of every call.
+post-show report of every call. To fire cues from what's heard, see
+[Using OSC with Wilco](docs/OSC.md).
 
 ## Status
 
@@ -62,6 +63,7 @@ Requires macOS 15 or later and Xcode 26 or later.
 | `Config/` | Info.plist and entitlements |
 | `docs/SPEC.md` | Data formats, protocols, UI and known bugs |
 | `docs/PROGRESS.md` | Work log, updated at the end of every session |
+| `docs/OSC.md` | How to send OSC from Wilco to consoles and show-control apps |
 
 ## License
 
