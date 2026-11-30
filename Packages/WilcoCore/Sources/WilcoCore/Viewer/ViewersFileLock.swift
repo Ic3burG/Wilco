@@ -41,6 +41,8 @@ public enum ViewersFileLock {
     }
 
     /// App quit: closes this file to every later write, then applies these edits.
+    /// With no edits the file is not read-modified or written, so an idle quit
+    /// never creates it or changes its date.
     @discardableResult
     public static func quit(_ file: URL, applying edits: [ViewerEdit]) -> PairedViewersWriter.Written {
         quit(file) { edits }
@@ -49,7 +51,12 @@ public enum ViewersFileLock {
     static func quit(_ file: URL, claim: () -> [ViewerEdit]) -> PairedViewersWriter.Written {
         closed.withLock { closed in
             closed.insert(key(file))
-            return write(claim(), to: file)
+            let edits = claim()
+            // Nothing to apply: leave the file as it is (and don't create it).
+            guard !edits.isEmpty else {
+                return PairedViewersWriter.Written(viewers: PairedViewers.load(from: file), saved: true)
+            }
+            return write(edits, to: file)
         }
     }
 

@@ -28,6 +28,32 @@ struct ViewersFileLockTests {
         #expect(PairedViewers.load(from: url).viewers.map(\.id) == [b.id], "as the quit write left it")
     }
 
+    @Test func quitWithNoEditsCreatesNoFile() {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "viewers-lock-\(UUID().uuidString)")
+        let url = dir.appending(path: "Viewers.json")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        _ = ViewersFileLock.quit(url, applying: [])
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(!FileManager.default.fileExists(atPath: dir.path))
+        #expect(ViewersFileLock.save(PairedViewers(viewers: [a]), to: url) == .skipped, "still closed")
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func quitWithNoEditsLeavesExistingFileUntouched() throws {
+        let url = try file(with: [a, b])
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let past = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
+        let before = try Data(contentsOf: url)
+        let written = ViewersFileLock.quit(url, applying: [])
+        #expect(written.saved)
+        #expect(written.viewers.viewers.map(\.id) == [a.id, b.id])
+        #expect(try Data(contentsOf: url) == before)
+        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+        #expect(attrs[.modificationDate] as? Date == past)
+        #expect(ViewersFileLock.save(PairedViewers(viewers: []), to: url) == .skipped)
+    }
+
     @Test func savesBeforeQuitAreWritten() throws {
         let url = try file(with: [a, b])
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
