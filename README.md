@@ -7,7 +7,8 @@ channel of a multichannel audio interface (Dante, MADI, USB), transcribes each
 one on-device, and fires OSC, MIDI, webhook and notification actions when
 phrases like "Standby" or "Go" are heard on comms. After the show it builds a
 post-show report of every call. To fire cues from what's heard, see
-[Using OSC with Wilco](docs/OSC.md).
+[Using OSC with Wilco](docs/OSC.md). To set up and run Wilco, see the
+[Wilco User Guide](docs/UserGuide.md).
 
 ## Status
 
@@ -25,7 +26,7 @@ for macOS 26 or later (0.3.0 also runs on macOS 15), are on the
 | Automation: OSC, MIDI, webhooks, notifications, cue markers | Vor preset |
 | Post-show report with HTML, SRT and VTT export | |
 | Appearance, including Light / Dark / Match System | |
-| Using OSC guide in the app: Help › Using OSC with Wilco and a ? button in Settings (see `docs/OSC.md`) (new) | |
+| Guides in the app, under Help and a ? button on every Settings page: User Guide, Show-Day Quick Answers and Using OSC (new; tested, not yet tried in the app) | |
 | Settings in one sidebar window: This Show (in setup order) and This Mac, with search and back/forward like System Settings (new; tested, not yet tried in the app) | |
 | Show-day safety in Settings › General: the Mac stays awake while capturing, a check before quitting mid-capture, open at login and start capture on open (off by default), old sessions moved to the Trash after a chosen period (new; tested, not yet tried in the app) | |
 | Configurations: saved show setups, load in one click, import/export (new) | |
@@ -65,7 +66,7 @@ Requires macOS 26 or later and Xcode 26 or later.
 | `Config/` | Info.plist and entitlements |
 | `docs/SPEC.md` | Data formats, protocols, UI and known bugs |
 | `docs/PROGRESS.md` | Work log, updated at the end of every session |
-| `docs/OSC.md` | How to send OSC from Wilco to consoles and show-control apps; shipped in the app under Help and the ? button in Settings |
+| `docs/UserGuide.md`, `docs/QuickAnswers.md`, `docs/OSC.md` | The user guides; shipped in the app under Help and the ? buttons in Settings |
 
 ## License
 

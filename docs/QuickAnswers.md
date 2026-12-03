@@ -1,8 +1,9 @@
 # Show-Day Quick Answers
 
 Fast fixes for a running show. Find what you see in the list, then work down
-the steps. Nothing here stops capture unless it says so. For everything else,
-open the [Wilco User Guide](UserGuide.md).
+the steps. Nothing here ends capture unless it says so, but changing a device or
+input can drop a moment of sound. For everything else, open the
+[Wilco User Guide](UserGuide.md).
 
 # Before doors
 

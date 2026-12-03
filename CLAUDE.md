@@ -76,6 +76,12 @@ gets tests. A bug fix gets a regression test.
   goes into OSC addresses, URLs or templates.
 - **Files are untrusted too.** Shows, transcripts and everything else on
   disk can be corrupt or written by someone else. See Security below.
+- **Keep the user guide current.** A change to what the user sees or does
+  updates `docs/UserGuide.md` in the same branch, and `docs/QuickAnswers.md`
+  if it affects a running show (`docs/OSC.md` for OSC). Run `swift test` twice
+  so the shipped pages are rebuilt, and commit them. Add new settings to
+  `SettingsIndex`; `GuideCoverageTests` then requires them in the guide. If no
+  guide needs a change, say so in the progress entry.
 - Swift 6 language mode with strict concurrency. Fix warnings; don't silence
   them.
 
@@ -122,4 +128,5 @@ of truth: what is trusted, the rules, and a checklist for new features.
 
 Add a dated section to the end of `docs/PROGRESS.md` (features, fixes,
 tooling, next steps / where we left off) in the same plain style, update the
-README's status table if it changed, then commit and push to `main`.
+README's status table if it changed, then commit and push to `main`. Check the
+user guide covers the session's changes.

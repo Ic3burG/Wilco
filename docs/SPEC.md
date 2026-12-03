@@ -618,12 +618,19 @@ would join This Show: Integrations (Vor), MOS, MCP.
 **Guides** (new in the rebuild). User guides are written in `docs/<name>.md`
 and shipped in the app as `Wilco/Guides/<name>.html`, made by `GuidePage`
 (a small Markdown subset; all text escaped; links only to `#anchors` and
-`https://`; a content security policy that loads and runs nothing).
+`https://` or another guide, `OSC.md#rules` becoming `OSC.html#rules`; a
+content security policy that loads and runs nothing). A `#` heading after the
+title starts a part, which groups the contents list.
 `GuidePageTests` rewrites a page that has fallen behind its guide and fails
 once, so the two are committed together. A guide opens in the default
 browser, never in a Wilco window, from **Help** in the menu bar and from a
-? button at the top right of the Settings pages it covers. Today there is one,
-*Using OSC with Wilco* (`docs/OSC.md`), on Destinations and Rules & Highlights.
+? button at the top right of every Settings page. There are three (`Guide`):
+*Wilco User Guide* (`docs/UserGuide.md`), *Show-Day Quick Answers*
+(`docs/QuickAnswers.md`) and *Using OSC with Wilco* (`docs/OSC.md`). ? opens
+the OSC guide on Destinations and Rules & Highlights, the user guide elsewhere,
+always at the top: browsers drop a `#section` when an app opens a file.
+`GuideCoverageTests` fails when a `SettingsIndex` entry is missing from its
+page's section of the user guide, or a quick answer is too long.
 License (→ remove). See
 `docs/superpowers/specs/2026-11-25-settings-redesign-design.md`.
 

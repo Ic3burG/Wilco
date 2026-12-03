@@ -202,7 +202,8 @@ Click a channel to see its settings here.
 | **Delete Channel…** | Removes the channel after asking. The saved file keeps its lines |
 
 Changing the engine, language or latency during capture restarts that channel,
-which can cut the line being spoken.
+which can cut the line being spoken. Changing a device or input can drop a
+moment of sound on every channel of that device.
 
 ## Status bar and Activity
 
