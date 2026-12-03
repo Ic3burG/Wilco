@@ -151,6 +151,9 @@ public final class ViewerServer: @unchecked Sendable {
     private var pairing = ViewerPairing()
     private var paired: PairedViewers
     private var backlog = ViewerBacklog()
+    /// The show's channel list, nil until the app first sets one. Kept
+    /// across stop and start: it describes the show, not a session.
+    private var channels: [ViewerChannel]?
     private var timers: [DispatchSourceTimer] = []
     private var countersChanged = false
 
@@ -210,6 +213,18 @@ public final class ViewerServer: @unchecked Sendable {
     }
 
     public func clearBacklog() { queue.async { self.backlog.clear() } }
+
+    /// Keeps the show's channel list for new streams and, when it differs
+    /// from the last one, sends it to every open stream. `ViewerChannel.list`
+    /// has already capped it in count and name length.
+    public func setChannels(_ channels: [ViewerChannel]) {
+        queue.async {
+            guard channels != self.channels else { return }
+            self.channels = channels
+            let event = ViewerChannel.event(channels)
+            for id in self.streamClientIDs() { self.write(event, to: id) }
+        }
+    }
 
     /// Opens a pairing window with a new code, sent in `.pairingChanged`.
     public func openPairing() {
@@ -626,6 +641,7 @@ public final class ViewerServer: @unchecked Sendable {
             replaySize += event.count
         }
         var data = ViewerHTTP.streamHead()
+        if let channels { data.append(ViewerChannel.event(channels)) }
         for event in replay.reversed() { data.append(event) }
         write(data, to: id)
 

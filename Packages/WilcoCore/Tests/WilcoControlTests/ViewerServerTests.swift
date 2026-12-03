@@ -813,6 +813,98 @@ struct ViewerServerTests {
         stream.cancel()
     }
 
+    // MARK: Channel list
+
+    static func channels(_ names: [String]) -> [ViewerChannel] {
+        names.map { ViewerChannel(id: UUID(), name: $0, tint: "red") }
+    }
+
+    private struct ChannelsPayload: Decodable { var channels: [ViewerChannel] }
+
+    /// Every server-sent event in the stream, in order: the `channels` ones
+    /// decoded (key order isn't fixed, so bytes can't be compared), the rest
+    /// as their raw text.
+    enum StreamEvent: Equatable {
+        case channels([ViewerChannel])
+        case other(String)
+    }
+
+    static func events(in text: String) -> [StreamEvent] {
+        let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n")
+        let prefix = "event: channels\ndata: "
+        return body.components(separatedBy: "\n\n").filter { !$0.isEmpty }.map { chunk in
+            guard chunk.hasPrefix(prefix),
+                  let payload = try? WilcoJSON.decoder().decode(ChannelsPayload.self, from: Data(chunk.dropFirst(prefix.count).utf8))
+            else { return .other(chunk) }
+            return .channels(payload.channels)
+        }
+    }
+
+    static func channelLists(in text: String) -> [[ViewerChannel]] {
+        events(in: text).compactMap { if case .channels(let list) = $0 { list } else { nil } }
+    }
+
+    @Test func channelsComeBeforeBacklog() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        let list = Self.channels(["SM", "Sound"])
+        harness.server.setChannels(list)
+        let first = Self.line("first line")
+        let second = Self.line("second line")
+        harness.server.publish(first)
+        harness.server.publish(second)
+
+        let stream = try await openStream(token: Self.tokenA, harness: harness, port: port)
+        #expect(try await stream.waitFor("second line"))
+        let events = Self.events(in: stream.text)
+        // The head's `retry:` comes first, then the list, then the backlog.
+        try #require(events.count == 4, "\(events)")
+        #expect(events[0] == .other("retry: 3000"))
+        #expect(events[1] == .channels(list))
+        for (event, line) in zip(events[2...], [first, second]) {
+            guard case .other(let chunk) = event else {
+                Issue.record("expected a line, got \(event)")
+                continue
+            }
+            #expect(chunk.hasPrefix("id: \(line.id.uuidString)\ndata: "))
+        }
+        stream.cancel()
+    }
+
+    @Test func changedListIsBroadcast() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        let stream = try await openStream(token: Self.tokenA, harness: harness, port: port)
+        let a = Self.channels(["Alpha"])
+        let b = Self.channels(["Alpha", "Bravo"])
+        harness.server.setChannels(a)
+        #expect(try await stream.waitFor { Self.channelLists(in: $0) == [a] })
+        harness.server.setChannels(b)
+        #expect(try await stream.waitFor { Self.channelLists(in: $0) == [a, b] })
+        harness.server.setChannels(b)
+        // A line after the repeat proves the repeat was handled before it.
+        harness.server.publish(Self.line("after the repeat"))
+        #expect(try await stream.waitFor("after the repeat"))
+        #expect(Self.channelLists(in: stream.text) == [a, b], "an unchanged list isn't sent again")
+        stream.cancel()
+    }
+
+    @Test func noChannelsBeforeSet() async throws {
+        let harness = try Harness()
+        defer { harness.stop() }
+        let port = try await harness.start()
+        harness.server.publish(Self.line("backlog line"))
+        let stream = try await openStream(token: Self.tokenA, harness: harness, port: port)
+        #expect(try await stream.waitFor("backlog line"))
+        harness.server.publish(Self.line("live line"))
+        #expect(try await stream.waitFor("live line"))
+        #expect(!stream.text.contains("event: channels"))
+        #expect(Self.channelLists(in: stream.text).isEmpty)
+        stream.cancel()
+    }
+
     @Test func stopsWhenInterfaceDisappears() async throws {
         let harness = try Harness()
         defer { harness.stop() }
