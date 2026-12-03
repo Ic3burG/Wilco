@@ -169,24 +169,30 @@ struct SharingSettingsView: View {
 
     // MARK: Address
 
+    /// Label and Copy button on one line, the full address below so a long name wraps instead of truncating.
+    private func addressRow(_ label: LocalizedStringKey, value: String, help: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(label)
+                Spacer()
+                Button("Copy") { copy(value) }
+                    .help(help)
+            }
+            Text(verbatim: value)
+                .monospaced()
+                .textSelection(.enabled)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var addressSection: some View {
         Section {
             if let address = sharing.address {
-                LabeledContent("Address") {
-                    HStack {
-                        Text(verbatim: address).textSelection(.enabled).monospaced()
-                        Button("Copy") { copy(address) }
-                            .help("Copy the address")
-                    }
-                }
+                addressRow("Address", value: address, help: "Copy the address")
                 if let ip = sharing.ipAddress {
-                    LabeledContent("Also") {
-                        HStack {
-                            Text(verbatim: ip).textSelection(.enabled).monospaced()
-                            Button("Copy") { copy(ip) }
-                                .help("Copy the IP address, for devices that can't open the .local name")
-                        }
-                    }
+                    addressRow("Also", value: ip, help: "Copy the IP address, for devices that can't open the .local name")
                 }
                 HStack {
                     Spacer()
