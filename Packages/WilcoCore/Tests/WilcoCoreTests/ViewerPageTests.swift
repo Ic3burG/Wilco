@@ -200,4 +200,83 @@ import Testing
     @Test func replayedLinesAreDeduplicated() {
         #expect(function("addLine").contains("seen.has(id)"))
     }
+
+    // MARK: Channel pills and the matrix
+
+    /// The show's channel list arrives as its own event and is parsed in a try.
+    @Test func handlesChannelsEvent() {
+        let script = ViewerPage.script
+        #expect(script.contains("addEventListener(\"channels\""))
+        let body = function("setChannels")
+        #expect(body.contains("try { list = JSON.parse(raw).channels; } catch (e) { return; }"))
+        #expect(body.contains("slice(0, MAX_CHANNELS)"), "the list is bounded")
+        #expect(body.contains("bounded(item.name, 64)"), "names are bounded")
+        #expect(body.contains("tintOf(item.tint)"), "unknown tints are grey")
+        #expect(body.contains("regroup()"), "lines move to their columns without being cleared")
+        #expect(script.contains("const MAX_CHANNELS = 256;"))
+        // Lines find their channel by id, and until a list arrives, channels
+        // are built from lines as they come.
+        let addLine = function("addLine")
+        #expect(addLine.contains("isUUID(line.channelID)"))
+        #expect(addLine.contains("if (!listed && !channels.has(cid)"))
+    }
+
+    @Test func pillsAreButtonsWithAriaPressed() {
+        let body = function("makeChannel")
+        #expect(body.contains("document.createElement(\"button\")"))
+        #expect(body.contains("pill.type = \"button\""))
+        #expect(function("paint").contains("setAttribute(\"aria-pressed\""))
+        #expect(markup.contains("id=\"pills\""))
+        #expect(markup.contains("<button type=\"button\" class=\"link\" id=\"all\">All</button>"))
+        #expect(markup.contains("<button type=\"button\" class=\"link\" id=\"none\">None</button>"))
+        #expect(!markup.contains("<details"), "the old Channels dropdown is gone")
+        // The List | Matrix switch is two buttons with aria-pressed.
+        #expect(markup.contains("<button type=\"button\" id=\"view-list\" aria-pressed="))
+        #expect(markup.contains("<button type=\"button\" id=\"view-matrix\" aria-pressed="))
+        // Pills look like the app's: 22% tint fill when on, 7% when off.
+        #expect(ViewerPage.style.contains("var(--tint) 22%"))
+        #expect(ViewerPage.style.contains("var(--tint) 7%"))
+    }
+
+    @Test func matrixOnlyAtWideWidths() {
+        let script = ViewerPage.script
+        #expect(script.contains("window.matchMedia(\"(min-width: 900px)\")"))
+        #expect(script.contains("wide.addEventListener(\"change\", applyView)"))
+        #expect(script.contains("\"wilco.view\""))
+        #expect(function("applyView").contains("matrix = wide.matches && view !== \"list\""))
+        #expect(ViewerPage.style.contains("min-width:240px"), "columns are at least 240 px wide")
+        #expect(ViewerPage.style.contains("overflow-x:auto"), "a wide matrix scrolls sideways")
+    }
+
+    /// Hidden channels are stored by id; old name-based values are ignored.
+    @Test func storesHiddenIDsNotNames() {
+        #expect(function("loadHidden").contains("value.filter(isUUID)"))
+        let check = function("isUUID")
+        #expect(check.contains("value.length !== 36"))
+        #expect(check.contains("\"0123456789abcdef\""))
+    }
+
+    /// Every column is its own log, named after its channel; lines of a
+    /// channel that left the list gather in Other.
+    @Test func otherColumnExists() {
+        #expect(ViewerPage.script.contains("makeChannel(\"other\", \"Other\", \"gray\")"))
+        #expect(function("home").contains("|| other"))
+        #expect(function("makeChannel").contains("setAttribute(\"role\", \"log\")"))
+        #expect(function("paint").contains("setAttribute(\"aria-label\", ch.name)"))
+    }
+
+    /// In the matrix each column follows on its own, with its own ↓ button.
+    @Test func columnsFollowOnTheirOwn() {
+        let make = function("makeChannel")
+        #expect(make.contains("ch.following = near(body)"))
+        #expect(make.contains("\"↓\""))
+        #expect(function("addLine").contains("ch.following && !paused"))
+    }
+
+    /// The 1,000-row cap counts every line on the page, list and matrix alike.
+    @Test func lineCapIsPageWide() {
+        let body = function("addLine")
+        #expect(body.contains("while (order.length > MAX_LINES)"))
+        #expect(body.contains("old.cell.remove()"))
+    }
 }

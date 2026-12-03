@@ -41,12 +41,26 @@ public enum ViewerPage {
     .primary:disabled{opacity:.5;cursor:default}
     .message{min-height:1.4em;margin:12px 0 0;font-size:15px}
     #live{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
-    .tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:15px}
-    details{position:relative}summary{cursor:pointer}
-    .filter-list{position:absolute;z-index:2;min-width:220px;max-height:50vh;overflow:auto;margin-top:6px;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
-    .filter-list label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;font-weight:400;font-size:15px}
-    .swatch{width:10px;height:10px;border-radius:3px;background:var(--tint)}
-    .link{border:0;background:none;padding:0;color:var(--accent);font-size:14px}.link:disabled{opacity:.5}
+    .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}
+    .bar .seg button{border:0;border-radius:0;background:none;padding:4px 12px}
+    .bar .seg button[aria-pressed=true]{background:var(--fill);color:#fff}
+    .tools{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:15px}
+    .pills{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-height:30vh;overflow-y:auto}
+    .pill{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:16em;padding:3px 10px;border-radius:999px;font-size:14px;white-space:nowrap;color:var(--muted);
+    background:color-mix(in srgb,var(--tint) 7%,transparent);border:1px solid color-mix(in srgb,var(--tint) 30%,transparent)}
+    .pill[aria-pressed=true]{color:var(--fg);background:color-mix(in srgb,var(--tint) 22%,transparent);border-color:color-mix(in srgb,var(--tint) 70%,transparent)}
+    .pill span,.col-head span{overflow:hidden;text-overflow:ellipsis}
+    .pill i,.col-head i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--tint)}
+    .pills .link{flex:none;padding:3px 4px}
+    @media (max-width:600px){.tools{flex-wrap:wrap;row-gap:6px}.pills{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}}
+    .link{border:0;background:none;padding:0;color:var(--accent);font-size:14px;white-space:nowrap}.link:disabled{opacity:.5}
+    .matrix{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+    .col{position:relative;flex:1 0 240px;min-width:240px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+    .col-head{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:15px;font-weight:600;white-space:nowrap;background:var(--panel);border-top:3px solid var(--tint);border-bottom:1px solid var(--line)}
+    .col-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:56px}
+    .cell{padding:6px 12px;border-bottom:1px solid var(--line)}
+    .cell .time{display:block;font-size:12px}.cell .text{display:block;font-size:16px}
+    .down{position:absolute;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:36px;height:36px;border:0;border-radius:50%;background:var(--fill);color:#fff;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
     .lines{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 72px}
     .row{display:grid;grid-template-columns:5em 8em 1fr;gap:2px 12px;align-items:baseline;padding:7px 16px;border-bottom:1px solid var(--line)}
     .time{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -63,7 +77,9 @@ public enum ViewerPage {
     (() => {
       const TINTS = ["red", "orange", "yellow", "green", "teal", "cyan", "blue", "indigo", "purple", "pink", "gray"];
       const MAX_LINES = 1000;
+      const MAX_CHANNELS = 256;
       const STORE_KEY = "wilco.channels";
+      const VIEW_KEY = "wilco.view";
       const JSON_HEADERS = { "Content-Type": "application/json" };
       // The page never leans on the browser's own stream retry: after a network
       // change a phone can stop retrying for good, so the page reopens it.
@@ -72,11 +88,19 @@ public enum ViewerPage {
       const RETRY_MIN_MS = 2000;
       const RETRY_MAX_MS = 10000;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      // The matrix needs room for its 240 px columns; narrower screens get the list.
+      const wide = window.matchMedia("(min-width: 900px)");
       const $ = (id) => document.getElementById(id);
       const lines = $("lines");
       const seen = new Set();
+      // Every line on the page, oldest first, with its list row and matrix cell.
+      const order = [];
+      // The show's channels by id, in the show's order.
       const channels = new Map();
       const hidden = loadHidden();
+      let view = loadView();
+      let matrix = false;
+      let listed = false;
       let source = null;
       let connected = false;
       let checking = false;
@@ -88,15 +112,28 @@ public enum ViewerPage {
       let following = true;
       let jumping = false;
 
+      // Channel ids are UUIDs. Anything else in storage is an old name-based value.
+      function isUUID(value) {
+        if (typeof value !== "string" || value.length !== 36) return false;
+        for (let i = 0; i < 36; i += 1) {
+          const c = value[i].toLowerCase();
+          if (i === 8 || i === 13 || i === 18 || i === 23) { if (c !== "-") return false; }
+          else if (!"0123456789abcdef".includes(c)) return false;
+        }
+        return true;
+      }
       function loadHidden() {
         try {
           const value = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
-          if (Array.isArray(value)) return new Set(value.filter((v) => typeof v === "string").slice(0, 256));
+          if (Array.isArray(value)) return new Set(value.filter(isUUID).slice(0, MAX_CHANNELS).map((v) => v.toUpperCase()));
         } catch (e) {}
         return new Set();
       }
       function saveHidden() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify([...hidden])); } catch (e) {}
+        try { localStorage.setItem(STORE_KEY, JSON.stringify([...hidden].filter(isUUID))); } catch (e) {}
+      }
+      function loadView() {
+        try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "matrix"; } catch (e) { return "matrix"; }
       }
       const bounded = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
       const tintOf = (value) => (TINTS.includes(value) ? value : "gray");
@@ -107,6 +144,147 @@ public enum ViewerPage {
         el.textContent = text;
         return el;
       }
+      function near(el) {
+        return el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      }
+
+      // One channel's pill and matrix column. The key is the channel's id, its
+      // name for lines from an older show Mac that sends no list, or "other".
+      function makeChannel(key, name, tint) {
+        const ch = { key, name, tint, following: true, used: false };
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.append(document.createElement("i"), span("", ""));
+        pill.addEventListener("click", () => {
+          if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
+          saveHidden();
+          applyFilter();
+        });
+        const head = document.createElement("div");
+        head.className = "col-head";
+        head.append(document.createElement("i"), span("", ""));
+        const body = document.createElement("div");
+        body.className = "col-body";
+        body.setAttribute("role", "log");
+        body.tabIndex = 0;
+        const down = document.createElement("button");
+        down.type = "button";
+        down.className = "down";
+        down.textContent = "↓";
+        down.hidden = true;
+        down.addEventListener("click", () => {
+          ch.following = true;
+          down.hidden = true;
+          body.scrollTop = body.scrollHeight;
+        });
+        body.addEventListener("scroll", () => {
+          ch.following = near(body);
+          if (ch.following) down.hidden = true;
+        });
+        const col = document.createElement("section");
+        col.append(head, body, down);
+        Object.assign(ch, { pill, head, body, down, col });
+        paint(ch);
+        return ch;
+      }
+      function paint(ch) {
+        const on = !hidden.has(ch.key);
+        ch.pill.className = "pill t-" + ch.tint;
+        ch.pill.lastChild.textContent = ch.name;
+        ch.pill.setAttribute("aria-pressed", String(on));
+        ch.pill.hidden = ch.key === "other" && !ch.used;
+        ch.col.className = "col t-" + ch.tint;
+        ch.col.hidden = !on || ch.pill.hidden;
+        ch.head.lastChild.textContent = ch.name;
+        ch.body.setAttribute("aria-label", ch.name);
+        ch.down.setAttribute("aria-label", "New lines in " + ch.name);
+      }
+      const other = makeChannel("other", "Other", "gray");
+      $("pills").insertBefore(other.pill, $("all"));
+      $("matrix").append(other.col);
+      const every = () => [...channels.values(), other];
+      // A line's column: its channel, or Other once the channel left the show.
+      function home(cid) {
+        return channels.get(cid) || other;
+      }
+      function addChannel(key, name, tint) {
+        const ch = makeChannel(key, name, tint);
+        channels.set(key, ch);
+        $("pills").insertBefore(ch.pill, other.pill);
+        $("matrix").insertBefore(ch.col, other.col);
+      }
+      // The show's channel list. Pills and columns are kept and updated in place
+      // by id, so a rename, recolour or reorder keeps every line.
+      function setChannels(raw) {
+        let list;
+        try { list = JSON.parse(raw).channels; } catch (e) { return; }
+        if (!Array.isArray(list)) return;
+        listed = true;
+        const next = new Map();
+        for (const item of list.slice(0, MAX_CHANNELS)) {
+          if (!item || typeof item !== "object" || !isUUID(item.id)) continue;
+          const id = item.id.toUpperCase();
+          if (next.has(id)) continue;
+          const ch = channels.get(id) || makeChannel(id, "", "gray");
+          ch.name = bounded(item.name, 64) || "Unnamed channel";
+          ch.tint = tintOf(item.tint);
+          next.set(id, ch);
+        }
+        for (const [key, ch] of channels) if (!next.has(key)) { ch.pill.remove(); ch.col.remove(); }
+        channels.clear();
+        for (const [key, ch] of next) {
+          channels.set(key, ch);
+          $("pills").insertBefore(ch.pill, other.pill);
+          $("matrix").insertBefore(ch.col, other.col);
+        }
+        regroup();
+      }
+      // Puts every line in its channel's column, oldest first, and colours its
+      // list row. Lines of a channel no longer in the show go to Other.
+      function regroup() {
+        other.used = false;
+        for (const ch of every()) ch.body.replaceChildren();
+        for (const entry of order) {
+          const ch = home(entry.cid);
+          if (ch === other) other.used = true;
+          entry.row.className = "row t-" + ch.tint;
+          entry.label.textContent = ch === other ? entry.channel : ch.name;
+          ch.body.append(entry.cell);
+        }
+        applyFilter();
+      }
+      function applyFilter() {
+        for (const ch of every()) paint(ch);
+        for (const entry of order) entry.row.hidden = hidden.has(home(entry.cid).key);
+        settle();
+      }
+      // After the layout changes, whatever follows the newest line goes back to it.
+      function settle() {
+        if (paused) return;
+        if (!matrix) { if (following) toBottom(false); return; }
+        for (const ch of every()) if (ch.following) ch.body.scrollTop = ch.body.scrollHeight;
+      }
+      function applyView() {
+        matrix = wide.matches && view !== "list";
+        $("views").hidden = !wide.matches;
+        $("view-list").setAttribute("aria-pressed", String(!matrix));
+        $("view-matrix").setAttribute("aria-pressed", String(matrix));
+        lines.hidden = matrix;
+        $("matrix").hidden = !matrix;
+        if (matrix) $("jump").hidden = true;
+        settle();
+      }
+      // A narrow window shows the list but keeps the stored choice.
+      function choose(next) {
+        view = next;
+        try { localStorage.setItem(VIEW_KEY, view); } catch (e) {}
+        applyView();
+      }
+      $("view-list").addEventListener("click", () => choose("list"));
+      $("view-matrix").addEventListener("click", () => choose("matrix"));
+      wide.addEventListener("change", applyView);
+      $("all").addEventListener("click", () => { hidden.clear(); saveHidden(); applyFilter(); });
+      $("none").addEventListener("click", () => { for (const ch of every()) hidden.add(ch.key); saveHidden(); applyFilter(); });
 
       function show(state) {
         for (const id of ["start", "pair", "live"]) $(id).hidden = id !== state;
@@ -132,8 +310,12 @@ public enum ViewerPage {
 
       function showPair(message) {
         stopStream();
-        lines.replaceChildren();
+        order.length = 0;
         seen.clear();
+        lines.replaceChildren();
+        for (const ch of every()) { ch.body.replaceChildren(); ch.following = true; ch.down.hidden = true; }
+        other.used = false;
+        paint(other);
         $("empty").hidden = false;
         $("jump").hidden = true;
         setPaused(false);
@@ -173,6 +355,7 @@ public enum ViewerPage {
           setStatus("ok", "connected");
         });
         es.addEventListener("message", (event) => addLine(event.data));
+        es.addEventListener("channels", (event) => setChannels(event.data));
         es.addEventListener("removed", () => showPair("Removed by the operator"));
         es.addEventListener("error", () => { if (source === es) lost(); });
         // A stream that never opens and never fails counts as lost too.
@@ -227,31 +410,47 @@ public enum ViewerPage {
         if (!line || typeof line !== "object") return;
         const id = bounded(line.id, 64);
         if (!id || seen.has(id)) return;
-        const channel = bounded(line.channel, 64) || "Unknown channel";
-        const tint = tintOf(line.tint);
+        const name = bounded(line.channel, 64) || "Unknown channel";
+        // An older show Mac sends no channel id or list; its lines group by name.
+        const cid = isUUID(line.channelID) ? line.channelID.toUpperCase() : "name:" + name;
+        if (!listed && !channels.has(cid) && channels.size < MAX_CHANNELS) addChannel(cid, name, tintOf(line.tint));
+        const ch = home(cid);
+        const time = clock(line.time);
         const voice = bounded(line.voice, 8);
+        const text = bounded(line.text, 4000);
+        const label = span("", ch === other ? name : ch.name);
+        const chan = span("chan", "");
+        chan.append(label);
+        if (voice) chan.append(span("voice", " · " + voice));
         const row = document.createElement("div");
-        row.className = "row t-" + tint;
-        row.dataset.id = id;
-        row.dataset.channel = channel;
-        const name = span("chan", channel);
-        if (voice) name.append(span("voice", " · " + voice));
-        row.append(span("time", clock(line.time)), name, span("text", bounded(line.text, 4000)));
-        row.hidden = hidden.has(channel);
+        row.className = "row t-" + ch.tint;
+        row.append(span("time", time), chan, span("text", text));
+        row.hidden = hidden.has(ch.key);
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.append(span("time", voice ? time + " · " + voice : time), span("text", text));
         const stick = following && !paused;
+        const stickColumn = ch.following && !paused;
         seen.add(id);
+        order.push({ id, cid, channel: name, label, row, cell });
         lines.append(row);
-        while (lines.childElementCount > MAX_LINES) {
-          seen.delete(lines.firstElementChild.dataset.id);
-          lines.firstElementChild.remove();
+        ch.body.append(cell);
+        while (order.length > MAX_LINES) {
+          const old = order.shift();
+          seen.delete(old.id);
+          old.row.remove();
+          old.cell.remove();
         }
-        addChannel(channel, tint);
+        if (ch === other && !other.used) { other.used = true; paint(other); }
         $("empty").hidden = true;
-        if (stick) toBottom(false);
+        if (matrix) {
+          if (stickColumn) ch.body.scrollTop = ch.body.scrollHeight;
+          else if (!ch.col.hidden) ch.down.hidden = false;
+        } else if (stick) toBottom(false);
         else if (!row.hidden) $("jump").hidden = false;
       }
 
-      const nearBottom = () => lines.scrollHeight - lines.scrollTop - lines.clientHeight < 40;
+      const nearBottom = () => near(lines);
       function toBottom(smooth) {
         lines.scrollTo({ top: lines.scrollHeight, behavior: smooth && !reduceMotion.matches ? "smooth" : "auto" });
       }
@@ -265,7 +464,8 @@ public enum ViewerPage {
         following = true;
         jumping = true;
         $("jump").hidden = true;
-        toBottom(true);
+        for (const ch of every()) { ch.following = true; ch.down.hidden = true; }
+        if (matrix) settle(); else toBottom(true);
         // Already at the bottom, no scroll event comes to clear the flag.
         requestAnimationFrame(() => { if (nearBottom()) jumping = false; });
       }
@@ -280,31 +480,6 @@ public enum ViewerPage {
       lines.addEventListener("touchstart", handScroll, { passive: true });
       $("jump").addEventListener("click", jump);
       $("pause").addEventListener("click", () => { if (paused) jump(); else setPaused(true); });
-
-      function addChannel(name, tint) {
-        if (channels.has(name) || channels.size >= 256) return;
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = !hidden.has(name);
-        box.addEventListener("change", () => {
-          if (box.checked) hidden.delete(name); else hidden.add(name);
-          saveHidden();
-          applyFilter();
-        });
-        const label = document.createElement("label");
-        label.append(box, span("swatch t-" + tint, ""), span("", name));
-        channels.set(name, box);
-        $("filter-none").hidden = true;
-        $("filter-list").append(label);
-        applyFilter();
-      }
-      function applyFilter() {
-        for (const row of lines.children) row.hidden = hidden.has(row.dataset.channel);
-        let shown = 0;
-        for (const name of channels.keys()) if (!hidden.has(name)) shown += 1;
-        $("filter-label").textContent = shown === channels.size ? "All" : shown + " of " + channels.size;
-        if (following && !paused) toBottom(false);
-      }
 
       $("pair-form").addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -340,6 +515,7 @@ public enum ViewerPage {
         else setStatus("bad", "couldn't forget this device, try again");
       });
 
+      applyView();
       $("name").value = bounded(navigator.userAgentData?.platform || navigator.platform || "", 64);
       me().then((status) => {
         if (status === 204) goLive();
@@ -364,6 +540,7 @@ public enum ViewerPage {
     <header class="bar">
       <h1>Wilco <span>· live</span></h1>
       <div class="right" id="right" hidden>
+        <div class="seg" id="views" role="group" aria-label="View" hidden><button type="button" id="view-list" aria-pressed="true">List</button><button type="button" id="view-matrix" aria-pressed="false">Matrix</button></div>
         <p class="status wait" id="status"><i></i><span id="status-text">connecting</span></p>
         <button type="button" id="pause" aria-pressed="false">Pause</button>
       </div>
@@ -386,12 +563,11 @@ public enum ViewerPage {
       </section>
       <section id="live" hidden>
         <div class="tools">
-          <details id="filter"><summary>Channels: <span id="filter-label">All</span></summary>
-            <div class="filter-list" id="filter-list"><p class="muted" id="filter-none">No channels yet.</p></div>
-          </details>
+          <div class="pills" id="pills" role="group" aria-label="Channels"><button type="button" class="link" id="all">All</button><button type="button" class="link" id="none">None</button></div>
           <button type="button" class="link" id="forget">Forget this device</button>
         </div>
         <div class="lines" id="lines" role="log" aria-live="polite" aria-label="Live transcript" tabindex="0"></div>
+        <div class="matrix" id="matrix" hidden></div>
         <p class="empty muted" id="empty">Waiting for lines…</p>
         <button type="button" class="jump" id="jump" hidden>New lines ↓</button>
       </section>
