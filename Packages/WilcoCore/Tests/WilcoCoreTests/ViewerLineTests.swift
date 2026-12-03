@@ -38,11 +38,11 @@ import Testing
         let viewer = ViewerLine(segment: segment, channel: nil)
         let json = try WilcoJSON.encoder().encode(viewer)
         let object = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
-        #expect(Set(object.keys) == ["id", "channel", "tint", "text", "time"])
+        #expect(Set(object.keys) == ["id", "channelID", "channel", "tint", "text", "time"])
 
         let voiced = try WilcoJSON.encoder().encode(line(voice: "A"))
         let voicedObject = try #require(try JSONSerialization.jsonObject(with: voiced) as? [String: Any])
-        #expect(Set(voicedObject.keys) == ["id", "channel", "tint", "text", "time", "voice"])
+        #expect(Set(voicedObject.keys) == ["id", "channelID", "channel", "tint", "text", "time", "voice"])
     }
 
     @Test(arguments: ["a\nb", "a\r\nb", "\ndata: fake\n\n", "event: x\nid: y", "\u{2028}\u{2029}"])

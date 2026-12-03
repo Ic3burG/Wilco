@@ -51,7 +51,7 @@ struct ViewerServerTests {
         id: "lo0", displayName: "Loopback", subnet: IPv4Subnet(address: "127.0.0.1", netmask: "255.0.0.0")!)
 
     static func line(_ text: String, id: UUID = UUID()) -> ViewerLine {
-        let json = #"{"id":"\#(id.uuidString)","channel":"Stage","tint":"blue","text":"\#(text)","time":"2026-11-29T10:00:00Z"}"#
+        let json = #"{"id":"\#(id.uuidString)","channelID":"\#(UUID().uuidString)","channel":"Stage","tint":"blue","text":"\#(text)","time":"2026-11-29T10:00:00Z"}"#
         // Decoding is the only public way to make a line without a segment.
         return try! WilcoJSON.decoder().decode(ViewerLine.self, from: Data(json.utf8))
     }

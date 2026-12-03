@@ -2,9 +2,11 @@ import Foundation
 import Synchronization
 
 /// One finished transcript line as a browser viewer sees it. Deliberately
-/// small: no keywords, highlights, confidence or channel IDs leave the Mac.
+/// small: no keywords, highlights or confidence leave the Mac.
 public struct ViewerLine: Codable, Equatable, Sendable {
     public var id: UUID
+    /// Lets a page place the line in its column even when channels share a name.
+    public var channelID: UUID
     public var channel: String
     public var tint: String
     public var text: String
@@ -14,6 +16,7 @@ public struct ViewerLine: Codable, Equatable, Sendable {
 
     public init(segment: TranscriptSegment, channel: ChannelConfig?) {
         id = segment.id
+        channelID = segment.channelID
         self.channel = channel?.name ?? "Unknown channel"
         tint = channel?.tint.rawValue ?? ChannelTint.gray.rawValue
         text = segment.text
