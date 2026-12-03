@@ -2177,3 +2177,34 @@ by itself), and used the pills and the matrix view with live channel edits.
 - Still open from earlier: the next release follows `docs/RELEASING.md`;
   Sparkle can use the release files once rebuilt; decide on a contributor
   agreement before taking outside code.
+
+## 2026-12-03: macOS 26 minimum
+
+- **Wilco now requires macOS 26.** The app and the package target 26.0, and
+  all 22 availability checks are gone, with the fallback to Whisper on older
+  systems. Whisper and Parakeet are still engines a channel can choose. File
+  formats did not change. Owner decision: new macOS installs only.
+- **Labels.** The engine pickers say "Long-form" and "Dictation" without
+  "(macOS 26)". In Settings › Speech Models, "Needs macOS 26" is now "Not
+  available on this Mac": Apple's APIs are always present, but a model or
+  language can still be unavailable.
+- **Tests.** New `platformDefaultIsLongForm`. Full suite with the real speech
+  tests on: 1,013 tests green. The app builds with no new warnings.
+- **Docs.** CLAUDE.md, README, spec and release guide updated. The plan was
+  corrected after a review found gaps (an extra fallback in `ShowDocument`,
+  the labels, wrong line numbers) and is complete.
+
+Tested only: the new labels have not been confirmed in the running app.
+
+### Next steps / where we left off
+
+- **Look at the labels** in the Inspector's engine picker and in Settings ›
+  Speech Models.
+- **Next release notes** must tell macOS 15 testers they can keep 0.3.0 but
+  can't open newer builds (`docs/RELEASING.md`). Update-feed items need the
+  minimum system version once there is a feed.
+- **User guide** (in progress on its own branch): before it lands, fix the
+  old text in `docs/UserGuide.md` (the macOS 15 minimum, both engine names,
+  the Whisper row, and "Whisper on older versions") and rebuild the HTML.
+- The viewer follow-ups and keychain clean-up in the previous section are
+  still open; its macOS 26 item is done.
