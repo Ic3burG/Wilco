@@ -2165,6 +2165,12 @@ by itself), and used the pills and the matrix view with live channel edits.
     would cover reconnect and in-place updates better than string checks.
   - Deferred review notes (header values should be ASCII-only, boundary
     tests, minor doc wording) are in the plans' review history, not urgent.
+  - From the security check on the push to `main`: cap streams per paired
+    device (2–3, closing that device's oldest) so one allowed device can't
+    take all 20; and make a server restart wait until the old server has
+    stopped, so a Remove made in the same instant can't come back (hard to
+    reach: the network and port can't change while sharing is on). A full
+    sender table refusing a right code is deliberate (no right-code signal).
 - **Not tried yet:** a real show with many channels on the matrix for a
   whole performance; Windows or Android browsers; the IP address instead of
   the `.local` name.
