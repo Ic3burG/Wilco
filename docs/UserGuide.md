@@ -28,28 +28,12 @@ Mac's own microphone is enough.
    **Allow**. macOS calls every audio input a microphone, including your
    interface.
 
-If you said no by mistake, turn Wilco on in System Settings › Privacy &
-Security › Microphone, then start capture again.
+macOS may also ask to let Wilco find devices on your local network. Click
+**Allow**, or messages to consoles may not get through.
 
-## Install a speech model
-
-A speech model turns sound into text. Everything runs on this Mac, so no audio
-leaves it. Download models before show day, while you have a good connection.
-
-| Engine | Good for | Download |
-|---|---|---|
-| **Long-form (macOS 26)** | A busy channel where people talk over each other | One model per language |
-| **Dictation (macOS 26)** | Short calls such as "standby" and "go" | Uses the model macOS already has |
-| **Parakeet** | 25 European languages. Vocabulary works on English channels | About 600 MB |
-| **Whisper** | Many languages, and translating into English. The usual choice before macOS 26 | 75 MB to about 3 GB |
-
-1. Open Settings with ⌘, and click **Speech Models**.
-2. Click **Install** beside the model you want. Engines your show already uses
-   are listed under **For This Show's Channels**.
-3. Wait for **Installed** with a green tick.
-
-Not sure? Keep the engine Wilco picks for you. That is Long-form on macOS 26
-and Whisper on older versions.
+If you said no to the microphone by mistake, turn Wilco on in System Settings › Privacy &
+Security › Microphone, then start capture again. For the network, use Privacy &
+Security › Local Network.
 
 ## Choose the show device
 
@@ -64,8 +48,9 @@ device isn't listed, see [Settings: Audio](#settings-audio).
 1. Press ⌘N, or click **+** under the sidebar, once for each comms channel.
 2. Click a channel. Its settings open in the inspector on the right.
 3. Type a **Name**. Short names without spaces work best in OSC addresses.
-4. Set **Hardware Channel** to the input that carries it. A channel marked
-   **Not patched** hears nothing.
+4. Check **Hardware Channel**. Wilco picks the next unused input. Change it if
+   that's wrong. A channel marked **Not patched** or **not on this device**
+   hears nothing.
 5. For a tidier sidebar, press ⇧⌘N to make a group and drag channels onto it.
 
 Groups only change what you see. Every channel is still captured.
@@ -73,12 +58,32 @@ Groups only change what you see. Every channel is still captured.
 ## Set up transcription
 
 1. Click a channel and find **Recognition** in the inspector.
-2. Choose an **Engine** and a **Language**.
+2. Choose an **Engine** and a **Language**. The next section compares engines.
 3. Open Settings › **Speech** and click **Edit…** under **Global Vocabulary**.
    Add names and words the engine may not know, such as performers,
    departments and song titles.
 
 You don't need to add your rules' phrases. Wilco includes them by itself.
+
+## Install a speech model
+
+A speech model turns sound into text. Everything runs on this Mac, so no audio
+leaves it. Download models before show day, while you have a good connection.
+
+| Engine | Good for | Download |
+|---|---|---|
+| **Long-form (macOS 26)** | A busy channel where people talk over each other | One model per language |
+| **Dictation (macOS 26)** | Short calls such as "standby" and "go" | Uses the model macOS already has |
+| **Parakeet** | 25 European languages. Vocabulary works on English channels | About 600 MB |
+| **Whisper** | Many languages, and translating into English. The usual choice before macOS 26 | 75 MB to about 3 GB |
+
+1. Open Settings with ⌘, and click **Speech Models**.
+2. Click **Install** beside the model you want. The ones your
+   channels need are listed under **For This Show's Channels**.
+3. Wait for **Installed** with a green tick.
+
+Not sure? Keep the engine Wilco picks for you. That is Long-form on macOS 26
+and Whisper on older versions.
 
 ## Make and test a rule
 
@@ -112,7 +117,8 @@ markers.
 2. Check the status bar at the bottom. A green dot means the device is working.
 3. Speak on each channel. Its meter should move, and its words should appear
    in **Combined**.
-4. Press ⌘. to stop.
+4. Press ⌘. to stop. A line being spoken is still finished, and can still fire
+   a rule.
 
 Start and stop have different keys, so pressing one twice can't end the show.
 
@@ -120,7 +126,7 @@ Start and stop have different keys, so pressing one twice can't end the show.
 
 1. Press ⇧⌘R to open the Show Report.
 2. Choose the session on the left.
-3. Look at **Run of show** for the calls, and **Review** for what went wrong
+3. Look at **Run of show** for the calls Wilco recognised, and **Review** for what went wrong
    and how to fix it.
 
 # Every screen
@@ -203,9 +209,16 @@ name, symbol and channels. Click a channel to see its settings:
 | **Clear This Channel's Transcript** | Clears the screen. The saved file keeps its lines |
 | **Delete Channel…** | Removes the channel after asking. The saved file keeps its lines |
 
-Changing the engine, language or latency during capture restarts that channel,
-which can cut the line being spoken. Changing a device or input can drop a
-moment of sound on every channel of that device.
+**Changes during capture.** Some changes restart a channel, which can cut the
+line being spoken:
+
+| Change | What restarts |
+|---|---|
+| Engine, language, latency, **Translate to English** or **Mark voice changes** | That channel |
+| Vocabulary or **Whisper Model** | Every channel |
+| Rules or highlights: phrases, channels, on or off | The channels they listen to |
+| Adding, deleting or repatching a channel | Can drop a moment of sound on that whole device |
+| Destinations, cooldowns, actions | Nothing |
 
 ## Status bar and Activity
 
@@ -214,8 +227,7 @@ The status bar names each device and its state:
 | State | Meaning |
 |---|---|
 | Green dot | Capturing |
-| Orange, **Reconnecting** | The device dropped out. Wilco is trying to bring it back |
-| Red, **Capture failed** | Wilco couldn't use the device. Point at it to read why |
+| Orange, **Reconnecting** | The device dropped out, or Wilco can't use it. Wilco keeps trying. Point at it to read why |
 | Two arrows and a number | How many times a device was reconnected |
 | Triangle and a number | Audio was lost because transcription fell behind |
 | **Sharing** | The browser viewer is on. Click to open its settings |
@@ -228,7 +240,8 @@ Activity** empties the list.
 
 Open the list with ⇧⌘O or the toolbar button. Double-click one to load it, or
 select it and click **Load**. You can't load another configuration while
-capturing.
+capturing. Loading one clears the transcript and Activity on screen, but not
+the saved files.
 
 | Button | What it does |
 |---|---|
@@ -272,8 +285,8 @@ interface back in and your channels return to the same inputs.
 On Parakeet, vocabulary works on English channels only, and words shorter than
 3 letters are ignored.
 
-Set these before the show. Changing vocabulary during capture restarts the
-channels, which can cut the line being spoken.
+Set these before the show. Changing vocabulary or the Whisper model during
+capture restarts every channel. See [Inspector](#inspector).
 
 ## Settings: Destinations
 
@@ -300,8 +313,9 @@ in the transcript. Click **+** to add either one.
 | **Actions** | What happens, in the table below |
 | **Test Rule** | Runs the actions now, for real, with a sample line |
 
-Changing a rule's phrases or channels, or turning it on or off, during capture
-restarts the channels it listens to. That can cut the line being spoken.
+Changing the phrases or channels of a rule or highlight, or turning it on or
+off, during capture restarts the channels it listens to. That can cut the line
+being spoken.
 
 | Action | What it does |
 |---|---|
@@ -309,7 +323,7 @@ restarts the channels it listens to. That can cut the line being spoken.
 | **MIDI message action** | Sends MIDI. Choose **MIDI Message** |
 | **Webhook action** | Calls a web address. Choose **Webhook** |
 | **Notification action** | Shows a Mac notification. Choose **Show Notification**. It can appear on the lock screen |
-| **Mark Cue Point** | Puts a labelled marker in the transcript |
+| **Mark Cue Point** | Puts a labelled marker in the transcript on screen. It isn't saved, and it isn't in the Show Report |
 
 **MIDI.** Pick a connected MIDI destination, then a message:
 
@@ -392,7 +406,8 @@ Every download in one place. Click **Install** or **Download** to get one, and
 
 ## Settings: Learning
 
-Learning is off unless you turn it on. It saves short clips of unclear speech.
+Learning is off unless you turn it on. It saves short clips
+of unclear lines, and of some whole exchanges, clear or not.
 After the show, when nothing is capturing, other speech models listen to the
 clips and compare their answers. Review then shows how accurate the hardest
 lines were.
@@ -401,7 +416,7 @@ lines were.
 |---|---|
 | **Keep audio clips to learn from shows** (Keep Audio Clips) | Saves about 30 to 50 MB a show. Clips stay on this Mac |
 | **Delete All Clips** | Removes every clip and what was learned from it. Stop capture first |
-| **Voters** | The models that compare answers. At least two must be installed |
+| **Voters** | The models that compare answers. At least two must be installed. A channel's own engine doesn't vote on its clips, so you may need a third |
 
 ## Settings: Sharing
 
@@ -456,7 +471,7 @@ buttons to narrow it down.
 |---|---|
 | **Channels** | How much was said on each channel, and when |
 | **Chat log** | Every line |
-| **Run of show** | The marked moments. Double-click one to see it in the chat log |
+| **Run of show** | Moments that match the show's [Markers](#settings-markers). Double-click one to see it in the chat log |
 | **Review** | What went wrong, and how to fix it |
 
 The **More** menu saves the report as a web page (HTML) or as subtitles (SRT or
@@ -502,14 +517,18 @@ it up to:
 | What | When | Where it goes |
 |---|---|---|
 | OSC, MIDI and webhooks | A rule fires, or you click **Test Rule** | Where you set the rule to send |
-| The live transcript | Sharing is on | Devices you allowed, on the network you chose |
+| The live transcript | Sharing is on | Devices you allowed, on the network you chose. A new device also gets up to 50 lines from the last 5 minutes |
 | Exported reports | You export one | Wherever you save or send the file |
 
-Wilco also goes online to download a speech model. Only the request is sent,
-never audio or text.
+OSC, and webhooks to `http://` addresses, aren't encrypted. Others on the
+network could read them.
+
+Wilco also goes online to download a speech model. This can happen by itself
+when capture starts and a channel needs one. It never sends audio or text.
 
 Transcripts and clips on this Mac can be read by anyone who can use your
-account. To delete old ones by itself, set **Keep sessions** in
+account. To move old ones to the Trash by
+themselves, set **Keep sessions** in
 [Settings: General](#settings-general).
 
 ## Shows from other people
@@ -519,11 +538,13 @@ When you import one:
 
 - Rules with a webhook, or with OSC to a machine outside your local network,
   arrive turned off. Wilco names them and where they send.
-- Rules that send OSC inside your local network stay on.
+- Rules that send OSC inside your local network, MIDI or notifications stay on.
+  They can fire real cues.
 - Sharing never turns itself on.
 
-Before using an imported show, read its rules, check that each **Cooldown**
-isn't 0, and turn on only what you trust.
+Before using an imported show, read every rule. Turn off any you don't trust.
+Check that **Cooldown** isn't 0, and that **Channels** isn't set to all
+channels by accident.
 
 ## Keyboard shortcuts
 

@@ -3,7 +3,8 @@
 Wilco listens to your comms and, when it hears a phrase like "standby" or
 "go", can send an **OSC message** to a console, playback machine or
 show-control system. This guide covers how that works, how to set it up, and
-how to check it before the show.
+how to check it before the show. For MIDI, webhooks and highlights, see
+[Rules & Highlights in the User Guide](UserGuide.md#settings-rules--highlights).
 
 ```flow
 Comms channel | SM headset

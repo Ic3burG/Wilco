@@ -117,37 +117,37 @@ td:first-child{font-weight:600;min-width:6em}
 <h2 class="part" id="before-doors">Before doors</h2>
 
 <section id="checklist"><h2>Checklist</h2>
-<ol><li>The right configuration is loaded, and the title doesn&#39;t say <strong>Edited</strong>.</li><li>The show device in the sidebar is the right one.</li><li>Capture is running, with a green dot in the status bar.</li><li>Every channel&#39;s meter moves when someone speaks on it.</li><li>Words from every channel appear in <strong>Combined</strong>.</li><li>Each cue rule listens only to the caller, with a <strong>Cooldown</strong> of 3 s or more.</li><li><strong>Test Rule</strong> reaches each console, with the console in a safe state.</li><li>The Mac is plugged in, and its lid stays open.</li></ol></section>
+<ol><li>The right configuration is loaded, and the title doesn&#39;t say <strong>Edited</strong> or <strong>Not Saved</strong>.</li><li>The show device in the sidebar is the right one.</li><li>Capture is running, with a green dot in the status bar.</li><li>Every channel&#39;s meter moves when someone speaks on it.</li><li>Words from every channel appear in <strong>Combined</strong>.</li><li>Each cue rule listens only to the caller, with a <strong>Cooldown</strong> of 3 s or more.</li><li><strong>Test Rule</strong> reaches each console, with the console in a safe state.</li><li>The Mac is plugged in, and its lid stays open.</li></ol></section>
 <h2 class="part" id="right-now">Right now</h2>
 
 <section id="no-meter-moving"><h2>No meter moving</h2>
 <ol><li>Look at the status bar. If there is no green dot, press ⌘R to start, or see <a href="#the-device-vanished">The device vanished</a>.</li><li>Click the channel. <strong>Hardware Channel</strong> must be the right input, not <strong>Not patched</strong>.</li><li>Check <strong>Device</strong> there too. Then check that the interface is being sent audio.</li></ol>
 <p>More: <a href="UserGuide.html#add-channels-and-groups">Add channels and groups</a></p></section>
 <section id="no-text-appearing"><h2>No text appearing</h2>
-<ol><li>Is the meter moving? If not, see <a href="#no-meter-moving">No meter moving</a>.</li><li>In the sidebar, unmute a muted channel. On an orange triangle, hold the pointer still to read the problem.</li><li>If a model is missing, open Settings › <strong>Speech Models</strong> and install it.</li></ol>
+<ol><li>Is the meter moving? If not, see <a href="#no-meter-moving">No meter moving</a>.</li><li>In the sidebar, unmute a muted channel. On an orange triangle, hold the pointer still to read the problem.</li><li>If a model is missing, install it in Settings › <strong>Speech Models</strong>. Then mute and unmute the channel to restart it.</li></ol>
 <p>More: <a href="UserGuide.html#main-window">Main window</a></p></section>
 <section id="text-is-late"><h2>Text is late</h2>
-<ol><li>Look for a triangle and a number in the status bar. It means the Mac can&#39;t keep up.</li><li>Mute channels you don&#39;t need. Right-click each one and choose <strong>Mute Transcription</strong>.</li><li>Close other heavy apps. After the show, try a smaller <strong>Whisper</strong> model.</li></ol>
+<ol><li>Look for a triangle and a rising number in the status bar: sound is being lost. Even without one, text can be late.</li><li>Mute channels you don&#39;t need. Right-click each one and choose <strong>Mute Transcription</strong>.</li><li>Close other heavy apps. After the show, try a smaller <strong>Whisper</strong> model.</li></ol>
 <p>More: <a href="UserGuide.html#settings-speech">Settings: Speech</a></p></section>
 <section id="wrong-words"><h2>Wrong words</h2>
-<ol><li>Click the channel and check its <strong>Language</strong>.</li><li>Between calls, add names to <strong>Vocabulary</strong> in Settings › <strong>Speech</strong>. This can cut the line being spoken.</li><li>If the level is very low or distorted, fix it at the source.</li></ol>
+<ol><li>Click the channel and check its <strong>Language</strong>. Changing it can cut the line being spoken.</li><li>Between calls, add names to <strong>Vocabulary</strong> in Settings › <strong>Speech</strong>. This can cut the line being spoken.</li><li>If the level is very low or distorted, fix it at the source.</li></ol>
 <p>More: <a href="UserGuide.html#review">Review</a></p></section>
 <section id="a-cue-didnt-fire"><h2>A cue didn&#39;t fire</h2>
-<ol><li>Fire it by hand first.</li><li>Open <strong>Activity</strong>. If the rule isn&#39;t listed, check that it is <strong>Enabled</strong>, its channels and its phrases.</li><li>If Activity says it was sent, check the console&#39;s input, port and address.</li></ol>
+<ol><li>Fire it by hand first.</li><li>Open <strong>Activity</strong>. Not listed? Check the rule&#39;s <strong>Enabled</strong>, channels, phrases and <strong>Cooldown</strong>. &quot;Skipped&quot; means its destination is off.</li><li>Sent, or an error? Check the console, then System Settings › Privacy &amp; Security › Local Network.</li></ol>
 <p>More: <a href="OSC.html#troubleshooting">Troubleshooting OSC</a></p></section>
 <section id="a-cue-fired-twice"><h2>A cue fired twice</h2>
 <ol><li>Stop it sending: see <a href="#turn-off-a-rule-fast">Turn off a rule fast</a>.</li><li>Open Settings › <strong>Rules &amp; Highlights</strong> and raise <strong>Cooldown</strong> to 3 s or more.</li><li>Look for another rule with the same phrase.</li></ol>
 <p>More: <a href="OSC.html#rules">Rules in the OSC guide</a></p></section>
 <section id="the-device-vanished"><h2>The device vanished</h2>
-<ol><li>Check its power and cable. Wilco keeps trying to reconnect by itself.</li><li>If it says <strong>Capture failed</strong>, point at it to read why.</li><li>If it stays gone, choose a spare device at the top of the sidebar, then check each <strong>Hardware Channel</strong>.</li></ol>
+<ol><li>Check its power and cable. Wilco keeps trying to reconnect by itself.</li><li>Point at <strong>Reconnecting</strong> in the status bar to read why.</li><li>If it stays gone, choose a spare device at the top of the sidebar, then check each <strong>Hardware Channel</strong>.</li></ol>
 <p>More: <a href="UserGuide.html#settings-audio">Settings: Audio</a></p></section>
 <section id="a-viewer-cant-join"><h2>A viewer can&#39;t join</h2>
-<ol><li>Look for <strong>Sharing</strong> in the status bar. If it has stopped, click it. Check the network, then click <strong>Resume Sharing</strong>.</li><li>Check that the device is on the same network. Try the address beside <strong>Also</strong>.</li><li>Click <strong>Pair a Viewer…</strong> for a new code, then click <strong>Allow</strong> on the Mac.</li></ol>
+<ol><li>No <strong>Sharing</strong> in the status bar? Turn it on in Settings › <strong>Sharing</strong>. If it stopped, click it to see why.</li><li>Check that the device is on the same network. Try the address beside <strong>Also</strong>.</li><li>Click <strong>Pair a Viewer…</strong> for a new code, then click <strong>Allow</strong> on the Mac.</li></ol>
 <p>More: <a href="UserGuide.html#watch-in-a-browser">Watch in a browser</a></p></section>
 <h2 class="part" id="handy">Handy</h2>
 
 <section id="turn-off-a-rule-fast"><h2>Turn off a rule fast</h2>
-<ul><li><strong>All OSC to one machine:</strong> turn off <strong>Enabled</strong> for it in Settings › <strong>Destinations</strong>. Transcription isn&#39;t interrupted.</li><li><strong>One rule:</strong> turn off <strong>Enabled</strong> in Settings › <strong>Rules &amp; Highlights</strong>. This can cut the line being spoken.</li><li><strong>Everything:</strong> press ⌘. to stop capture. This also stops the transcript and ends the session.</li></ul></section>
+<ul><li><strong>All OSC to one machine:</strong> turn off <strong>Enabled</strong> for it in Settings › <strong>Destinations</strong>. Transcription isn&#39;t interrupted.</li><li><strong>One rule:</strong> turn off <strong>Enabled</strong> in Settings › <strong>Rules &amp; Highlights</strong>. This can cut the line being spoken.</li><li><strong>Everything:</strong> turn off destinations first, then press ⌘. to stop capture. A line being spoken can still fire after ⌘. MIDI and webhooks have no master switch, so turn off those rules too. Stopping also ends the session.</li></ul></section>
 <section id="shortcuts"><h2>Shortcuts</h2>
 <div class="table"><table><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody><tr><td>⌘R</td><td>Start capture</td></tr><tr><td>⌘.</td><td>Stop capture</td></tr><tr><td>⌘+ and ⌘-</td><td>Larger or smaller text</td></tr><tr><td>⌘,</td><td>Settings</td></tr><tr><td>⇧⌘R</td><td>Show Report</td></tr></tbody></table></div></section>
 </main>
