@@ -91,8 +91,9 @@ import Testing
     /// The app ships `Wilco/Guides/<name>.html`, made from `docs/<name>.md`.
     /// When the guide changes, this test writes the new page and fails once,
     /// so the page is committed with the guide.
-    @Test(arguments: ["OSC"])
-    func shippedPageMatchesTheGuide(_ name: String) throws {
+    @Test(arguments: Guide.allCases)
+    func shippedPageMatchesTheGuide(_ guide: Guide) throws {
+        let name = guide.rawValue
         let source = Self.root.appending(path: "docs/\(name).md")
         let page = Self.root.appending(path: "Wilco/Guides/\(name).html")
         let expected = GuidePage.html(markdown: try String(contentsOf: source, encoding: .utf8))

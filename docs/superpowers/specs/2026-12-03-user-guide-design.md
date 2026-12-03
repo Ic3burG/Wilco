@@ -121,6 +121,10 @@ Wilco opens a file, and follow links from one guide to another? If `#section`
 is dropped, ? opens the top of the guide. If links between guides fail, they
 become plain text naming the guide and section.
 
+**Checked 2026-12-03:** links between guides work in Safari and Chrome, with
+the section. Both drop the `#section` when an app opens a file, so every ?
+opens the top of its guide, where the contents list is one click away.
+
 ## Keeping it current
 
 | Safeguard | Catches |
