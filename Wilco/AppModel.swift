@@ -15,6 +15,7 @@ final class AppModel {
         didSet {
             guard document != oldValue else { return }
             scheduleSave()
+            sharing.showChanged(document)
             if document.destinations != oldValue.destinations {
                 performer.forgetDestinations(except: document.destinations)
             }
@@ -171,6 +172,7 @@ final class AppModel {
         sharing.onNotice = { [weak self] notice in
             self?.log(ActivityEntry(kind: .info, ruleName: "Sharing", detail: notice))
         }
+        sharing.showChanged(document)
 
         let updates = transcription.updates
         Task { [weak self] in

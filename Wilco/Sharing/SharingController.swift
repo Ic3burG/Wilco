@@ -128,6 +128,8 @@ final class SharingController {
     /// The current server said its stop is a network loss.
     @ObservationIgnored private var networkLost = false
     @ObservationIgnored private var quitting = false
+    /// The show's channels as last sent (or remembered for the next server).
+    @ObservationIgnored private var channels: [ViewerChannel] = []
 
     /// Keychain work, the viewers file and server creation, one at a time and off the main actor.
     @ObservationIgnored private let work = DispatchQueue(label: "Wilco sharing")
@@ -160,6 +162,15 @@ final class SharingController {
     }
 
     /// Capture stopped: the next show's viewers don't catch up on this one.
+    /// The open show changed. Builds the capped channel list and, only when
+    /// it differs from the last one, remembers it and hands it to the server.
+    func showChanged(_ show: ShowDocument) {
+        let list = ViewerChannel.list(for: show)
+        guard list != channels else { return }
+        channels = list
+        server?.setChannels(list)
+    }
+
     func clearBacklog() {
         server?.clearBacklog()
     }
@@ -317,6 +328,7 @@ final class SharingController {
                         self.ipAddress = "https://\(chosen.subnet.address):\(port)"
                         // Queued Removes reach the server's queue before it starts listening.
                         self.perform(self.edits.serverStarted())
+                        server.setChannels(self.channels)
                         server.start()
                     case .failure(let error):
                         guard self.generation == current, self.phase == .starting else { return }
