@@ -143,4 +143,61 @@ import Testing
         #expect(script.contains("Open this page at the address shown on the show Mac."))
         #expect(script.contains("The show Mac is busy — reload in a moment."))
     }
+
+    // MARK: Reconnecting after the show Mac drops off the network
+
+    /// A request to an unreachable show Mac can hang on a phone; `/me` gives
+    /// up after five seconds and counts as unreachable.
+    @Test func pairingCheckTimesOut() {
+        let script = ViewerPage.script
+        let body = function("me")
+        #expect(script.contains("const ME_TIMEOUT_MS = 5000;"))
+        #expect(body.contains("new AbortController()"))
+        #expect(body.contains("setTimeout(() => abort.abort(), ME_TIMEOUT_MS)"))
+        #expect(body.contains("signal: abort.signal"))
+        #expect(body.contains("return 0;"))
+        #expect(body.contains("clearTimeout(timer)"))
+    }
+
+    /// The page reopens the stream itself after every error, with a pause that
+    /// grows 2, 4, 8 s and stops at 10 s, and never waits on the browser's retry.
+    @Test func streamRetriesWithCappedBackoff() {
+        let script = ViewerPage.script
+        #expect(script.contains("const RETRY_MIN_MS = 2000;"))
+        #expect(script.contains("const RETRY_MAX_MS = 10000;"))
+        let recheck = function("recheck")
+        #expect(recheck.contains("Math.min(RETRY_MIN_MS * 2 ** backoff, RETRY_MAX_MS)"))
+        #expect(recheck.contains("es.close()"))
+        #expect(recheck.contains("openStream()"))
+        #expect(recheck.contains("status === 401"))
+        #expect(!script.contains("readyState"), "retrying must not depend on the browser's stream state")
+        #expect(function("goLive").contains("backoff = 0"))
+        let open = function("openStream")
+        #expect(open.contains("backoff = 0"), "a stream that opens resets the pause")
+        #expect(open.contains("OPEN_TIMEOUT_MS"), "a stream that never opens counts as lost")
+    }
+
+    /// An error during a check is kept, not dropped.
+    @Test func errorDuringACheckIsKept() {
+        let lost = function("lost")
+        #expect(lost.contains("if (checking) { pending = true; return; }"))
+        let recheck = function("recheck")
+        #expect(recheck.contains("const again = pending;"))
+        #expect(recheck.contains("if (again && !connected) recheck();"))
+    }
+
+    /// A phone that was locked, or whose network came back, reconnects at once.
+    @Test func reconnectsWhenVisibleOrOnline() {
+        let script = ViewerPage.script
+        #expect(script.contains("document.addEventListener(\"visibilitychange\""))
+        #expect(script.contains("document.visibilityState === \"visible\""))
+        #expect(script.contains("window.addEventListener(\"online\", reconnectNow)"))
+        #expect(function("reconnectNow").contains("if (source && !connected) openStream();"))
+    }
+
+    /// A fresh stream replays the backlog without Last-Event-ID, so lines are
+    /// de-duplicated by id.
+    @Test func replayedLinesAreDeduplicated() {
+        #expect(function("addLine").contains("seen.has(id)"))
+    }
 }

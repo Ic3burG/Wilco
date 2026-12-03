@@ -65,6 +65,12 @@ public enum ViewerPage {
       const MAX_LINES = 1000;
       const STORE_KEY = "wilco.channels";
       const JSON_HEADERS = { "Content-Type": "application/json" };
+      // The page never leans on the browser's own stream retry: after a network
+      // change a phone can stop retrying for good, so the page reopens it.
+      const ME_TIMEOUT_MS = 5000;
+      const OPEN_TIMEOUT_MS = 15000;
+      const RETRY_MIN_MS = 2000;
+      const RETRY_MAX_MS = 10000;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       const $ = (id) => document.getElementById(id);
       const lines = $("lines");
@@ -72,8 +78,12 @@ public enum ViewerPage {
       const channels = new Map();
       const hidden = loadHidden();
       let source = null;
+      let connected = false;
       let checking = false;
+      let pending = false;
       let retryTimer = 0;
+      let openTimer = 0;
+      let backoff = 0;
       let paused = false;
       let following = true;
       let jumping = false;
@@ -106,8 +116,18 @@ public enum ViewerPage {
         $("status").className = "status " + kind;
         $("status-text").textContent = text;
       }
+      // A show Mac that has dropped off the network can leave a request hanging,
+      // so `/me` gives up after a few seconds; that counts as unreachable (0).
       async function me() {
-        try { return (await fetch("/me", { credentials: "same-origin", cache: "no-store" })).status; } catch (e) { return 0; }
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), ME_TIMEOUT_MS);
+        try {
+          return (await fetch("/me", { credentials: "same-origin", cache: "no-store", signal: abort.signal })).status;
+        } catch (e) {
+          return 0;
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       function showPair(message) {
@@ -126,10 +146,15 @@ public enum ViewerPage {
       function goLive() {
         show("live");
         setStatus("wait", "connecting");
+        backoff = 0;
         openStream();
       }
       function stopStream() {
         clearTimeout(retryTimer);
+        clearTimeout(openTimer);
+        retryTimer = 0;
+        openTimer = 0;
+        connected = false;
         if (source) source.close();
         source = null;
       }
@@ -137,24 +162,64 @@ public enum ViewerPage {
         stopStream();
         const es = new EventSource("/stream");
         source = es;
-        es.addEventListener("open", () => setStatus("ok", "connected"));
+        es.addEventListener("open", () => {
+          if (source !== es) return;
+          clearTimeout(retryTimer);
+          clearTimeout(openTimer);
+          retryTimer = 0;
+          openTimer = 0;
+          backoff = 0;
+          connected = true;
+          setStatus("ok", "connected");
+        });
         es.addEventListener("message", (event) => addLine(event.data));
         es.addEventListener("removed", () => showPair("Removed by the operator"));
-        es.addEventListener("error", () => { if (source === es) recheck(es); });
+        es.addEventListener("error", () => { if (source === es) lost(); });
+        // A stream that never opens and never fails counts as lost too.
+        openTimer = setTimeout(() => { if (source === es && !connected) lost(); }, OPEN_TIMEOUT_MS);
       }
-      async function recheck(es) {
+      // Every error on the current stream ends in a check of `/me` and, unless
+      // the device was unpaired, a fresh stream after a growing pause. An error
+      // that arrives during a check is kept and looked at once the check ends.
+      function lost() {
+        connected = false;
         setStatus("wait", "reconnecting");
-        if (checking) return;
+        if (checking) { pending = true; return; }
+        recheck();
+      }
+      async function recheck() {
+        const es = source;
         checking = true;
+        pending = false;
         const status = await me();
         checking = false;
-        if (source !== es) return;
+        const again = pending;
+        pending = false;
+        if (!source) return;
         if (status === 401) {
           showPair("This device is no longer paired. Ask the operator for a new code.");
-        } else if (es.readyState === EventSource.CLOSED) {
-          retryTimer = setTimeout(() => { if (source === es) openStream(); }, 3000);
+          return;
         }
+        if (source !== es || connected) {
+          // The stream was replaced or opened during the check.
+          if (again && !connected) recheck();
+          return;
+        }
+        es.close();
+        clearTimeout(retryTimer);
+        clearTimeout(openTimer);
+        openTimer = 0;
+        const delay = Math.min(RETRY_MIN_MS * 2 ** backoff, RETRY_MAX_MS);
+        backoff = Math.min(backoff + 1, 8);
+        retryTimer = setTimeout(() => { if (source === es) openStream(); }, delay);
       }
+      // A locked phone suspends the page; coming back to it, or the network
+      // coming back, reconnects at once instead of waiting out the pause.
+      function reconnectNow() {
+        if (source && !connected) openStream();
+      }
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reconnectNow(); });
+      window.addEventListener("online", reconnectNow);
 
       function addLine(raw) {
         let line;
