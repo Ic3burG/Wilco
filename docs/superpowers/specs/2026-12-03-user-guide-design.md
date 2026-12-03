@@ -1,6 +1,6 @@
 # Wilco User Guide: design
 
-Date: 2026-12-03. Status: waiting for approval.
+Date: 2026-12-03. Status: approved.
 
 ## What we're making
 
