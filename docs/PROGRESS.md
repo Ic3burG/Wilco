@@ -2095,3 +2095,79 @@ tested only.
   imported shows rather than only documenting it.
 - More guides (MIDI, webhooks) can reuse `GuidePage`: add `docs/<name>.md`,
   a `Guide` case and the name to `GuidePageTests`.
+
+## 2026-12-03: Browser viewer (live transcript in a browser)
+
+Built across 2026-11-29 to 2026-12-03 in the `web-viewer-design` worktree.
+Replaces the reference app's Mac-to-Mac peer sharing with a page the show Mac
+serves itself.
+
+- **Sharing (Settings › Sharing, This Mac).** Off at every launch. The
+  operator picks one network; Wilco listens only there, on port 8443, over
+  HTTPS with a self-signed certificate it makes and keeps in the login
+  keychain (non-extractable key, found by its public-key hash, renewed 30 days
+  before its 825-day expiry). Settings shows both addresses in full, a QR
+  code for the `.local` address and the certificate fingerprint.
+- **Pairing.** "Pair a Viewer…" shows an 8-character code (`K7RM-2QXD`,
+  Crockford alphabet, typed in any case with or without the hyphen). A
+  browser with the right code appears as a request with its name and
+  address; the operator must click Allow (no keyboard shortcut). The browser
+  keeps an HttpOnly cookie; the Mac stores only its hash. Wrong codes are
+  throttled per sender and can never close pairing. Remove and Remove All
+  revoke at once.
+- **The page.** Self-contained, hash-based content security policy, nothing
+  loaded from the internet. Live lines over Server-Sent Events with a short
+  backlog for new and reconnecting viewers, Pause, channel pills (All/None,
+  remembered per device), and on screens at least 900 px wide a List |
+  Matrix switch with one column per channel (180 px minimum, "+N more →"
+  when columns sit off to the right). The Mac sends the show's channel list,
+  so columns are stable and renames or recolours update in place. The page
+  keeps retrying after a network drop and reconnects when the device wakes.
+- **Network drops.** If the chosen network goes away, sharing stops and the
+  status bar shows "Sharing stopped — click to resume"; Settings offers a
+  one-click Resume on the same network only. It never restarts by itself
+  (a guest network can share the venue's addresses).
+- **Security.** Guardrails widened only for `ViewerServer.swift` (listening,
+  sockets) and two `@unchecked Sendable` uses, each with its reason in the
+  commit. Security model §4.4, §7 and §8 updated; eight findings from reviews
+  and automatic security checks are recorded in §8 (pairing lockout, an
+  exportable key, a Remove that could be undone, Allow on Return, keychain
+  deletes trusting filters, reconnect matching networks by subnet, and
+  others).
+- **Tests.** About 230 new tests; the server tests run over real TLS on CI
+  using a throwaway test certificate. Full package suite: 999 tests green.
+- **Docs.** Spec §10.4 and §12.1, the designs and plans in
+  `docs/superpowers/specs` and `docs/superpowers/plans` (2026-11-29 web
+  viewer; 2026-12-03 matrix and pills), and the spike findings.
+
+Verified: the user paired an iPhone and an iPad on their home network, read
+live lines, removed a viewer, dropped and resumed Wi-Fi (the page reconnects
+by itself), and used the pills and the matrix view with live channel edits.
+
+### Next steps / where we left off
+
+- **macOS 26 minimum.** Plan ready, not started:
+  `docs/superpowers/plans/2026-11-29-macos-26-minimum.md`. Raises the target
+  to 26.0 (not 27; CI has no macOS 27 SDK), removes the 22 availability
+  checks, and marks future appcast items as needing macOS 26 so testers on
+  macOS 15 aren't offered an update they can't open.
+- **Keychain clean-up (by hand).** Delete the two "Wilco viewer spike" items
+  in Keychain Access (from the throwaway spike; its own clean-up deletes by
+  label, which is unsafe).
+- **Small viewer follow-ups** (none block shows):
+  - After "Forget this device" and pairing again, an old "+N more" count can
+    flash for a moment (`showPair` should call `updateMore()`).
+  - Settings could say when the certificate will next be renewed, since
+    viewers then accept the browser warning once more.
+  - Quitting waits at most 2 s for a stopping server; a very slow one could
+    lose its last "last seen" time (Removes are safe).
+  - The page script is about 510 lines; a small behaviour test harness (Node)
+    would cover reconnect and in-place updates better than string checks.
+  - Deferred review notes (header values should be ASCII-only, boundary
+    tests, minor doc wording) are in the plans' review history, not urgent.
+- **Not tried yet:** a real show with many channels on the matrix for a
+  whole performance; Windows or Android browsers; the IP address instead of
+  the `.local` name.
+- Still open from earlier: the next release follows `docs/RELEASING.md`;
+  Sparkle can use the release files once rebuilt; decide on a contributor
+  agreement before taking outside code.

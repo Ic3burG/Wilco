@@ -30,7 +30,7 @@ for macOS 15 or later, are on the
 | Show-day safety in Settings › General: the Mac stays awake while capturing, a check before quitting mid-capture, open at login and start capture on open (off by default), old sessions moved to the Trash after a chosen period (new; tested, not yet tried in the app) | |
 | Configurations: saved show setups, load in one click, import/export (new) | |
 | Multichannel transcription benchmark, `wilco-bench` (see `docs/BENCHMARK.md`) | |
-| Browser viewer: share the live transcript over TLS with paired browsers, in Settings › Sharing (new; tested, not yet tried on other devices) | |
+| Browser viewer: share the live transcript over TLS with paired browsers, in Settings › Sharing, with channel pills and a matrix view (verified on iPhone and iPad) | |
 | Voice letters: who's speaking within an exchange, in the transcript and reports (new) | |
 | Report markers editable per show, with presets (built-in Concert, Corporate, Theatre) and a Talkback category (new) | |
 | Post-show Review: findings, one-click fixes, vocabulary suggestions and trends across shows; per-minute session diagnostics (levels, dropouts, music/singing) behind its quiet, music, level and lost-audio checks (new) | |
