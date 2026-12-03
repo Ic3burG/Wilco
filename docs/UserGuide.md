@@ -185,7 +185,9 @@ button in its header changes that column's text size.
 
 ## Inspector
 
-Click a channel to see its settings here.
+With **Combined**, **Matrix** or **Activity** selected, the inspector shows the
+show's **Name** and vocabulary. With a group selected, it shows the group's
+name, symbol and channels. Click a channel to see its settings:
 
 | Setting | What it does |
 |---|---|
