@@ -90,8 +90,9 @@ R=~/Desktop/wilco-release && mkdir -p $R
    git tag -a v<version> <commit> -m "Wilco <version>"
    git push origin v<version>
    ```
-2. Write release notes: what's new, what isn't in the build yet, macOS 15
-   or later, and install steps. Use the previous release as a template.
+2. Write release notes: what's new, what isn't in the build yet, macOS 26
+   or later (until everyone has moved on, say that macOS 15 testers can keep
+   0.3.0 but can't open newer builds), and install steps. Use the previous release as a template.
 3. Create the release. Use `--prerelease` while the README says Wilco is in
    testing:
    ```
@@ -111,6 +112,9 @@ R=~/Desktop/wilco-release && mkdir -p $R
 
 - **Automatic updates (Sparkle)** will read a feed that points at these
   release files. Sparkle needs its own signing key; keep it out of the repo.
+  Every feed item for a build after 0.3.0 must carry
+  `<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>`, so a
+  Mac on macOS 15 isn't offered an update it can't open.
 - **Building releases in CI** would need the Developer ID certificate and
   notary credentials as GitHub secrets. Until releases are frequent,
   building by hand keeps those off GitHub.

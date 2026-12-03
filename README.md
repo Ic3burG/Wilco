@@ -12,7 +12,7 @@ post-show report of every call. To fire cues from what's heard, see
 ## Status
 
 The core app works and is in testing. Test builds, signed and notarized
-for macOS 15 or later, are on the
+for macOS 26 or later (0.3.0 also runs on macOS 15), are on the
 [Releases](https://github.com/Ic3burG/Wilco/releases) page as pre-releases;
 [`docs/RELEASING.md`](docs/RELEASING.md) says how they're made. See
 [`docs/PROGRESS.md`](docs/PROGRESS.md) for the session-by-session log.
@@ -21,7 +21,7 @@ for macOS 15 or later, are on the
 |---|---|
 | Show editor; import and export of `.wilco` shows | MCP server |
 | Multichannel, multi-device capture with meters and auto-recovery | MOS |
-| On-device transcription (Apple speech on macOS 26+, Whisper, Parakeet with vocabulary and live preview) | Automatic updates (Sparkle) |
+| On-device transcription (Apple speech, Whisper, Parakeet with vocabulary and live preview) | Automatic updates (Sparkle) |
 | Automation: OSC, MIDI, webhooks, notifications, cue markers | Vor preset |
 | Post-show report with HTML, SRT and VTT export | |
 | Appearance, including Light / Dark / Match System | |
@@ -47,7 +47,7 @@ for macOS 15 or later, are on the
 
 ## Building
 
-Requires macOS 15 or later and Xcode 26 or later.
+Requires macOS 26 or later and Xcode 26 or later.
 
 - **App:** open `Wilco.xcodeproj` and run the **Wilco** scheme. Set your own
   team under *Signing & Capabilities* if you are not building as the

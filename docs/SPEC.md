@@ -33,7 +33,8 @@ notification / cue marker / MOS) when phrases are heard. Machines on the same
 LAN can share transcripts; a local MCP server exposes read-only status.
 
 Minimum OS in the reference app: **macOS 15.0** (`LSMinimumSystemVersion`). Apple's new
-`SpeechAnalyzer` engines need **macOS 26**; Whisper is the fallback below 26.
+`SpeechAnalyzer` engines need macOS 26, and **Wilco requires macOS 26**, so their
+APIs are always present. A model or language can still be unavailable on a Mac.
 [str 18265–18270]
 
 ## 2. Third-party components
@@ -227,10 +228,9 @@ Disputed and `notEnoughVoters` clips have none and are left out of every score.
 
 **Voters.** The live engine is never a voter. Three are possible: Parakeet
 Ultra (`parakeet-ultra`, a download in Settings › Speech Models), Apple long-form
-(`apple-longform`, macOS 26 and later, with its English assets installed) and
+(`apple-longform`, with its English assets installed) and
 Whisper large-v3 (`whisper-large-v3`, optional, about 3 GB, installed as
-other Whisper models are). Before macOS 26 no third voter exists, so labelling
-needs Ultra and Whisper large. At least two must be installed. A voter that is
+other Whisper models are). At least two must be installed. A voter that is
 also a channel's live engine sits out that channel's clips.
 
 **Words.** Each voter transcribes each clip whole, given the show's
@@ -284,7 +284,7 @@ struct ShowDocument {            // formatVersion == 1
   var destinations: [OSCDestination]
   var globalVocabulary: [String]
   var whisperModel: String       // WhisperModel raw value
-  var defaultEngine: SpeechEngine? // new in the rebuild; engine for added channels (Settings › Speech › New Channels); absent/unknown = platform default; an Apple engine falls back to Whisper before macOS 26
+  var defaultEngine: SpeechEngine? // new in the rebuild; engine for added channels (Settings › Speech › New Channels); absent/unknown = platform default
   var defaultLocaleIdentifier: String? // new in the rebuild; language for added channels; absent = "en_US"; "" (detect) becomes "en_US" on Apple engines
   var mcpEnabled: Bool;  var mcpPort: UInt16      // default 8787
   var networkEnabled: Bool; var peerName: String // kept so old files open; forced off on import and unused (sharing is a setting of this Mac, §10.4)
@@ -407,9 +407,9 @@ Per channel, one `ChannelTranscribing` implementation:
 
 | Engine | Implementation | Notes [str 18260–18270] |
 |---|---|---|
-| `longForm` | `SpeechTranscriber` (macOS 26) | *"Continuous speech model. Best for an open ring where people talk over each other. Downloads a model per language."* |
-| `dictation` | `DictationTranscriber` (macOS 26) | *"Uses the dictation model macOS already has — no download, more languages. Tuned for short calls like 'standby' and 'go'."* |
-| `whisper` | WhisperKit | One multilingual model shared by every Whisper channel (`WhisperModelManager` caches one `WhisperKit` per model). The only engine below macOS 26. |
+| `longForm` | `SpeechTranscriber` | *"Continuous speech model. Best for an open ring where people talk over each other. Downloads a model per language."* |
+| `dictation` | `DictationTranscriber` | *"Uses the dictation model macOS already has — no download, more languages. Tuned for short calls like 'standby' and 'go'."* |
+| `whisper` | WhisperKit | One multilingual model shared by every Whisper channel (`WhisperModelManager` caches one `WhisperKit` per model). |
 | `parakeet` | FluidAudio (NVIDIA Parakeet TDT 0.6B v3) | **New in the rebuild, not in the reference app.** One multilingual model on the Neural Engine, shared by every Parakeet channel; detects 25 European languages. Vocabulary boosting (a CTC model) applies to English channels only. No translate to English. Live preview with *Fast, then corrected*. |
 
 `leadAndCorrect` latency profile (Apple engines): two analyzer "lanes" — a

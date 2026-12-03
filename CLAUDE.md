@@ -40,7 +40,7 @@ clean rebuild of a reference app that shipped only as a compiled binary. Read th
 | `Wilco/` | SwiftUI app: windows, inspector, settings, `AppModel`, controllers |
 | `Packages/WilcoCore/Sources/WilcoCore` | Platform-free model, persistence, automation matching, report, segmenter |
 | `Packages/WilcoCore/Sources/WilcoAudio` | CoreAudio HAL capture, devices, multi-device |
-| `Packages/WilcoCore/Sources/WilcoTranscription` | Apple speech (macOS 26+) and WhisperKit transcribers, language catalog, model assets |
+| `Packages/WilcoCore/Sources/WilcoTranscription` | Apple speech and WhisperKit transcribers, language catalog, model assets |
 | `Packages/WilcoCore/Sources/WilcoBench`, `wilco-bench` | Multichannel transcription benchmark (library + command-line tool) |
 | `Packages/WilcoCore/Sources/WilcoControl` | OSC (UDP/TCP/SLIP) and MIDI output |
 | `Packages/WilcoCore/Tests/WilcoCoreTests/Fixtures` | Real show and `.jsonl` files (identifying text replaced) for format tests |
@@ -67,9 +67,8 @@ gets tests. A bug fix gets a regression test.
 - **Rebuild from the spec; don't port decompiled code.** Use REA/Ghidra
   output to learn behaviour, then write fresh Swift.
 - **CI runs an older Xcode than this Mac** (CI 26.6, local 27.2). Guard
-  anything that needs the Xcode 27 / macOS 27 SDK, or CI will fail. Apple's
-  speech APIs need `@available(macOS 26, *)`; the deployment target is
-  macOS 15.
+  anything that needs the Xcode 27 / macOS 27 SDK, or CI will fail. The
+  deployment target is macOS 26.
 - **The audio thread is real-time.** Don't allocate, lock or log in capture
   callbacks. Validate inputs such as device channel indexes before capture
   starts, not inside the callback.
