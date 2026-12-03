@@ -51,8 +51,8 @@ public enum ViewerPage {
     .pill[aria-pressed=true]{color:var(--fg);background:color-mix(in srgb,var(--tint) 22%,transparent);border-color:color-mix(in srgb,var(--tint) 70%,transparent)}
     .pill span,.col-head span{overflow:hidden;text-overflow:ellipsis}
     .pill i,.col-head i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--tint)}
-    .pills .link{flex:none;padding:3px 4px}
-    @media (max-width:600px){.tools{flex-wrap:wrap;row-gap:6px}.pills{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}}
+    .bulk{flex:none;display:flex;gap:12px}.bulk .link{padding:3px 2px}
+    @media (max-width:600px){.tools{flex-wrap:wrap;row-gap:6px}.pills{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}#forget{margin-left:auto}}
     .link{border:0;background:none;padding:0;color:var(--accent);font-size:14px;white-space:nowrap}.link:disabled{opacity:.5}
     .matrix{position:relative;flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
     .more{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:1;padding:8px 14px;border:0;border-radius:999px;background:var(--fill);color:#fff;font-size:15px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
@@ -89,7 +89,7 @@ public enum ViewerPage {
       const RETRY_MIN_MS = 2000;
       const RETRY_MAX_MS = 10000;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-      // The matrix needs room for its 240 px columns; narrower screens get the list.
+      // The matrix needs room for its 180 px columns; narrower screens get the list.
       const wide = window.matchMedia("(min-width: 900px)");
       const $ = (id) => document.getElementById(id);
       const lines = $("lines");
@@ -127,12 +127,12 @@ public enum ViewerPage {
       function loadHidden() {
         try {
           const value = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
-          if (Array.isArray(value)) return new Set(value.filter(isUUID).slice(0, MAX_CHANNELS).map((v) => v.toUpperCase()));
+          if (Array.isArray(value)) return new Set(value.filter(isUUID).slice(-MAX_CHANNELS).map((v) => v.toUpperCase()));
         } catch (e) {}
         return new Set();
       }
       function saveHidden() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify([...hidden].filter(isUUID))); } catch (e) {}
+        try { localStorage.setItem(STORE_KEY, JSON.stringify([...hidden].filter(isUUID).slice(-MAX_CHANNELS))); } catch (e) {}
       }
       function loadView() {
         try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "matrix"; } catch (e) { return "matrix"; }
@@ -202,7 +202,7 @@ public enum ViewerPage {
         ch.down.setAttribute("aria-label", "New lines in " + ch.name);
       }
       const other = makeChannel("other", "Other", "gray");
-      $("pills").insertBefore(other.pill, $("all"));
+      $("pills").append(other.pill);
       $("matrix").append(other.col);
       const every = () => [...channels.values(), other];
       // A line's column: its channel, or Other once the channel left the show.
@@ -256,7 +256,7 @@ public enum ViewerPage {
           col = ch.col;
         }
         regroup();
-        for (const [ch, top] of tops) if (!ch.following) ch.body.scrollTop = top;
+        for (const [ch, top] of tops) if (!ch.following || paused) ch.body.scrollTop = top;
       }
       // Moves only the lines whose column changed, each in front of the first
       // later line already there, and colours list rows. Lines of a channel no
@@ -378,7 +378,6 @@ public enum ViewerPage {
         other.used = false;
         paint(other);
         $("all-hidden").hidden = true;
-        updateMore();
         $("empty").hidden = false;
         $("jump").hidden = true;
         setPaused(false);
@@ -626,7 +625,8 @@ public enum ViewerPage {
       </section>
       <section id="live" hidden>
         <div class="tools">
-          <div class="pills" id="pills" role="group" aria-label="Channels"><button type="button" class="link" id="all">All</button><button type="button" class="link" id="none">None</button></div>
+          <div class="pills" id="pills" role="group" aria-label="Channels"></div>
+          <div class="bulk"><button type="button" class="link" id="all">All</button><button type="button" class="link" id="none">None</button></div>
           <button type="button" class="link" id="forget">Forget this device</button>
         </div>
         <div class="lines" id="lines" role="log" aria-live="polite" aria-label="Live transcript" tabindex="0"></div>

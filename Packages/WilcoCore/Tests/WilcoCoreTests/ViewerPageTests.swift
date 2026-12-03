@@ -227,8 +227,12 @@ import Testing
         #expect(body.contains("pill.type = \"button\""))
         #expect(function("paint").contains("setAttribute(\"aria-pressed\""))
         #expect(markup.contains("id=\"pills\""))
-        #expect(markup.contains("<button type=\"button\" class=\"link\" id=\"all\">All</button>"))
-        #expect(markup.contains("<button type=\"button\" class=\"link\" id=\"none\">None</button>"))
+        // All and None sit outside the sideways-scrolling pills, so they are
+        // always on screen.
+        #expect(markup.contains("<div class=\"pills\" id=\"pills\" role=\"group\" aria-label=\"Channels\"></div>"))
+        #expect(markup.contains("<div class=\"bulk\"><button type=\"button\" class=\"link\" id=\"all\">All</button>"
+            + "<button type=\"button\" class=\"link\" id=\"none\">None</button></div>"))
+        #expect(!ViewerPage.script.contains("$(\"all\"))"), "nothing is placed relative to All")
         #expect(!markup.contains("<details"), "the old Channels dropdown is gone")
         // The List | Matrix switch is two buttons with aria-pressed.
         #expect(markup.contains("<button type=\"button\" id=\"view-list\" aria-pressed="))
@@ -252,7 +256,8 @@ import Testing
 
     /// Hidden channels are stored by id; old name-based values are ignored.
     @Test func storesHiddenIDsNotNames() {
-        #expect(function("loadHidden").contains("value.filter(isUUID)"))
+        #expect(function("loadHidden").contains("value.filter(isUUID).slice(-MAX_CHANNELS)"), "the newest ids are kept")
+        #expect(function("saveHidden").contains("filter(isUUID).slice(-MAX_CHANNELS)"))
         let check = function("isUUID")
         #expect(check.contains("value.length !== 36"))
         #expect(check.contains("\"0123456789abcdef\""))
@@ -280,7 +285,7 @@ import Testing
     @Test func channelsEventKeepsTheReadersPlace() {
         let set = function("setChannels")
         #expect(set.contains("if (unchanged) return;"))
-        #expect(set.contains("if (!ch.following) ch.body.scrollTop = top;"))
+        #expect(set.contains("if (!ch.following || paused) ch.body.scrollTop = top;"))
         #expect(set.contains("if (ch.col.nextElementSibling !== col) $(\"matrix\").insertBefore(ch.col, col);"),
                 "only columns out of place move")
         let regroup = function("regroup")
