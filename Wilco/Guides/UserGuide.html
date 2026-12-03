@@ -43,17 +43,28 @@ strong{font-weight:600}
 .detail{font:13px/1.4 var(--mono);color:var(--hero-muted)}
 
 .page{max-width:1100px;margin:0 auto;padding:40px 32px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
-nav{position:sticky;top:24px;align-self:start;font-size:14px}
+nav{position:sticky;top:24px;align-self:start;font-size:14px;max-height:calc(100vh - 48px);overflow-y:auto}
 nav p{margin:0 0 10px;color:var(--muted);font-weight:600}
 nav ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
 nav li a{display:block;padding:5px 0 5px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--muted)}
 nav li a:hover{color:var(--ink);text-decoration:none;border-left-color:var(--off)}
+nav li.part{padding:14px 0 4px 14px;color:var(--ink);font-weight:600}
+nav li.part:first-child{padding-top:0}
 main{max-width:68ch}
 
 section{padding:8px 0 24px}
 section+section{border-top:1px solid var(--rule);padding-top:32px}
 h2{font-size:25px;line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.005em}
 section:target h2{color:var(--link)}
+h2.part{font-size:32px;margin:56px 0 16px;padding-top:40px;border-top:3px solid var(--go)}
+h2.part:first-child{margin-top:0;padding-top:0;border-top:0}
+main .flow{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:24px 16px}
+main .flow li{padding:0;margin:0}
+main .flow li::before{content:none}
+main .flow::before{top:33px}
+main .flow .station{color:var(--ink)}
+main .flow .detail{color:var(--muted)}
+main .flow .lamp{box-shadow:0 0 0 4px var(--surface)}
 h3{font-size:19px;line-height:1.3;font-weight:600;margin:28px 0 8px}
 p{margin:0 0 14px}
 ul,ol{margin:0 0 16px;padding-left:22px}
@@ -80,7 +91,8 @@ td:first-child{font-weight:600;min-width:6em}
 
 @media (max-width:860px){
   .page{grid-template-columns:1fr;gap:24px;padding:28px 20px 72px}
-  nav{position:static}
+  nav{position:static;max-height:none;overflow:visible}
+  nav li.part{flex-basis:100%;padding:8px 0 0}
   nav ol{display:flex;flex-wrap:wrap;gap:4px 16px;border:0}
   nav li a{padding:2px 0;border:0;margin:0}
   .hero-inner{padding:40px 20px 36px}

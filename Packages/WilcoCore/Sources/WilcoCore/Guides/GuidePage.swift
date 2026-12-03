@@ -11,10 +11,12 @@ import Foundation
 ///
 /// The page has a header (the title and everything before the first `##`),
 /// a contents list made from the `##` headings, and one section per
-/// heading. A list of `#anchor` links before the first `##` is left out,
-/// since the contents list replaces it.
-/// All text is escaped, links go only to `#anchors` or `https://`, and the
-/// page's content security policy lets it load and run nothing.
+/// heading. A `#` heading after the title starts a part, which groups the
+/// sections after it. A list of `#anchor` links before the first `##` is
+/// left out, since the contents list replaces it.
+/// All text is escaped, and the page's content security policy lets it load
+/// and run nothing. Links go only to `#anchors`, `https://` or another
+/// guide: `OSC.md#rules` works on GitHub and becomes `OSC.html#rules` here.
 public enum GuidePage {
     public static let contentSecurityPolicy =
         "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
@@ -23,27 +25,34 @@ public enum GuidePage {
         let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         let title = lines.first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) } ?? "Wilco"
 
-        // Split at each `## ` heading, outside fenced code.
-        var preamble: [String] = []
-        var sections: [(heading: String, lines: [String])] = []
+        // Split at each `# ` (a part, after the title) and `## ` (a section),
+        // outside fenced code. The first piece is the header.
+        var pieces: [Piece] = [Piece(isPart: false, heading: "")]
         var inCode = false
+        var sawTitle = false
         for line in lines {
             if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") { inCode.toggle() }
             if !inCode, line.hasPrefix("## ") {
-                sections.append((String(line.dropFirst(3)), []))
-            } else if sections.isEmpty {
-                preamble.append(line)
+                pieces.append(Piece(isPart: false, heading: String(line.dropFirst(3))))
+            } else if !inCode, line.hasPrefix("# ") {
+                if sawTitle { pieces.append(Piece(isPart: true, heading: String(line.dropFirst(2)))) }
+                sawTitle = true
             } else {
-                sections[sections.count - 1].lines.append(line)
+                pieces[pieces.count - 1].lines.append(line)
             }
         }
-        let intro = preamble.filter { !$0.hasPrefix("# ") && !isContentsLink($0) }
+        let intro = pieces.removeFirst().lines.filter { !isContentsLink($0) }
 
-        let contents = sections.map {
-            "<li><a href=\"#\(escape(slug($0.heading)))\">\(inline($0.heading))</a></li>"
+        let contents = pieces.map { piece in
+            piece.isPart
+                ? "<li class=\"part\">\(inline(piece.heading))</li>"
+                : "<li><a href=\"#\(escape(slug(piece.heading)))\">\(inline(piece.heading))</a></li>"
         }.joined()
-        let body = sections.map {
-            "<section id=\"\(escape(slug($0.heading)))\"><h2>\(inline($0.heading))</h2>\n\(blocks($0.lines))</section>"
+        let body = pieces.map { piece -> String in
+            let id = escape(slug(piece.heading))
+            return piece.isPart
+                ? "<h2 class=\"part\" id=\"\(id)\">\(inline(piece.heading))</h2>\n\(blocks(piece.lines))"
+                : "<section id=\"\(id)\"><h2>\(inline(piece.heading))</h2>\n\(blocks(piece.lines))</section>"
         }.joined(separator: "\n")
 
         return """
@@ -69,6 +78,12 @@ public enum GuidePage {
         </body></html>
 
         """
+    }
+
+    private struct Piece {
+        var isPart: Bool
+        var heading: String
+        var lines: [String] = []
     }
 
     /// A `- [Heading](#heading)` line from a guide's own contents list.
@@ -251,8 +266,8 @@ public enum GuidePage {
                       let end = find(")", from: close + 2) {
                 let label = inline(String(chars[index + 1..<close]))
                 let href = String(chars[close + 2..<end])
-                if href.hasPrefix("#") || href.hasPrefix("https://") {
-                    out += "<a href=\"\(escape(href))\">\(label)</a>"
+                if let target = linkTarget(href) {
+                    out += "<a href=\"\(escape(target))\">\(label)</a>"
                 } else {
                     out += label
                 }
@@ -263,6 +278,18 @@ public enum GuidePage {
             }
         }
         return out
+    }
+
+    /// Where a link may go, or nil when it must stay text.
+    private static func linkTarget(_ href: String) -> String? {
+        if href.hasPrefix("#") || href.hasPrefix("https://") { return href }
+        let parts = href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let guide = Guide.allCases.first(where: { parts[0] == "\($0.rawValue).md" }) else { return nil }
+        guard parts.count > 1 else { return "\(guide.rawValue).html" }
+        let isAnchor = !parts[1].isEmpty && parts[1].allSatisfy { char in
+            char == "-" || (char.isASCII && (char.isNumber || char.isLowercase))
+        }
+        return isAnchor ? "\(guide.rawValue).html#\(parts[1])" : nil
     }
 
     static func escape(_ text: String) -> String {
@@ -320,17 +347,28 @@ public enum GuidePage {
     .detail{font:13px/1.4 var(--mono);color:var(--hero-muted)}
 
     .page{max-width:1100px;margin:0 auto;padding:40px 32px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
-    nav{position:sticky;top:24px;align-self:start;font-size:14px}
+    nav{position:sticky;top:24px;align-self:start;font-size:14px;max-height:calc(100vh - 48px);overflow-y:auto}
     nav p{margin:0 0 10px;color:var(--muted);font-weight:600}
     nav ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
     nav li a{display:block;padding:5px 0 5px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--muted)}
     nav li a:hover{color:var(--ink);text-decoration:none;border-left-color:var(--off)}
+    nav li.part{padding:14px 0 4px 14px;color:var(--ink);font-weight:600}
+    nav li.part:first-child{padding-top:0}
     main{max-width:68ch}
 
     section{padding:8px 0 24px}
     section+section{border-top:1px solid var(--rule);padding-top:32px}
     h2{font-size:25px;line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.005em}
     section:target h2{color:var(--link)}
+    h2.part{font-size:32px;margin:56px 0 16px;padding-top:40px;border-top:3px solid var(--go)}
+    h2.part:first-child{margin-top:0;padding-top:0;border-top:0}
+    main .flow{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:24px 16px}
+    main .flow li{padding:0;margin:0}
+    main .flow li::before{content:none}
+    main .flow::before{top:33px}
+    main .flow .station{color:var(--ink)}
+    main .flow .detail{color:var(--muted)}
+    main .flow .lamp{box-shadow:0 0 0 4px var(--surface)}
     h3{font-size:19px;line-height:1.3;font-weight:600;margin:28px 0 8px}
     p{margin:0 0 14px}
     ul,ol{margin:0 0 16px;padding-left:22px}
@@ -357,7 +395,8 @@ public enum GuidePage {
 
     @media (max-width:860px){
       .page{grid-template-columns:1fr;gap:24px;padding:28px 20px 72px}
-      nav{position:static}
+      nav{position:static;max-height:none;overflow:visible}
+      nav li.part{flex-basis:100%;padding:8px 0 0}
       nav ol{display:flex;flex-wrap:wrap;gap:4px 16px;border:0}
       nav li a{padding:2px 0;border:0;margin:0}
       .hero-inner{padding:40px 20px 36px}
