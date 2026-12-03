@@ -75,12 +75,10 @@ struct LanguageCatalogTests {
 @Suite("Speech assets", .enabled(if: ProcessInfo.processInfo.environment["WILCO_ASR_TESTS"] == "1"))
 struct SpeechAssetTests {
     @Test func englishLongFormIsInstalledAfterTheRecognitionTests() async {
-        guard #available(macOS 26, *) else { return }
         #expect(await SpeechAssets.status(engine: .longForm, localeIdentifier: "en_US") == .installed)
     }
 
     @Test func aMadeUpLanguageIsUnavailable() async {
-        guard #available(macOS 26, *) else { return }
         #expect(await SpeechAssets.status(engine: .longForm, localeIdentifier: "xx_XX") == .unavailable)
     }
 }

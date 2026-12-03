@@ -48,13 +48,8 @@ public struct ShowDocument: Codable, Equatable, Sendable {
     /// picks up improvements to the built-in lists.
     public var markers: MarkerSettings? = nil
 
-    /// The engine ``addChannel(engine:)`` uses. An Apple engine chosen on a
-    /// newer Mac falls back to the platform default on one before macOS 26.
-    public var newChannelEngine: SpeechEngine {
-        guard let defaultEngine else { return .platformDefault }
-        if defaultEngine.isApple, SpeechEngine.platformDefault == .whisper { return .platformDefault }
-        return defaultEngine
-    }
+    /// The engine ``addChannel(engine:)`` uses.
+    public var newChannelEngine: SpeechEngine { defaultEngine ?? .platformDefault }
 
     /// The language ``addChannel(engine:)`` uses for a channel on `engine`.
     /// Detect Automatically becomes US English on Apple's engines, which

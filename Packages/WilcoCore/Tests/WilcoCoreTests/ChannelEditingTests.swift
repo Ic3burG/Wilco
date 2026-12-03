@@ -63,6 +63,15 @@ struct ChannelEditingTests {
         #expect(newer.defaultEngine == nil)
     }
 
+    @Test func platformDefaultIsLongForm() throws {
+        #expect(SpeechEngine.platformDefault == .longForm)
+        var show = try JSONDecoder().decode(ShowDocument.self, from: Data(#"{"name":"Old"}"#.utf8))
+        #expect(show.addChannel().engine == .longForm)
+        // An Apple engine the show names is used as it is.
+        show.defaultEngine = .dictation
+        #expect(show.addChannel().engine == .dictation)
+    }
+
     @Test func newChannelUsesTheShowsDefaultLanguage() throws {
         var show = ShowDocument()
         #expect(show.addChannel().localeIdentifier == "en_US")
@@ -82,9 +91,7 @@ struct ChannelEditingTests {
         #expect(show.addChannel().localeIdentifier == "")
         // Apple's engines must be told the language.
         show.defaultEngine = .longForm
-        if show.newChannelEngine.isApple {
-            #expect(show.addChannel().localeIdentifier == "en_US")
-        }
+        #expect(show.addChannel().localeIdentifier == "en_US")
     }
 
     @Test func newChannelTintsCycleSoNeighboursDiffer() {

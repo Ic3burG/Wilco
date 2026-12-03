@@ -102,7 +102,7 @@ private struct ChannelForm: View {
     }
 
     /// Channel symbols by kind, as (SF Symbol, menu name). All exist on
-    /// macOS 15. Keep every symbol once offered here, or channels already using
+    /// macOS 26. Keep every symbol once offered here, or channels already using
     /// it show a blank picker.
     private static let symbolSections: [(title: String, symbols: [(name: String, label: String)])] = [
         ("Comms", [
@@ -266,8 +266,8 @@ extension SpeechEngine {
     /// The name the engine pickers show.
     var displayName: String {
         switch self {
-        case .longForm: "Long-form (macOS 26)"
-        case .dictation: "Dictation (macOS 26)"
+        case .longForm: "Long-form"
+        case .dictation: "Dictation"
         case .whisper: "Whisper"
         case .parakeet: "Parakeet"
         }

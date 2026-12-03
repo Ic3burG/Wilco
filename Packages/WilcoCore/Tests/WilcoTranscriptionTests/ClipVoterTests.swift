@@ -26,7 +26,6 @@ struct ClipVoterTests {
     /// An empty clip gives no text rather than waiting for results forever.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WILCO_ASR_TESTS"] != nil), .timeLimit(.minutes(1)))
     func appleVoterReturnsForAnEmptyClip() async throws {
-        guard #available(macOS 26, *) else { return }
         let voter = await AppleLongFormVoter.checking(localeIdentifier: "en-US")
         guard voter.isInstalled() else { return }
         let text = try await voter.transcribe([], vocabulary: ["cue"], localeIdentifier: "en-US")

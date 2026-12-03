@@ -150,7 +150,6 @@ struct RecognitionTests {
     /// A channel whose device never delivered audio (an interface that isn't
     /// running) must still stop: a stuck stop left other transcribers running.
     @Test(.timeLimit(.minutes(1))) func appleStopsAfterReceivingNoAudio() async throws {
-        guard #available(macOS 26, *) else { return }
         var show = ShowDocument()
         var channel = show.addChannel(engine: .longForm)
         channel.detectsVoiceChanges = false
@@ -174,7 +173,6 @@ struct RecognitionTests {
     }
 
     @Test func appleLongFormHearsACueCall() async throws {
-        guard #available(macOS 26, *) else { return }
         let events = try await transcribe(.longForm)
         expectHeard(events)
         #expect(events.contains { !$0.isFinal }, "expected volatile results before the final line")

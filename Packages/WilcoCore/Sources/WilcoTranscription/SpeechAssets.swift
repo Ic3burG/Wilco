@@ -8,7 +8,7 @@ public enum SpeechAssetStatus: Equatable, Sendable {
     case notInstalled
     /// The system is fetching it (possibly for another app).
     case downloading
-    /// This engine can't transcribe this language, or needs a newer macOS.
+    /// This engine can't transcribe this language on this Mac.
     case unavailable
 }
 
@@ -22,7 +22,7 @@ public enum SpeechAssets {
     }
 
     public static func status(engine: SpeechEngine, localeIdentifier: String) async -> SpeechAssetStatus {
-        guard engine.isApple, #available(macOS 26, *) else { return .unavailable }
+        guard engine.isApple else { return .unavailable }
         guard let module = try? await module(engine: engine, localeIdentifier: localeIdentifier, streaming: false) else {
             return .unavailable
         }
@@ -38,25 +38,22 @@ public enum SpeechAssets {
     public static func install(
         engine: SpeechEngine, localeIdentifier: String, progress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        guard engine.isApple, #available(macOS 26, *) else { return }
+        guard engine.isApple else { return }
         let module = try await module(engine: engine, localeIdentifier: localeIdentifier, streaming: false)
         try await install([module], progress: progress)
     }
 
     /// Long-form languages Wilco has asked macOS to keep.
     public static func reservedLocaleIdentifiers() async -> [String] {
-        guard #available(macOS 26, *) else { return [] }
-        return await AssetInventory.reservedLocales.map(\.identifier)
+        await AssetInventory.reservedLocales.map(\.identifier)
     }
 
     /// Tells macOS Wilco no longer needs a language. The system removes the
     /// model when no other app is using it, so it may not vanish at once.
     public static func release(localeIdentifier: String) async {
-        guard #available(macOS 26, *) else { return }
         _ = await AssetInventory.release(reservedLocale: Locale(identifier: localeIdentifier))
     }
 
-    @available(macOS 26, *)
     static func install(_ modules: [any SpeechModule], progress: @escaping @Sendable (Double) -> Void) async throws {
         guard let request = try await AssetInventory.assetInstallationRequest(supporting: modules) else { return }
         progress(0)
@@ -73,7 +70,6 @@ public enum SpeechAssets {
 
     /// `wordTimings` asks for each word's audio time range, which lines need
     /// to be split where the voice changes.
-    @available(macOS 26, *)
     static func module(
         engine: SpeechEngine, localeIdentifier: String, streaming: Bool, wordTimings: Bool = false
     ) async throws -> any SpeechModule {

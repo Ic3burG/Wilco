@@ -81,7 +81,6 @@ extension BenchEngine {
         id: String, engine: SpeechEngine, profile: SpeechLatencyProfile, summary: String, voices: Bool = false
     ) -> BenchEngine {
         BenchEngine(id: id, summary: summary, unavailableReason: {
-            guard #available(macOS 26, *) else { return "needs macOS 26" }
             // Asks what's on the Mac rather than `SpeechAssets.status`, which
             // reports a model as merely "supported" to a process that hasn't
             // reserved it, as this tool hasn't.

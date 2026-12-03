@@ -3,11 +3,10 @@ import Foundation
 import Speech
 import WilcoCore
 
-/// Transcribes a channel with Apple's on-device `SpeechAnalyzer` (macOS 26).
+/// Transcribes a channel with Apple's on-device `SpeechAnalyzer`.
 ///
 /// Streams continuously. With the "Fast, then corrected" profile it reports
 /// volatile words as they are heard, replaced by a final line shortly after.
-@available(macOS 26, *)
 actor AppleChannelTranscriber: ChannelTranscriber {
     private let configuration: TranscriberConfiguration
     private let source: AudioSource

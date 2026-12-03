@@ -18,7 +18,7 @@ public struct LanguageOption: Hashable, Identifiable, Sendable {
 /// the menu ("English (United States)" rather than "en_US").
 public enum LanguageCatalog {
     public static func options(for engine: SpeechEngine) async -> [LanguageOption] {
-        if engine.isApple, #available(macOS 26, *) {
+        if engine.isApple {
             let locales = engine == .dictation
                 ? await DictationTranscriber.supportedLocales
                 : await SpeechTranscriber.supportedLocales

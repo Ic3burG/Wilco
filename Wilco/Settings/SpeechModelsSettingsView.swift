@@ -202,7 +202,7 @@ struct SpeechModelsSettingsView: View {
             }
             LabeledContent {
                 if learningAppleStatus == .unavailable {
-                    Text("Needs macOS 26").foregroundStyle(.secondary)
+                    Text("Not available on this Mac").foregroundStyle(.secondary)
                 } else {
                     status(for: Self.learningApple, apple: learningAppleStatus)
                 }

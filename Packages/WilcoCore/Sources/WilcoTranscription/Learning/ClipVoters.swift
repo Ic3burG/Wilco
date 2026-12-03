@@ -61,7 +61,6 @@ public struct WhisperLargeVoter: ClipVoter {
 }
 
 /// Apple's long-form speech model, run once over the whole clip.
-@available(macOS 26, *)
 public struct AppleLongFormVoter: ClipVoter {
     /// Whether the model's assets were installed when the voter was made;
     /// checking needs `await`, so ``ClipVoters/installed(ultra:whisper:)``
@@ -134,16 +133,14 @@ public struct AppleLongFormVoter: ClipVoter {
 
 public enum ClipVoters {
     /// The voters ready on this Mac, in preference order: Parakeet Ultra,
-    /// Apple long-form (macOS 26 and later, when its English assets are
-    /// installed), Whisper large-v3.
+    /// Apple long-form (when its English assets are installed), Whisper
+    /// large-v3.
     public static func installed(ultra: ParakeetModelStore, whisper: WhisperModelStore) async -> [any ClipVoter] {
         var voters: [any ClipVoter] = []
         let ultraVoter = ParakeetUltraVoter(store: ultra)
         if ultraVoter.isInstalled() { voters.append(ultraVoter) }
-        if #available(macOS 26, *) {
-            let apple = await AppleLongFormVoter.checking(localeIdentifier: "en-US")
-            if apple.isInstalled() { voters.append(apple) }
-        }
+        let apple = await AppleLongFormVoter.checking(localeIdentifier: "en-US")
+        if apple.isInstalled() { voters.append(apple) }
         let whisperVoter = WhisperLargeVoter(store: whisper)
         if whisperVoter.isInstalled() { voters.append(whisperVoter) }
         return voters

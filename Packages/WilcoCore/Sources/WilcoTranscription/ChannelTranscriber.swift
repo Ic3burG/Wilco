@@ -104,8 +104,7 @@ public protocol ChannelTranscriber: Actor {
     func updateVoiceSettings(_ settings: VoiceChangeSettings) async
 }
 
-/// Builds the transcriber a configuration asks for. Apple's engines need
-/// macOS 26; on older systems every channel falls back to Whisper.
+/// Builds the transcriber a configuration asks for.
 ///
 /// `voiceprints` is the app's one voice model, shared by every channel that
 /// detects voice changes. Nil (or a model that isn't installed) leaves those
@@ -133,7 +132,7 @@ public enum ChannelTranscribers {
                 onEvent: onEvent, onStatus: onStatus
             )
         }
-        if configuration.engine.isApple, #available(macOS 26, *) {
+        if configuration.engine.isApple {
             return AppleChannelTranscriber(
                 configuration: configuration, source: source, sessionOffset: sessionOffset,
                 voiceprints: voiceprints, onEvent: onEvent, onStatus: onStatus

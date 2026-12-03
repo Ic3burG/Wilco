@@ -555,7 +555,6 @@ struct VoiceAnnotatorTests {
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WILCO_ASR_TESTS"] != nil), .timeLimit(.minutes(5)))
     func appleLongFormGivesAnAnswerWithNoPauseItsOwnLetter() async throws {
-        guard #available(macOS 26, *) else { return }
         // Apple may finalise the answer as a line of its own or as part of
         // the call's line; either way it must get its own letter.
         let pieces = try await twoVoicesWithoutAPause(.longForm)
@@ -566,7 +565,6 @@ struct VoiceAnnotatorTests {
 
 @Suite("Apple word times")
 struct AppleWordTimesTests {
-    @available(macOS 26, *)
     private func run(_ text: String, _ start: Double, _ duration: Double) -> AttributedString {
         var run = AttributedString(text)
         run[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] = CMTimeRange(
@@ -576,7 +574,6 @@ struct AppleWordTimesTests {
         return run
     }
 
-    @available(macOS 26, *)
     @Test func runsWithTimeRangesBecomeWordsInSessionTime() {
         var text = run("Standby", 1.0, 0.5)
         text += AttributedString(" ")
@@ -592,7 +589,6 @@ struct AppleWordTimesTests {
         #expect(words.map(\.end) == [101.5, 101.75, 102.25])
     }
 
-    @available(macOS 26, *)
     @Test func textWithoutTimesGivesNoWords() {
         #expect(AppleChannelTranscriber.words(in: AttributedString("Standby LX 42"), sessionOffset: 0).isEmpty)
     }

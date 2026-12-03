@@ -107,11 +107,11 @@ public enum ChannelTint: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SpeechEngine: String, Codable, CaseIterable, Sendable {
-    /// Apple `SpeechTranscriber` (macOS 26): continuous speech, per-language model.
+    /// Apple `SpeechTranscriber`: continuous speech, per-language model.
     case longForm
-    /// Apple `DictationTranscriber` (macOS 26): short calls, uses the system dictation model.
+    /// Apple `DictationTranscriber`: short calls, uses the system dictation model.
     case dictation
-    /// WhisperKit: one shared multilingual model; the only engine before macOS 26.
+    /// WhisperKit: one shared multilingual model.
     case whisper
     /// NVIDIA Parakeet through FluidAudio: one shared multilingual model.
     case parakeet
@@ -119,11 +119,8 @@ public enum SpeechEngine: String, Codable, CaseIterable, Sendable {
     /// The engines the Inspector offers.
     public static var selectable: [SpeechEngine] { [.longForm, .dictation, .whisper, .parakeet] }
 
-    /// What a new channel uses: long-form speech on macOS 26 and later,
-    /// Whisper before that.
-    public static var platformDefault: SpeechEngine {
-        if #available(macOS 26, *) { .longForm } else { .whisper }
-    }
+    /// What a new channel uses when the show doesn't name an engine.
+    public static var platformDefault: SpeechEngine { .longForm }
 
     /// Whether Apple's speech framework runs this engine.
     public var isApple: Bool { self == .longForm || self == .dictation }
