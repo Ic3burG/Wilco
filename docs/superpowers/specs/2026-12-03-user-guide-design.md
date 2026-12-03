@@ -17,7 +17,8 @@ It must also stay current. Adding a feature has to prompt a guide update.
 - A new user can set up a show using the guide alone.
 - Someone mid-show can reach a fix in one click from Help.
 - Every page works with no network and matches the installed version.
-- Forgetting to document a new setting makes a test fail.
+- Forgetting to document a new setting makes a test fail, if it is in the
+  Settings search list or is a labelled control on a Settings screen.
 
 ## Not included
 
@@ -129,7 +130,8 @@ opens the top of its guide, where the contents list is one click away.
 
 | Safeguard | Catches |
 |---|---|
-| Test: every `SettingsPage` has a section, and every `SettingsIndex` title for that page appears in it | A new or renamed setting |
+| Test: every `SettingsPage` has a section, and every `SettingsIndex` title for that page appears in it | A new or renamed setting in the search list |
+| Test: every labelled control in `Wilco/Settings` is in bold in its page's section, and every file there has a page | A setting left out of the search list |
 | Test: every link, inside a page or between pages, has a target | Broken links |
 | Test: each shipped page matches its `docs/` file (exists today, extended) | A forgotten rebuild |
 | `CLAUDE.md` rule, in Rules and in End of session | Windows, menus and changed behaviour |
@@ -139,8 +141,10 @@ The `CLAUDE.md` rule: *a change to what the user sees or does updates the user
 guide in the same branch, and Quick Answers if it affects a running show. If
 neither needs a change, the progress entry says so.*
 
-The settings test finds missing settings. It can't tell whether an explanation
-is right.
+The settings tests find missing settings. They can't tell whether an explanation
+is right. They miss labels built while the app runs, controls with no plain-text
+label (some are hidden in helper views), a second control with the same label on
+one page, and anything outside the Settings window, such as the inspector.
 
 ## How the writing is checked
 

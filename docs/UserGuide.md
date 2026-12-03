@@ -305,6 +305,7 @@ in the transcript. Click **+** to add either one.
 
 | Rule setting | What it does |
 |---|---|
+| **Name** | What the rule or highlight is called |
 | **Enabled** | Turns the rule on or off |
 | **Listen For** | Phrases to match. Whole words, ignoring capitals and punctuation. "Stand by" also matches "standby" |
 | **Match** | Any phrase, all phrases, the start of the line, or a regular expression (a text pattern, for experts) |
@@ -313,27 +314,30 @@ in the transcript. Click **+** to add either one.
 | **Actions** | What happens, in the table below |
 | **Test Rule** | Runs the actions now, for real, with a sample line |
 
+A highlight has the same **Name**, **Enabled**, **Listen For**, **Match** and
+**Channels**, plus a **Colour**.
+
 Changing the phrases or channels of a rule or highlight, or turning it on or
 off, during capture restarts the channels it listens to. That can cut the line
 being spoken.
 
 | Action | What it does |
 |---|---|
-| **OSC message action** | Sends a message to a destination. Choose **OSC Message**. See [the OSC guide](OSC.md) |
-| **MIDI message action** | Sends MIDI. Choose **MIDI Message** |
+| **OSC message action** | Choose **OSC Message**, then set its **Destination**, its **Address**, and a **Type** and **Value** for each argument. A Bool argument has a **True** switch. See [the OSC guide](OSC.md) |
+| **MIDI message action** | Choose **MIDI Message**, then a **Destination** and a **Message** |
 | **Webhook action** | Calls a web address. Choose **Webhook** |
-| **Notification action** | Shows a Mac notification. Choose **Show Notification**. It can appear on the lock screen |
-| **Mark Cue Point** | Puts a labelled marker in the transcript on screen. It isn't saved, and it isn't in the Show Report |
+| **Notification action** | Shows a Mac notification. Choose **Show Notification**, then set its **Title** and **Body**. It can appear on the lock screen |
+| **Mark Cue Point** | Puts a marker with your **Label** in the transcript on screen. It isn't saved, and it isn't in the Show Report |
 
 **MIDI.** Pick a connected MIDI destination, then a message:
 
 | Message | Settings |
 |---|---|
-| **Note On** | Channel 1 to 16, note and velocity 0 to 127 |
-| **Note Off** | Channel and note |
-| **Control Change** | Channel, controller and value |
-| **Program Change** | Channel and program |
-| **MSC GO** | A MIDI Show Control go: device ID (127 reaches every device), cue number and, if you need it, cue list |
+| **Note On** | **Channel** 1 to 16, **Note** and **Velocity** 0 to 127 |
+| **Note Off** | **Channel** and **Note** |
+| **Control Change** | **Channel**, **Controller** and **Value** |
+| **Program Change** | **Channel** and **Program** |
+| **MSC GO** | A MIDI Show Control go: **Device ID** (127 reaches every device), **Cue Number** and, if you need it, **Cue List** |
 
 If the MIDI device is unplugged, the menu says **MIDI destination is not
 connected**.
@@ -354,7 +358,7 @@ half". They never fire anything.
 
 | Setting | What it does |
 |---|---|
-| **+** | Adds a label to a category. Give it a name and phrases |
+| **+** | Adds a label to a category. Give it a **Name** and phrases. Turn off **Enabled** to stop looking for it |
 | **Marker presets** | The **Presets** menu. Save your markers, or load a set. **Concert**, **Corporate** and **Theatre** are built in |
 | **Department gos** | Marks "LX go" and "go LX" for each department you list |
 | **Countdown** and **Song start** | Built-in patterns you can turn on or off |

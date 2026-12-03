@@ -80,7 +80,8 @@ gets tests. A bug fix gets a regression test.
   updates `docs/UserGuide.md` in the same branch, and `docs/QuickAnswers.md`
   if it affects a running show (`docs/OSC.md` for OSC). Run `swift test` twice
   so the shipped pages are rebuilt, and commit them. Add new settings to
-  `SettingsIndex`; `GuideCoverageTests` then requires them in the guide. If no
+  `SettingsIndex`; `GuideCoverageTests` and `GuideControlTests` (which reads
+  the Settings screens) then require them in the guide. If no
   guide needs a change, say so in the progress entry.
 - Swift 6 language mode with strict concurrency. Fix warnings; don't silence
   them.
