@@ -107,8 +107,9 @@ ViewerLine    { … existing …, channelID: UUID }              // new field
   (`list` | `matrix`).
 - List view: as today, filtered by pills.
 - Matrix view (≥ 900 px and chosen): CSS grid/flex of columns, each at
-  least 240 px wide, the whole set scrolling sideways when wider than the
-  screen. Each column: sticky header (colour bar + name), its own scroll
+  least 180 px wide, the whole set scrolling sideways when wider than the
+  screen. A "+N more →" button shows how many columns sit off to the right
+  and scrolls to the first of them (touch screens hide scrollbars). Each column: sticky header (colour bar + name), its own scroll
   area, rows showing time + text (+ voice letter).
 - Line cap: 1,000 rows in total across the page (oldest dropped), as today.
 - Pause and "New lines ↓" act on the whole page in List, and per column in

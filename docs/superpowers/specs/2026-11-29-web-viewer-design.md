@@ -398,6 +398,9 @@ been updated to match.
   senders fails closed for new senders. Settings warns "Many wrong codes from
   N addresses" at 50 or more in a window.
 - Allow needs a click; there is no keyboard default.
+- The stream also carries the show's channel list, and the page has channel
+  pills and a matrix view. See
+  `2026-12-03-viewer-matrix-and-pills-design.md`.
 - `GET /me` was added (204 or 401) so the page can pick its state.
   `/stream` sends an `id:` per line and `event: removed`.
 - Peers are accepted only on the chosen interface and in its IPv4 subnet or

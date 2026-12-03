@@ -378,6 +378,7 @@ public enum ViewerPage {
         other.used = false;
         paint(other);
         $("all-hidden").hidden = true;
+        updateMore();
         $("empty").hidden = false;
         $("jump").hidden = true;
         setPaused(false);

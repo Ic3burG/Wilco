@@ -755,12 +755,30 @@ Bonjour advertising or browsing. Design:
   | `POST /unpair` | cookie | `204`; forgets this browser |
 
 - **Stream.** One SSE `data:` line per `ViewerLine`, encoded with
-  `JSONEncoder`: `{ id (UUID), channel, tint, text, time (ISO 8601 with
-  offset), voice? }`. Never sent: audio, confidence, rules, highlights,
+  `JSONEncoder`: `{ id (UUID), channelID, channel, tint, text, time (ISO
+  8601 with offset), voice? }`. Never sent: audio, confidence, rules, highlights,
   device or file names, the show name. A reconnecting browser sends
   `Last-Event-ID` and gets up to 50 lines or 5 minutes of backlog, capped at
   128 KB (newest lines kept). The page keeps at most 1,000 lines and sets
   text with `textContent` only.
+- **Channel list.** The first event on every stream, before any backlog, is
+  `event: channels` with `{"channels":[{"id","name","tint"}]}`: the show's
+  channels in show order, at most 256, names cut to 64 characters. It is sent
+  again, to open streams only, when the list changes (a rename, colour,
+  order, add or remove, or another show opened). It goes only to paired
+  viewers, on the same cookie-checked `/stream`; there is no new route. Lines
+  carry `channelID` so the page can match them to the list.
+- **Page.** A row of channel pills at all widths (colour from the tint
+  table, each a `<button>` with `aria-pressed`) with All and None; hidden
+  channel ids are kept in `localStorage` key `wilco.channels`. From 900 px
+  wide a List | Matrix switch appears (`wilco.view`). Matrix has one column
+  per channel, at least 180 px wide, scrolling sideways when wider than the
+  screen, with a "+N more →" button when columns sit off to the right.
+  Each column scrolls and follows on its own, with a ↓ button when the
+  reader has scrolled up. Lines from a channel no longer listed go in an
+  "Other" column, and "All channels are hidden" shows when every pill is
+  off. A changed channel list updates the pills and columns in place and
+  keeps the reader's scroll position. All text is set with `textContent`.
 - **Limits.** Headers 8 KB, body 512 bytes, `Content-Length` required, no
   chunked bodies, a complete request within 10 s, one request per connection,
   32 connections and 20 streams, 256 KB outgoing per stream, at most 3

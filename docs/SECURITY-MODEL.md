@@ -116,6 +116,10 @@ Info.plist check.) Before adding one:
   hash of the token is stored; wrong codes throttled per sender, never
   globally, and never able to close pairing; one request per connection;
   replay capped at 128 KB; no CORS; viewer text is data only.
+  The stream also sends the show's channel list (names, colours, order; at
+  most 256, names cut to 64 characters) to paired viewers only. The owner
+  approved this on 2026-12-03. It adds no new input on the Mac: the page
+  only reads, and shows the names with `textContent`.
 - Cap the size of a message, the per-connection buffer and the number of
   connections. Drop a connection that breaks the rules.
 - What arrives is untrusted like speech, and **never fires automation**.

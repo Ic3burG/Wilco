@@ -162,6 +162,12 @@ final class SharingController {
     }
 
     /// Capture stopped: the next show's viewers don't catch up on this one.
+    func clearBacklog() {
+        server?.clearBacklog()
+    }
+
+    // MARK: Show
+
     /// The open show changed. Builds the capped channel list and, only when
     /// it differs from the last one, remembers it and hands it to the server.
     func showChanged(_ show: ShowDocument) {
@@ -169,10 +175,6 @@ final class SharingController {
         guard list != channels else { return }
         channels = list
         server?.setChannels(list)
-    }
-
-    func clearBacklog() {
-        server?.clearBacklog()
     }
 
     // MARK: Pairing and viewers
