@@ -244,7 +244,9 @@ import Testing
         #expect(script.contains("wide.addEventListener(\"change\", applyView)"))
         #expect(script.contains("\"wilco.view\""))
         #expect(function("applyView").contains("matrix = wide.matches && view !== \"list\""))
-        #expect(ViewerPage.style.contains("min-width:240px"), "columns are at least 240 px wide")
+        #expect(ViewerPage.style.contains("flex:1 0 180px;min-width:180px"), "columns are at least 180 px wide")
+        // Older Safari has only addListener; the page must not throw there.
+        #expect(script.contains("else wide.addListener(applyView);"))
         #expect(ViewerPage.style.contains("overflow-x:auto"), "a wide matrix scrolls sideways")
     }
 
@@ -271,6 +273,44 @@ import Testing
         #expect(make.contains("ch.following = near(body)"))
         #expect(make.contains("\"↓\""))
         #expect(function("addLine").contains("ch.following && !paused"))
+    }
+
+    /// The show Mac re-sends the list on every reconnect: an unchanged list
+    /// does nothing, and a changed one keeps the reader's place.
+    @Test func channelsEventKeepsTheReadersPlace() {
+        let set = function("setChannels")
+        #expect(set.contains("if (unchanged) return;"))
+        #expect(set.contains("if (!ch.following) ch.body.scrollTop = top;"))
+        #expect(set.contains("if (ch.col.nextElementSibling !== col) $(\"matrix\").insertBefore(ch.col, col);"),
+                "only columns out of place move")
+        let regroup = function("regroup")
+        #expect(regroup.contains("if (entry.home !== ch)"), "only lines whose column changed move")
+        #expect(regroup.contains("insertBefore(entry.cell, after.get(ch) || null)"))
+        #expect(!regroup.contains("replaceChildren"))
+    }
+
+    /// iPadOS hides scrollbars, so columns off to the right are announced.
+    @Test func matrixShowsColumnsOffToTheRight() {
+        #expect(markup.contains("<button type=\"button\" class=\"more\" id=\"more\" hidden>"))
+        let more = function("updateMore")
+        #expect(more.contains("m.scrollWidth > m.clientWidth + 1"))
+        #expect(more.contains("\"+\" + count + \" more →\""))
+        let script = ViewerPage.script
+        #expect(script.contains("$(\"matrix\").addEventListener(\"scroll\", updateMore"))
+        #expect(script.contains("window.addEventListener(\"resize\", updateMore)"))
+        #expect(function("applyFilter").contains("updateMore()"))
+    }
+
+    @Test func sayWhenEveryChannelIsHidden() {
+        #expect(markup.contains("All channels are hidden. Tap a channel above to show it."))
+        #expect(function("applyFilter").contains("$(\"all-hidden\").hidden = !none;"))
+    }
+
+    /// Pairing again starts from the next stream's channel list.
+    @Test func returningToThePairFormForgetsChannels() {
+        let body = function("showPair")
+        #expect(body.contains("channels.clear()"))
+        #expect(body.contains("listed = false"))
     }
 
     /// The 1,000-row cap counts every line on the page, list and matrix alike.

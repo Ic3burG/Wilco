@@ -54,8 +54,9 @@ public enum ViewerPage {
     .pills .link{flex:none;padding:3px 4px}
     @media (max-width:600px){.tools{flex-wrap:wrap;row-gap:6px}.pills{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}}
     .link{border:0;background:none;padding:0;color:var(--accent);font-size:14px;white-space:nowrap}.link:disabled{opacity:.5}
-    .matrix{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
-    .col{position:relative;flex:1 0 240px;min-width:240px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+    .matrix{position:relative;flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+    .more{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:1;padding:8px 14px;border:0;border-radius:999px;background:var(--fill);color:#fff;font-size:15px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+    .col{position:relative;flex:1 0 180px;min-width:180px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
     .col-head{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:15px;font-weight:600;white-space:nowrap;background:var(--panel);border-top:3px solid var(--tint);border-bottom:1px solid var(--line)}
     .col-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:56px}
     .cell{padding:6px 12px;border-bottom:1px solid var(--line)}
@@ -101,6 +102,7 @@ public enum ViewerPage {
       let view = loadView();
       let matrix = false;
       let listed = false;
+      let moreTarget = null;
       let source = null;
       let connected = false;
       let checking = false;
@@ -212,52 +214,103 @@ public enum ViewerPage {
         channels.set(key, ch);
         $("pills").insertBefore(ch.pill, other.pill);
         $("matrix").insertBefore(ch.col, other.col);
+        updateMore();
       }
-      // The show's channel list. Pills and columns are kept and updated in place
-      // by id, so a rename, recolour or reorder keeps every line.
+      // The show's channel list, sent again on every reconnect. Pills and columns
+      // are kept by id and only moved when out of place, so a rename, recolour or
+      // reorder keeps every line, the reader's place and the focus.
       function setChannels(raw) {
         let list;
         try { list = JSON.parse(raw).channels; } catch (e) { return; }
         if (!Array.isArray(list)) return;
-        listed = true;
-        const next = new Map();
+        const next = [];
+        const ids = new Set();
         for (const item of list.slice(0, MAX_CHANNELS)) {
           if (!item || typeof item !== "object" || !isUUID(item.id)) continue;
           const id = item.id.toUpperCase();
-          if (next.has(id)) continue;
-          const ch = channels.get(id) || makeChannel(id, "", "gray");
-          ch.name = bounded(item.name, 64) || "Unnamed channel";
-          ch.tint = tintOf(item.tint);
-          next.set(id, ch);
+          if (ids.has(id)) continue;
+          ids.add(id);
+          next.push({ id, name: bounded(item.name, 64) || "Unnamed channel", tint: tintOf(item.tint) });
         }
-        for (const [key, ch] of channels) if (!next.has(key)) { ch.pill.remove(); ch.col.remove(); }
+        const now = [...channels.values()];
+        const unchanged = listed && now.length === next.length
+          && next.every((c, i) => now[i].key === c.id && now[i].name === c.name && now[i].tint === c.tint);
+        if (unchanged) return;
+        listed = true;
+        const tops = new Map(every().map((ch) => [ch, ch.body.scrollTop]));
+        for (const [key, ch] of channels) if (!ids.has(key)) { ch.pill.remove(); ch.col.remove(); }
+        const kept = new Map(channels);
         channels.clear();
-        for (const [key, ch] of next) {
-          channels.set(key, ch);
-          $("pills").insertBefore(ch.pill, other.pill);
-          $("matrix").insertBefore(ch.col, other.col);
+        for (const c of next) {
+          const ch = kept.get(c.id) || makeChannel(c.id, c.name, c.tint);
+          ch.name = c.name;
+          ch.tint = c.tint;
+          channels.set(c.id, ch);
+        }
+        let pill = other.pill;
+        let col = other.col;
+        for (const ch of [...channels.values()].reverse()) {
+          if (ch.pill.nextElementSibling !== pill) $("pills").insertBefore(ch.pill, pill);
+          if (ch.col.nextElementSibling !== col) $("matrix").insertBefore(ch.col, col);
+          pill = ch.pill;
+          col = ch.col;
         }
         regroup();
+        for (const [ch, top] of tops) if (!ch.following) ch.body.scrollTop = top;
       }
-      // Puts every line in its channel's column, oldest first, and colours its
-      // list row. Lines of a channel no longer in the show go to Other.
+      // Moves only the lines whose column changed, each in front of the first
+      // later line already there, and colours list rows. Lines of a channel no
+      // longer in the show go to Other.
       function regroup() {
         other.used = false;
-        for (const ch of every()) ch.body.replaceChildren();
-        for (const entry of order) {
+        const after = new Map();
+        for (let i = order.length - 1; i >= 0; i -= 1) {
+          const entry = order[i];
           const ch = home(entry.cid);
           if (ch === other) other.used = true;
           entry.row.className = "row t-" + ch.tint;
           entry.label.textContent = ch === other ? entry.channel : ch.name;
-          ch.body.append(entry.cell);
+          if (entry.home !== ch) {
+            ch.body.insertBefore(entry.cell, after.get(ch) || null);
+            entry.home = ch;
+          }
+          after.set(ch, entry.cell);
         }
         applyFilter();
       }
       function applyFilter() {
         for (const ch of every()) paint(ch);
-        for (const entry of order) entry.row.hidden = hidden.has(home(entry.cid).key);
+        for (const entry of order) entry.row.hidden = hidden.has(entry.home.key);
+        const shown = every().filter((ch) => !ch.pill.hidden);
+        const none = shown.length > 0 && shown.every((ch) => hidden.has(ch.key));
+        $("all-hidden").hidden = !none;
+        $("empty").hidden = none || order.length > 0;
         settle();
+        updateMore();
       }
+      // iPadOS hides scrollbars, so columns off to the right get a marker that
+      // says how many there are and scrolls to the first of them.
+      function updateMore() {
+        const m = $("matrix");
+        let count = 0;
+        let first = null;
+        if (matrix && m.scrollWidth > m.clientWidth + 1) {
+          const edge = m.scrollLeft + m.clientWidth + 1;
+          for (const col of m.children) {
+            if (col.hidden || col.offsetLeft + col.offsetWidth <= edge) continue;
+            count += 1;
+            first = first || col;
+          }
+        }
+        $("more").hidden = count === 0;
+        $("more").textContent = "+" + count + " more →";
+        moreTarget = first;
+      }
+      $("more").addEventListener("click", () => {
+        if (moreTarget) $("matrix").scrollTo({ left: moreTarget.offsetLeft, behavior: reduceMotion.matches ? "auto" : "smooth" });
+      });
+      $("matrix").addEventListener("scroll", updateMore, { passive: true });
+      window.addEventListener("resize", updateMore);
       // After the layout changes, whatever follows the newest line goes back to it.
       function settle() {
         if (paused) return;
@@ -273,6 +326,7 @@ public enum ViewerPage {
         $("matrix").hidden = !matrix;
         if (matrix) $("jump").hidden = true;
         settle();
+        updateMore();
       }
       // A narrow window shows the list but keeps the stored choice.
       function choose(next) {
@@ -282,7 +336,8 @@ public enum ViewerPage {
       }
       $("view-list").addEventListener("click", () => choose("list"));
       $("view-matrix").addEventListener("click", () => choose("matrix"));
-      wide.addEventListener("change", applyView);
+      if (wide.addEventListener) wide.addEventListener("change", applyView);
+      else wide.addListener(applyView);
       $("all").addEventListener("click", () => { hidden.clear(); saveHidden(); applyFilter(); });
       $("none").addEventListener("click", () => { for (const ch of every()) hidden.add(ch.key); saveHidden(); applyFilter(); });
 
@@ -313,9 +368,16 @@ public enum ViewerPage {
         order.length = 0;
         seen.clear();
         lines.replaceChildren();
-        for (const ch of every()) { ch.body.replaceChildren(); ch.following = true; ch.down.hidden = true; }
+        // The next stream's channel list brings the pills and columns back.
+        for (const ch of channels.values()) { ch.pill.remove(); ch.col.remove(); }
+        channels.clear();
+        listed = false;
+        other.body.replaceChildren();
+        other.following = true;
+        other.down.hidden = true;
         other.used = false;
         paint(other);
+        $("all-hidden").hidden = true;
         $("empty").hidden = false;
         $("jump").hidden = true;
         setPaused(false);
@@ -432,7 +494,7 @@ public enum ViewerPage {
         const stick = following && !paused;
         const stickColumn = ch.following && !paused;
         seen.add(id);
-        order.push({ id, cid, channel: name, label, row, cell });
+        order.push({ id, cid, channel: name, label, row, cell, home: ch });
         lines.append(row);
         ch.body.append(cell);
         while (order.length > MAX_LINES) {
@@ -441,7 +503,7 @@ public enum ViewerPage {
           old.row.remove();
           old.cell.remove();
         }
-        if (ch === other && !other.used) { other.used = true; paint(other); }
+        if (ch === other && !other.used) { other.used = true; paint(other); updateMore(); }
         $("empty").hidden = true;
         if (matrix) {
           if (stickColumn) ch.body.scrollTop = ch.body.scrollHeight;
@@ -568,7 +630,9 @@ public enum ViewerPage {
         </div>
         <div class="lines" id="lines" role="log" aria-live="polite" aria-label="Live transcript" tabindex="0"></div>
         <div class="matrix" id="matrix" hidden></div>
+        <button type="button" class="more" id="more" hidden>+0 more →</button>
         <p class="empty muted" id="empty">Waiting for lines…</p>
+        <p class="empty muted" id="all-hidden" hidden>All channels are hidden. Tap a channel above to show it.</p>
         <button type="button" class="jump" id="jump" hidden>New lines ↓</button>
       </section>
     </main>
