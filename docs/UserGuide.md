@@ -16,7 +16,7 @@ Report | every call, after the show
 # Your first show
 
 Allow about half an hour, plus time for downloads. You need a Mac with macOS
-15 or later and an audio interface that carries your comms. To practise, the
+26 or later and an audio interface that carries your comms. To practise, the
 Mac's own microphone is enough.
 
 ## Install Wilco
@@ -72,18 +72,17 @@ leaves it. Download models before show day, while you have a good connection.
 
 | Engine | Good for | Download |
 |---|---|---|
-| **Long-form (macOS 26)** | A busy channel where people talk over each other | One model per language |
-| **Dictation (macOS 26)** | Short calls such as "standby" and "go" | Uses the model macOS already has |
+| **Long-form** | A busy channel where people talk over each other | One model per language |
+| **Dictation** | Short calls such as "standby" and "go" | Uses the model macOS already has |
 | **Parakeet** | 25 European languages. Vocabulary works on English channels | About 600 MB |
-| **Whisper** | Many languages, and translating into English. The usual choice before macOS 26 | 75 MB to about 3 GB |
+| **Whisper** | Many languages, and translating into English. | 75 MB to about 3 GB |
 
 1. Open Settings with ⌘, and click **Speech Models**.
 2. Click **Install** beside the model you want. The ones your
    channels need are listed under **For This Show's Channels**.
 3. Wait for **Installed** with a green tick.
 
-Not sure? Keep the engine Wilco picks for you. That is Long-form on macOS 26
-and Whisper on older versions.
+Not sure? Keep the engine Wilco picks for you, which is Long-form.
 
 ## Make and test a rule
 

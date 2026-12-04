@@ -2208,3 +2208,38 @@ Tested only: the new labels have not been confirmed in the running app.
   the Whisper row, and "Whisper on older versions") and rebuild the HTML.
 - The viewer follow-ups and keychain clean-up in the previous section are
   still open; its macOS 26 item is done.
+
+## 2026-12-03: User guide
+
+- **Three linked guides in Help.** The Wilco User Guide (first show, every
+  screen, Settings, after the show), Show-Day Quick Answers for a running
+  show, and the OSC guide. All work offline and follow light or dark mode.
+- **? on every Settings page.** Destinations and Rules open the OSC guide, the
+  other eight open the User Guide. It opens the top of the page: Safari and
+  Chrome drop the section when an app opens a file.
+- **Guide pages.** `GuidePage` can split a page into parts and link to the
+  other guides. Links to anything else on disk stay plain text.
+- **Keeping it current.** A rule in CLAUDE.md, and tests: every entry in the
+  Settings search list and every labelled control in `Wilco/Settings` must be
+  in its page's section, and every link must have a target. The control test
+  found 14 missing labels, now added. The design lists what it can't see.
+- **Review.** A fresh reviewer checked the guides against the code: one
+  serious and nine important errors, all corrected in the text. Updated for
+  macOS 26 after that work landed.
+- **Security.** Checklist done by hand, no problems; `/security-review`
+  doesn't work in this setup. No guardrail list was widened.
+
+The user said it looks good. Help and three of the ten ? buttons were also
+checked in the running app by Claude, before the macOS 26 change.
+
+### Next steps / where we left off
+
+- **Cues after stop.** A line being spoken when you press ⌘. can still fire a
+  rule. The guides warn about it. Decide whether the app should block it; a
+  real cue spoken while stopping would then not fire either.
+- **Whisper Large v3 size:** Settings › Speech says about 1.5 GB and Speech
+  Models says about 3 GB. The guide says 3 GB.
+- **Guide follow-ups:** the search-list test accepts a passing mention and
+  could misread an indented code block; the humanizer writing pass was
+  skipped; the Local Network advice wasn't tried with permission refused.
+- The macOS 26 section's other next steps are still open.
