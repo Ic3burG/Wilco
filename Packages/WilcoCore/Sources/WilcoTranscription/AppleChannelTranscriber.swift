@@ -136,17 +136,21 @@ actor AppleChannelTranscriber: ChannelTranscriber {
         var voiceConverter: SampleRateConverter?
         while !Task.isCancelled {
             let samples = source.read(metering: &meter)
-            if !samples.isEmpty, let buffers = try? converter.convert(samples, sampleRate: source.sampleRate()) {
+            // Read once: the rate is 0 while the channel's device is stopped
+            // or rebuilding, and could change between two reads.
+            let rate = source.sampleRate()
+            if !samples.isEmpty, let buffers = try? converter.convert(samples, sampleRate: rate) {
                 for buffer in buffers { continuation.yield(AnalyzerInput(buffer: buffer)) }
                 if !buffers.isEmpty { receivedAudio = true }
-                if history != nil {
+                // At 0 Hz the analyzer was fed nothing, so the history's clock
+                // stays put (and `count / 0` would be an infinite time).
+                if history != nil, rate > 0 {
                     // The history's clock moves on by what the analyzer was
                     // fed, even when this resampler fails (silence is kept
                     // instead) or nothing needs the audio (the voice model
                     // isn't usable and clips are off, so nothing is kept),
                     // so later lines still find their own audio. Clips can
                     // come on mid-capture; lines from then on have audio.
-                    let rate = source.sampleRate()
                     let seconds = Double(samples.count) / rate
                     if annotator?.isUsable == true || clips?.clipSwitch.isOn == true {
                         if voiceConverter == nil { voiceConverter = SampleRateConverter.whisper() }

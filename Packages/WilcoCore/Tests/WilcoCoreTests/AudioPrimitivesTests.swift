@@ -67,6 +67,40 @@ struct AudioHistoryTests {
         #expect(after.count == 100)
         #expect(abs((after.first ?? 0) - 5) < 0.02)
     }
+
+    @Test func anEndlessStretchDoesNotStopTheClock() {
+        // Regression: a channel whose device had stopped reported 0 Hz, so a
+        // read moved the clock on by `count / 0`, an infinite time. The next
+        // line's audio fetch then crashed converting that to a sample index.
+        var history = AudioHistory(sampleRate: 100, seconds: 30)
+        history.append(ramp(from: 0, seconds: 2, rate: 100), lasting: 2)
+        history.append([], lasting: .infinity)
+        history.append(nil, lasting: .infinity)
+        history.append(nil, lasting: .nan)
+        history.append(nil, lasting: -1)
+        history.skip(.infinity)
+        history.skip(.nan)
+        history.append([1], endingAt: .infinity)
+        history.append([1], endingAt: .nan)
+        // None of those moved the clock, so audio still lines up afterwards.
+        let held = history.samples(from: 1, to: 2)
+        #expect(held.count == 100)
+        #expect(abs((held.first ?? 0) - 1) < 0.02)
+        history.append(ramp(from: 2, seconds: 1, rate: 100), lasting: 1)
+        let next = history.samples(from: 2, to: 3)
+        #expect(next.count == 100)
+        #expect(abs((next.first ?? 0) - 2) < 0.02)
+    }
+
+    @Test func anyAskedForSpanIsSafe() {
+        var history = AudioHistory(sampleRate: 100, seconds: 30)
+        history.append(ramp(from: 0, seconds: 2, rate: 100), lasting: 2)
+        #expect(history.samples(from: -.infinity, to: .infinity).count == 200)
+        #expect(history.samples(from: .nan, to: 1).isEmpty)
+        #expect(history.samples(from: 0, to: .nan).isEmpty)
+        #expect(history.samples(from: -1e300, to: 1e300).count == 200)
+        #expect(history.samples(from: 1e300, to: .infinity).isEmpty)
+    }
 }
 
 @Suite("Audio ring buffer")

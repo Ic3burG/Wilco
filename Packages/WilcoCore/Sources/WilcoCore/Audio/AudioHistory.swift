@@ -6,6 +6,9 @@ import Foundation
 /// Bounded: once full, the oldest audio is overwritten. Appended to by a
 /// transcriber's pump, never by the capture callback. Assumes the audio it is
 /// given is continuous: each append ends where the samples it holds end.
+///
+/// A time that isn't a real one (infinite, NaN, a negative length) leaves the
+/// clock where it was, so one bad reading can't break every later fetch.
 public struct AudioHistory: Sendable {
     public let sampleRate: Double
     /// Samples the history can hold.
@@ -27,6 +30,7 @@ public struct AudioHistory: Sendable {
 
     /// Adds `samples`, the last of which ends `offset` seconds into the session.
     public mutating func append(_ samples: [Float], endingAt offset: Double) {
+        guard offset.isFinite else { return }
         endOffset = offset
         guard !samples.isEmpty else { return }
         if buffer.isEmpty { buffer = [Float](repeating: 0, count: capacity) }
@@ -50,6 +54,7 @@ public struct AudioHistory: Sendable {
     /// silence of that length, so later audio is still found where it was
     /// heard.
     public mutating func append(_ samples: [Float]?, lasting seconds: Double) {
+        guard seconds.isFinite, seconds >= 0 else { return }
         let end = endOffset + seconds
         if let samples {
             append(samples, endingAt: end)
@@ -62,6 +67,7 @@ public struct AudioHistory: Sendable {
     /// stretch nobody will ask for. Audio held from before it is let go, as
     /// the history only holds continuous audio.
     public mutating func skip(_ seconds: Double) {
+        guard seconds.isFinite, seconds >= 0 else { return }
         endOffset += seconds
         count = 0
         writeIndex = 0
@@ -70,10 +76,15 @@ public struct AudioHistory: Sendable {
     /// The audio between two session offsets. Any part older than the history,
     /// or newer than its last sample, is left out.
     public func samples(from start: Double, to end: Double) -> [Float] {
-        guard count > 0, end > start else { return [] }
+        guard count > 0, end > start else { return [] }  // also false for NaN
         let oldest = endOffset - Double(count) / sampleRate
-        let first = max(Int(((start - oldest) * sampleRate).rounded()), 0)
-        let last = min(Int(((end - oldest) * sampleRate).rounded()), count)
+        // Clamped while still a Double: converting an infinite or huge
+        // position to Int would crash.
+        func index(_ offset: Double) -> Int {
+            Int(min(max(((offset - oldest) * sampleRate).rounded(), 0), Double(count)))
+        }
+        let first = index(start)
+        let last = index(end)
         guard first < last else { return [] }
         let capacity = capacity
         // The oldest held sample sits at `writeIndex` once the buffer has wrapped.
