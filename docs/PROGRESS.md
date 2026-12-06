@@ -2264,12 +2264,13 @@ checked in the running app by Claude, before the macOS 26 change.
   package suite green twice; the app builds with no new warnings.
 - **Guides.** No change: nothing the user sees or does is different.
 
-Tested only: not yet tried in the app with a device dropping out.
+Verified: the user rebuilt and confirmed the app works again (2026-12-06).
+A deliberate device dropout hasn't been tried.
 
 ### Next steps / where we left off
 
-- **Try it in the app.** Run a capture with voice changes or clips on and
-  unplug or switch the show device for a moment while someone speaks.
+- **Dropout check (optional).** Run a capture with voice changes or clips
+  on and unplug or switch the show device for a moment while someone speaks.
 - **Why the device stopped** in the session that crashed is unknown; the
   capture health log for that session would say.
 - The previous sections' next steps are still open.
