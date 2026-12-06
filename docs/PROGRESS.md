@@ -2243,3 +2243,33 @@ checked in the running app by Claude, before the macOS 26 change.
   could misread an indented code block; the humanizer writing pass was
   skipped; the Local Network advice wasn't tried with permission refused.
 - The macOS 26 section's other next steps are still open.
+
+## 2026-12-06: Crash when a device stops mid-capture
+
+- **What the user saw.** Opening Show Report seemed to hang the app. A
+  sample of the running Debug build showed the report window was fine: a
+  transcription thread had hit a Swift fatal error and Xcode's debugger had
+  paused the app on it.
+- **Cause.** While a channel's device is stopped or rebuilding, its sample
+  rate reads 0. The Apple transcriber's pump still moved the audio history's
+  clock on by `count / 0`, an infinite time. The next final line's audio
+  fetch (for voice changes or clips) crashed turning that into a sample
+  index in `AudioHistory.samples(from:to:)`.
+- **Fix.** The pump reads the rate once and leaves the history's clock alone
+  when the analyzer was fed nothing. `AudioHistory` ignores infinite, NaN or
+  negative times and clamps before converting to `Int`, so no time can crash
+  a fetch.
+- **Tests.** Two regression tests replay the 0 Hz sequence and ask for
+  impossible spans; before the fix they crashed with the same error. Full
+  package suite green twice; the app builds with no new warnings.
+- **Guides.** No change: nothing the user sees or does is different.
+
+Tested only: not yet tried in the app with a device dropping out.
+
+### Next steps / where we left off
+
+- **Try it in the app.** Run a capture with voice changes or clips on and
+  unplug or switch the show device for a moment while someone speaks.
+- **Why the device stopped** in the session that crashed is unknown; the
+  capture health log for that session would say.
+- The previous sections' next steps are still open.
