@@ -2290,8 +2290,14 @@ A deliberate device dropout hasn't been tried.
   (`50be0d39f944203a4c0613c186d84eba81760f734a4d90ea9e2dd34d599a8c48`).
 - **Guides.** No change: the release adds nothing the user sees.
 
+Verified: the user tried the 0.4.0 download and reported all checks good
+(2026-12-06).
+
 ### Next steps / where we left off
 
-- **Open the download on another Mac** (macOS 26): it should open with only
-  the usual "downloaded from the internet" prompt, then ask for the
-  microphone.
+- **Dropout check (optional)**, carried over: run a capture with voice
+  changes or clips on and unplug or switch the show device for a moment
+  while someone speaks.
+- **Tell macOS 15 testers** they stay on 0.3.0; 0.4.0 won't open for them.
+- **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
+  items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
