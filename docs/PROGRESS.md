@@ -2340,6 +2340,7 @@ them.
   two tests now use `moveSidebarItems`.
 - **Odd locale and time zone** (Lord Howe, Arabic): no failures apart from
   a time-budget test slowed by a parallel sanitizer run.
+- **Version 0.4.1** (build 3): a bug-fix release for the fixes above.
 - **Tooling.** A weekly `Sanitizers` workflow (Thread and Address), and
   `docs/TESTING.md`.
 - **Guides.** OSC.md: cooldowns count time actually passed. User Guide:
