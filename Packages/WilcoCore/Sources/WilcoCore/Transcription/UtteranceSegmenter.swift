@@ -104,7 +104,11 @@ public struct UtteranceSegmenter: Sendable {
     }
 
     private mutating func process(_ frame: [Float]) -> Utterance? {
-        let rms = (frame.reduce(0) { $0 + $1 * $1 } / Float(frame.count)).squareRoot()
+        // Capped at full scale: samples a broken driver sends can square to
+        // infinity, and an infinite level learned as the noise floor would
+        // leave the channel deaf until capture restarts. NaN reads as silence.
+        let measured = (frame.reduce(0) { $0 + $1 * $1 } / Float(frame.count)).squareRoot()
+        let rms = measured.isNaN ? 0 : min(measured, 1)
         let isSpeech = rms > max(minimumThreshold, noiseFloor * 4)
         let frameStart = processed
         processed += frame.count

@@ -2301,3 +2301,68 @@ Verified: the user tried the 0.4.0 download and reported all checks good
 - **Tell macOS 15 testers** they stay on 0.3.0; 0.4.0 won't open for them.
 - **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
   items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
+
+## 2026-12-06: Hunting bugs nobody wrote a test for
+
+The question was how to find bugs no test thinks of. Five techniques were
+tried, and each found something real. `docs/TESTING.md` says how to run
+them.
+
+- **Clock jumps.** Cue cooldowns and the viewer pairing window were timed
+  with the wall clock. A clock set back silenced every cue rule until the
+  clock caught up, and kept the pairing window and pending requests open.
+  Cooldowns now run on `ContinuousClock`, which never goes backwards, so a
+  clock change can neither miss a cue nor fire one "go" twice. The pairing
+  window and requests close when the clock steps back.
+- **Thread Sanitizer** over the whole suite: eight race reports, all from
+  empty reads of the audio ring writing to the runtime's shared
+  empty-array storage. Empty reads now return early but still mark the
+  reader present (an existing test caught a first fix that didn't). A
+  second run is clean. **Address Sanitizer** found nothing.
+- **Hostile audio values** (NaN, infinity, 0 Hz, absurd rates and counts)
+  through every audio helper. Crashes found and fixed: a long silent gap
+  in `AudioHistory` (`Int` of 1e300), the channel meter on huge samples or
+  an infinite rate, negative counts in the ring's pointer calls, a negative
+  buffer channel count in capture routing. A burst of huge samples also
+  left a channel's segmenter deaf for the rest of the session. Levels are
+  now capped, and device rates outside 1 kHz–1 MHz read as stopped.
+- **A trap audit** of every place the code can crash from outside input
+  added: the capture watchdog's unsigned time subtraction, which can trap
+  when the audio callback races it (no bad input needed); Show Review
+  crashing on a crafted transcript; Settings crashing on a NaN font size
+  in preferences; a huge `deviceChannel` overflowing the inspector; and
+  unrepaired diagnostics levels. All fixed, and each regression test was
+  run against the old code to confirm it fails there.
+- **Stateful random testing.** 300 seeded sequences of 40 random sidebar
+  and channel edits, with save and reopen, checking the show's invariants
+  after every step. It found that `moveChannels` (unused by the app) broke
+  the promise that `channels` is in display order. It was removed, and its
+  two tests now use `moveSidebarItems`.
+- **Odd locale and time zone** (Lord Howe, Arabic): no failures apart from
+  a time-budget test slowed by a parallel sanitizer run.
+- **Tooling.** A weekly `Sanitizers` workflow (Thread and Address), and
+  `docs/TESTING.md`.
+- **Guides.** OSC.md: cooldowns count time actually passed. User Guide:
+  the pairing code also stops if the clock is set back.
+- **Security.** Six rows added to §8 of the security model, plus rules in
+  §4.9. `/security-review` doesn't work in this setup, so the §5 checklist
+  was done by hand. Nothing new reads, sends or listens. The new workflow
+  is read-only, pins its actions and takes no outside input. No guardrail
+  list was widened.
+
+Tested only. Nothing in this section has been tried in the app yet.
+
+### Next steps / where we left off
+
+- **Try in the app:** a capture with cue rules while changing the Mac's
+  clock by hand; pairing a viewer.
+- **From the audit, not yet fixed:** voice lists in `VoiceTracker` and
+  confidences in `ClipSelector` grow for as long as a channel never pauses
+  (an open program feed); `ClipRecord` numbers aren't repaired;
+  `SessionDiagnostics.lostMinutes` can use a lot of memory on a crafted
+  file; `HAL.value` reads memory a driver may not have filled; a failed
+  diagnostics write stops diagnostics for the rest of the session.
+- **Soak test:** replay a 10-hour recording through `wilco-bench` and
+  watch memory, to catch growth that short tests can't.
+- Run the `Sanitizers` workflow once by hand after merging to see its time
+  on CI.

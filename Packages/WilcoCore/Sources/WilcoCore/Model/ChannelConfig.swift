@@ -76,7 +76,8 @@ public struct ChannelConfig: Codable, Equatable, Identifiable, Sendable {
         tint = try c.decodeIfPresent(ChannelTint.self, forKey: .tint) ?? .blue
         deviceUID = try c.decodeIfPresent(String.self, forKey: .deviceUID)
         // A negative input can only come from a damaged or hand-edited file.
-        deviceChannel = try c.decodeIfPresent(Int.self, forKey: .deviceChannel).flatMap { $0 >= 0 ? $0 : nil }
+        deviceChannel = try c.decodeIfPresent(Int.self, forKey: .deviceChannel)
+            .flatMap { (0...FileLimits.maximumDeviceChannel).contains($0) ? $0 : nil }
         groupID = try c.decodeIfPresent(UUID.self, forKey: .groupID)
         localeIdentifier = try c.decodeIfPresent(String.self, forKey: .localeIdentifier) ?? "en_US"
         // An engine this build does not know (a newer file, a hand edit) falls

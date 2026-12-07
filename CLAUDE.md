@@ -30,6 +30,9 @@ clean rebuild of a reference app that shipped only as a compiled binary. Read th
   real session transcripts (`DataLocations.transcripts`) or `WILCO_ASR_TESTS`. On
   CI they skip quietly, so a green CI run doesn't prove those tests passed.
   Run them locally when touching formats, reports or transcription.
+- `docs/TESTING.md` covers bug-hunting beyond ordinary tests: sanitizers,
+  hostile values, stateful random edits, clock jumps, odd locales. Run the
+  sanitizers after touching code shared between threads.
 - `WILCO_EXPORT_DIR=<folder>` makes the live-session report test write its
   HTML/SRT/VTT exports there so you can look at them.
 

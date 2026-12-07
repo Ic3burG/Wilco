@@ -46,7 +46,7 @@ public struct MatrixLayout: Equatable, Sendable {
     }
 
     private static func clampedWidth(_ width: Double) -> Double {
-        min(max(width, widthRange.lowerBound), widthRange.upperBound)
+        width.repaired(in: widthRange)
     }
 
     // MARK: Collapsing
@@ -84,8 +84,7 @@ public struct MatrixLayout: Equatable, Sendable {
     }
 
     private static func clampedFontSize(_ size: Double) -> Double {
-        let range = TranscriptAppearance.fontSizeRange
-        return min(max(size, range.lowerBound), range.upperBound)
+        size.isNaN ? TranscriptAppearance.defaultFontSize : size.repaired(in: TranscriptAppearance.fontSizeRange)
     }
 
     // MARK: Storage

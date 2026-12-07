@@ -129,7 +129,7 @@ struct ChannelEditingTests {
         var show = ShowDocument()
         let a = show.addChannel(), b = show.addChannel(), c = show.addChannel()
 
-        show.moveChannels(fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        show.moveSidebarItems([.channel(a.id)], toParent: nil, at: 3)
 
         #expect(show.channels.map(\.id) == [b.id, c.id, a.id])
     }
@@ -187,7 +187,8 @@ struct CaptureRestartTests {
         var show = ShowDocument()
         for _ in 0..<3 { show.addChannel() }
         let before = show
-        show.moveChannels(fromOffsets: [0], toOffset: 3)
+        show.moveSidebarItems([.channel(show.channels[0].id)], toParent: nil, at: 3)
+        #expect(show.channels.map(\.id) != before.channels.map(\.id))
         #expect(show.capturesSameInputs(as: before))
     }
 

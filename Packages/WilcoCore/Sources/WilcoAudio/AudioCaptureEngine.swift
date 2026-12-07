@@ -293,7 +293,12 @@ final class RTContext: @unchecked Sendable {
     }
 
     var secondsSinceLastCallback: Double {
-        Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - lastCallbackNanos.load(ordering: .relaxed)) / 1e9
+        // The IOProc can store a newer time between these two reads, so the
+        // stored time may be later than `now`. Unsigned subtraction would
+        // then trap; that counts as a callback just now.
+        let last = lastCallbackNanos.load(ordering: .relaxed)
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        return now > last ? Double(now - last) / 1e9 : 0
     }
 
     /// Real-time thread. No allocation, locks or Swift arrays.

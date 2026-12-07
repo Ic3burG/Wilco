@@ -16,6 +16,8 @@ public enum FileLimits {
     public static let maximumShowFileBytes = 20 * 1024 * 1024
     /// Longest rule cooldown, in seconds.
     public static let maximumCooldown: Double = 24 * 60 * 60
+    /// Far above any real device's inputs; keeps `deviceChannel + 1` safe.
+    public static let maximumDeviceChannel = 65_535
     /// Largest count a diagnostics row may carry (frames, utterances, cuts).
     public static let maximumCount = 1_000_000_000
 }
@@ -75,6 +77,14 @@ extension ChannelMinute {
         copy.speech = speech.map { $0.repaired(in: 0...60) }
         copy.cuts = cuts.map { $0.repaired(in: 0...FileLimits.maximumCount) }
         copy.recognize = recognize.map { $0.repaired(in: 0...FileLimits.maximumSessionSeconds) }
+        // Levels are dBFS. Float audio can go over 0 dB, but nothing past
+        // ±200 dB is meaningful.
+        copy.rms = rms.map { $0.repaired(in: -200...200) }
+        copy.peak = peak.map { $0.repaired(in: -200...200) }
+        copy.floor = floor.map { $0.repaired(in: -200...200) }
+        copy.classified = classified.map {
+            SoundShares(speech: $0.speech.repaired(in: 0...1), music: $0.music.repaired(in: 0...1), singing: $0.singing.repaired(in: 0...1))
+        }
         return copy
     }
 }

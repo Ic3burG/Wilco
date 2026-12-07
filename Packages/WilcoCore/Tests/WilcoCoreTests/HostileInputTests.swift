@@ -71,8 +71,8 @@ struct HostileInputTests {
         show.moveSidebarItems([.channel(channel.id), .channel(channel.id)], toParent: added.id, at: .max)
         show.deleteGroup(id: added.id)
         var evaluator = AutomationEvaluator()
-        _ = evaluator.evaluate(text: "Lights go", channelID: channel.id, in: show, at: .now)
-        _ = evaluator.evaluate(text: "Lights go", channelID: channel.id, in: show, at: .now)
+        _ = evaluator.evaluate(text: "Lights go", channelID: channel.id, in: show, at: ContinuousClock.now)
+        _ = evaluator.evaluate(text: "Lights go", channelID: channel.id, in: show, at: ContinuousClock.now)
         _ = CaptureRouting.plan(
             taps: show.channels.map { CaptureTap(id: $0.id, deviceChannel: $0.deviceChannel ?? 0) },
             bufferChannelCounts: [2, 8]
@@ -171,7 +171,7 @@ struct HostileInputTests {
             _ = show.addGroup()
             var evaluator = AutomationEvaluator()
             for channel in show.channels.prefix(4) {
-                _ = evaluator.evaluate(text: "Standby lights, go", channelID: channel.id, in: show, at: .now)
+                _ = evaluator.evaluate(text: "Standby lights, go", channelID: channel.id, in: show, at: ContinuousClock.now)
                 _ = AutomationEvaluator.highlights(for: "Standby lights, go", channelID: channel.id, in: show)
             }
             _ = CaptureRouting.plan(

@@ -173,6 +173,16 @@ Patterns come from show files and run on every line, on the main thread.
 - The audio callback doesn't allocate, lock or log, and only reads inputs
   validated before capture started (`CaptureRouting.plan`).
 - `@unchecked Sendable` needs a comment saying why it holds. (Guardrail.)
+- Audio hardware is untrusted input: a device's sample rate passes
+  `DeviceSampleRate.sanitised` (1 kHz to 1 MHz, else 0), and levels from
+  samples are capped before they become an `Int`.
+- Two threads' uptime stamps are subtracted only after checking which is
+  later. Unsigned subtraction traps when the other thread wins the race.
+- Timers that decide whether a cue fires use `ContinuousClock`, which never
+  goes backwards. Timers that guard access fail closed when the wall clock
+  steps back.
+- The `Sanitizers` workflow runs the package tests under Thread and
+  Address Sanitizer every week (and on demand).
 
 ### 4.10 Other people's code
 
@@ -225,6 +235,7 @@ it) and `/security-review` on the change.
   `.dmg`, never `.pkg`. Keep the EdDSA private key off the repository and
   off CI logs.
 - Dependabot and secret-scanning alerts are empty.
+- The latest `Sanitizers` workflow run is green.
 
 ## 7. Known limits
 
@@ -294,3 +305,9 @@ it) and `/security-review` on the change.
 | 2026-11-29 | A pairing request stayed on the show Mac after its browser left; Allow on it paired nobody | The request is withdrawn when its connection closes |
 | 2026-11-29 | Reconnect matched a network by subnet only, so it could restart on a guest network with the same range | No automatic restart; one click to resume on the same interface |
 | 2026-11-29 | A server too slow to stop at quit could save over the waiting Removes | One lock for every viewers-file write; the file is closed to later saves before the quit write |
+| 2026-12-06 | A wall-clock step back kept the viewer pairing window and pending requests open until the clock caught up | Both close when the clock steps back |
+| 2026-12-06 | A wall-clock step back silenced cue rules (a step forward could have let one "go" fire twice) | Cooldowns on `ContinuousClock` |
+| 2026-12-06 | The capture watchdog's unsigned time subtraction could trap when the audio callback raced it | Read in order, saturating |
+| 2026-12-06 | Huge or infinite samples from a driver crashed the channel meter, or left a channel deaf for the rest of the session | Levels capped; rates outside 1 kHz–1 MHz read as stopped |
+| 2026-12-06 | A crafted transcript crashed Show Review ("times an hour" over an instant); a NaN font size in preferences crashed Settings; a huge `deviceChannel` overflowed the inspector | `Int(safely:)`, NaN-proof clamps, `deviceChannel` bounded on decode |
+| 2026-12-06 | Diagnostics levels (`rms`, `peak`, `floor`, sound shares) weren't repaired | `FileRepair` |

@@ -150,11 +150,14 @@ public struct ViewerPairing: Sendable {
 
     private mutating func sweep(now: Date) {
         pending.removeAll { request in
-            let old = now.timeIntervalSince(request.asked) >= Self.pendingSeconds
+            // A clock set back ends a request too: these timers guard access, so
+            // they fail closed rather than stay open until the clock catches up.
+            let age = now.timeIntervalSince(request.asked)
+            let old = age < 0 || age >= Self.pendingSeconds
             if old { unreported.append(request.id) }
             return old
         }
-        if let opened, now.timeIntervalSince(opened) >= Self.windowSeconds {
+        if let opened, case let age = now.timeIntervalSince(opened), age < 0 || age >= Self.windowSeconds {
             close()
         }
     }

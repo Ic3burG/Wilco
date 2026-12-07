@@ -442,6 +442,8 @@ final class AppModel {
         case .event(let event):
             let show = document
             let now = Date()
+            // Cooldowns use a clock that never steps back; see AutomationEvaluator.
+            let cueTime = ContinuousClock.now
             defer { reportStalledPatterns(in: show) }
             switch event.stage {
             case .complete:
@@ -449,7 +451,7 @@ final class AppModel {
                 var firings: [AutomationEvaluator.Firing] = []
                 guard let segment = timeline.apply(event, at: now, annotate: { segment in
                     segment.highlights = AutomationEvaluator.highlights(for: segment.text, channelID: segment.channelID, in: show)
-                    firings = evaluator.evaluate(segment, in: show, at: now)
+                    firings = evaluator.evaluate(segment, in: show, at: cueTime)
                     segment.matchedKeywords = AutomationEvaluator.matchedKeywords(firings)
                 }) else { return }
                 write(segment)
@@ -462,7 +464,7 @@ final class AppModel {
                 timeline.apply(event, at: now)
                 let text = event.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard event.isFinal, !text.isEmpty else { return }
-                let firings = evaluator.evaluate(text: text, channelID: event.channelID, in: show, at: now)
+                let firings = evaluator.evaluate(text: text, channelID: event.channelID, in: show, at: cueTime)
                 pendingLines.recognized(
                     event.lineID, text: text, keywords: AutomationEvaluator.matchedKeywords(firings), at: now
                 )

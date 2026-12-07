@@ -432,7 +432,7 @@ each time Wilco opens. To set it up, see
 | **Share the live transcript** | Turns the viewer on or off |
 | **Sharing network** | The **Network** menu. Only devices on this network can connect |
 | **Sharing port** | The **Port** box. 8443 unless you change it |
-| **Pair a Viewer…** | Shows a code for a new device. It stops working after 5 minutes, or once you allow a device |
+| **Pair a Viewer…** | Shows a code for a new device. It stops working after 5 minutes, once you allow a device, or if the Mac's clock is set back (show a new code) |
 | **Viewers** | Paired devices. **Remove** stops one at once, and **Remove All…** stops them all |
 | **Certificate fingerprint** | Beside **Certificate**. Compare it with the browser's warning to be sure you reached this Mac |
 | **Make New Certificate…** | Only if the old one may have leaked. Browsers then show a warning again |

@@ -51,7 +51,9 @@ public enum CaptureRouting {
             }
             var remaining = tap.deviceChannel
             var routed = false
-            for (bufferIndex, channels) in bufferChannelCounts.enumerated() {
+            for (bufferIndex, reported) in bufferChannelCounts.enumerated() {
+                // A negative count would make `remaining` grow and overflow.
+                let channels = max(reported, 0)
                 if remaining < channels {
                     plan.routes.append(CaptureRoute(
                         tapID: tap.id, bufferIndex: bufferIndex,
@@ -82,7 +84,20 @@ public struct RecoveryPolicy: Sendable {
 
     /// Delay before rebuild attempt `attempt` (1-based): 0.5, 1, 2, 4, 8, 8…
     public func delay(forAttempt attempt: Int) -> Double {
-        min(maximumDelay, initialDelay * pow(2, Double(max(0, attempt - 1))))
+        min(maximumDelay, initialDelay * pow(2, Double(attempt > 1 ? attempt - 1 : 0)))
+    }
+}
+
+/// A device's reported sample rate, or 0 ("not running") when the report is
+/// unusable. A stopped device reports 0 and a broken driver can report NaN,
+/// infinity or absurd values; frame counts and buffer sizes are computed
+/// from this number, so only real rates get through.
+public enum DeviceSampleRate {
+    /// Below any real capture rate, and above CoreAudio's highest (768 kHz).
+    public static let usable: ClosedRange<Double> = 1_000...1_000_000
+
+    public static func sanitised(_ reported: Double) -> Double {
+        usable.contains(reported) ? reported : 0
     }
 }
 

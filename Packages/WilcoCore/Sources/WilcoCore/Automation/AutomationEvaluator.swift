@@ -8,28 +8,39 @@ public struct AutomationEvaluator: Sendable {
         public var matched: [String]
     }
 
-    private var lastFired: [AutomationRule.ID: Date] = [:]
+    /// When each rule last fired, on a clock that never goes backwards. The
+    /// wall clock can be stepped (time sync, someone setting the time), and
+    /// a cooldown timed by it would then either silence a rule until the
+    /// clock caught up or end early and let one spoken "go" fire twice.
+    private var lastFired: [AutomationRule.ID: ContinuousClock.Instant] = [:]
 
     public init() {}
 
     /// Rules fired by `segment`, in rule order. A rule within its cooldown
     /// is skipped: comms repeat, and one spoken standby should fire one cue.
-    public mutating func evaluate(_ segment: TranscriptSegment, in show: ShowDocument, at now: Date) -> [Firing] {
+    public mutating func evaluate(_ segment: TranscriptSegment, in show: ShowDocument, at now: ContinuousClock.Instant) -> [Firing] {
         evaluate(text: segment.text, channelID: segment.channelID, in: show, at: now)
     }
 
     /// Rules fired by a line's text on a channel. Used for a recognised line,
     /// which fires rules before it becomes a segment.
-    public mutating func evaluate(text: String, channelID: UUID, in show: ShowDocument, at now: Date) -> [Firing] {
+    public mutating func evaluate(text: String, channelID: UUID, in show: ShowDocument, at now: ContinuousClock.Instant) -> [Firing] {
         var firings: [Firing] = []
         for rule in show.rules where rule.isEnabled && Self.listens(rule.channelIDs, to: channelID) {
             let matched = KeywordMatcher.matches(rule.phrases, in: text, mode: rule.matchMode)
             guard !matched.isEmpty else { continue }
-            if let last = lastFired[rule.id], now.timeIntervalSince(last) < rule.cooldown { continue }
+            if let last = lastFired[rule.id], Self.seconds(from: last, to: now) < rule.cooldown { continue }
             lastFired[rule.id] = now
             firings.append(Firing(rule: rule, matched: matched))
         }
         return firings
+    }
+
+    /// Compared as a Double: the cooldown comes from a show file, and making
+    /// a Duration from a huge one would trap.
+    static func seconds(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> Double {
+        let gap = start.duration(to: end).components
+        return Double(gap.seconds) + Double(gap.attoseconds) * 1e-18
     }
 
     public mutating func reset() {

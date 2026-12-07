@@ -44,19 +44,6 @@ extension ShowDocument {
         change(&channels[index])
     }
 
-    /// Same semantics as SwiftUI's `onMove`: `destination` is an offset in the
-    /// list before the moved items are removed.
-    public mutating func moveChannels(fromOffsets source: IndexSet, toOffset destination: Int) {
-        channels.moveElements(fromOffsets: source, toOffset: destination)
-    }
-}
-
-extension Array {
-    /// SwiftUI's `move(fromOffsets:toOffset:)`, without importing SwiftUI.
-    mutating func moveElements(fromOffsets source: IndexSet, toOffset destination: Int) {
-        let moving = source.map { self[$0] }
-        let insertAt = destination - source.count { $0 < destination }
-        for offset in source.reversed() { remove(at: offset) }
-        insert(contentsOf: moving, at: insertAt)
-    }
+    // Channels are reordered with `moveSidebarItems`, which keeps `channels`
+    // in display order. A plain array move here could not know about folders.
 }

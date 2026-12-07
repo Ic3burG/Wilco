@@ -82,6 +82,9 @@ public struct ChannelMeter: Sendable {
         self.clipSeconds = clipSeconds
     }
 
+    /// Above any real device's rate (CoreAudio's highest is 768 kHz).
+    static let maximumSampleRate = 1_000_000.0
+
     /// dBFS of a linear amplitude; nil for silence.
     static func decibels(_ amplitude: Double) -> Double? {
         amplitude > 0 ? 20 * log10(amplitude) : nil
@@ -99,7 +102,9 @@ public struct ChannelMeter: Sendable {
             minute = Minute(index: index, droppedStart: droppedFrames, droppedLast: droppedFrames)
         }
         minute?.droppedLast = droppedFrames
-        guard sampleRate > 0, !samples.isEmpty else { return }
+        // The rate is the device's own report. A stopped device says 0 and a
+        // broken driver can say anything; frame sizes below come from it.
+        guard sampleRate > 0, sampleRate <= Self.maximumSampleRate, !samples.isEmpty else { return }
 
         if sampleRate != rate {
             rate = sampleRate
@@ -203,7 +208,9 @@ public struct ChannelMeter: Sendable {
                 // quietest level of frames that carried any signal.
                 if let decibels = Self.decibels(Double(level)) {
                     m.frames += 1
-                    let bin = Int(decibels.rounded(.down)) - Self.histogramLow
+                    // Samples near Float's limit square to infinity: clamp
+                    // before converting, or the conversion traps.
+                    let bin = Int(safely: min(max(decibels.rounded(.down), -1_000), 1_000)) - Self.histogramLow
                     m.histogram[min(Self.binCount - 1, max(0, bin))] += 1
                 }
                 let isSound = level > ReviewThresholds.soundFloor

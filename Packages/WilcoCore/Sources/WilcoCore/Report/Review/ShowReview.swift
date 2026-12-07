@@ -223,7 +223,7 @@ private struct Builder {
     }
 
     static func dBText(_ value: Double) -> String {
-        value < 0 ? "−\(Int(abs(value).rounded()))" : "\(Int(value.rounded()))"
+        value < 0 ? "−\(Int(safely: abs(value).rounded()))" : "\(Int(safely: value.rounded()))"
     }
 
     mutating func checkBusy() {
@@ -470,7 +470,7 @@ private struct Builder {
                 && Double(hits.count) / hours >= ReviewThresholds.commonPhrasePerHour
         }
         for (phrase, hits) in highlightHits where common(hits) {
-            let perHour = Int((Double(hits.count) / hours).rounded())
+            let perHour = Int(safely: (Double(hits.count) / hours).rounded())
             for highlight in highlights(withPhrase: phrase) {
                 let channels = Set(hits.map(\.channelID)).count
                 add(Finding(
@@ -484,7 +484,7 @@ private struct Builder {
             }
         }
         for (phrase, hits) in ruleHits where common(hits) {
-            let perHour = Int((Double(hits.count) / hours).rounded())
+            let perHour = Int(safely: (Double(hits.count) / hours).rounded())
             for rule in show.rules where rule.isEnabled && rule.phrases.contains(where: { $0.lowercased() == phrase }) {
                 add(Finding(
                     id: "phrase:\(rule.id):\(phrase)", severity: .warning,

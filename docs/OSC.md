@@ -99,7 +99,7 @@ Activity until you pick another destination.
 | Listen For | The phrases to match. Matching is on whole words and ignores case and punctuation, so "Stand by" and "standby" match each other. |
 | Match | **Contains any phrase** (the usual choice), **Contains all phrases**, **Starts with**, or **Matches regular expression**. |
 | Channels | Which comms channels the rule listens to. With none ticked, it listens to every channel. Listen only to the caller (for example the Stage Manager) so other channels can't fire cues by accident. |
-| Cooldown | Seconds before the rule can fire again. Rules made with **New Rule** start at 3 s, but a rule from an imported or older show can be at 0 s. It stops "go… go" across two lines from firing the cue twice. |
+| Cooldown | Seconds before the rule can fire again. Rules made with **New Rule** start at 3 s, but a rule from an imported or older show can be at 0 s. It stops "go… go" across two lines from firing the cue twice. It counts time actually passed, so changing the Mac's clock mid-show doesn't cut it short or stretch it. |
 | Actions | What to do when it matches. A rule can have several actions: OSC, MIDI, webhook, notification or a cue marker. |
 
 Wilco also passes each rule's phrases to the speech engine as vocabulary, so

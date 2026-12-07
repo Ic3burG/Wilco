@@ -20,7 +20,8 @@ public struct TranscriptAppearance: Equatable, Sendable {
         showTimecode: Bool = true,
         newestFirst: Bool = false
     ) {
-        self.fontSize = min(max(fontSize, Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound)
+        // `repaired` maps NaN to the low end; plain min/max would keep it.
+        self.fontSize = fontSize.isNaN ? Self.defaultFontSize : fontSize.repaired(in: Self.fontSizeRange)
         self.followLive = followLive
         self.showTimecode = showTimecode
         self.newestFirst = newestFirst

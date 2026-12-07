@@ -76,7 +76,7 @@ enum HAL {
     }
 
     static func nominalSampleRate(of device: AudioObjectID) -> Double {
-        (try? value(device, address(kAudioDevicePropertyNominalSampleRate), as: Float64.self)) ?? 0
+        DeviceSampleRate.sanitised((try? value(device, address(kAudioDevicePropertyNominalSampleRate), as: Float64.self)) ?? 0)
     }
 
     /// The IOProc reads samples as 32-bit floats. CoreAudio presents input

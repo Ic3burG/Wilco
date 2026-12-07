@@ -25,7 +25,7 @@ public struct AudioHistory: Sendable {
 
     public init(sampleRate: Double = 16_000, seconds: Double = 30) {
         self.sampleRate = sampleRate
-        capacity = max(Int(sampleRate * seconds), 1)
+        capacity = max(Int(safely: sampleRate * seconds), 1)
     }
 
     /// Adds `samples`, the last of which ends `offset` seconds into the session.
@@ -59,7 +59,11 @@ public struct AudioHistory: Sendable {
         if let samples {
             append(samples, endingAt: end)
         } else {
-            append([Float](repeating: 0, count: Int((seconds * sampleRate).rounded())), endingAt: end)
+            // Silence: only the newest `capacity` samples are kept, so build no
+            // more than that. A huge gap would otherwise trap converting to Int
+            // or try to allocate the whole gap.
+            let frames = min(max((seconds * sampleRate).rounded(), 0), Double(capacity))
+            append([Float](repeating: 0, count: Int(safely: frames)), endingAt: end)
         }
     }
 
@@ -76,12 +80,13 @@ public struct AudioHistory: Sendable {
     /// The audio between two session offsets. Any part older than the history,
     /// or newer than its last sample, is left out.
     public func samples(from start: Double, to end: Double) -> [Float] {
-        guard count > 0, end > start else { return [] }  // also false for NaN
+        // Also false for NaN. A history with no usable rate holds no timeline.
+        guard count > 0, end > start, sampleRate > 0, sampleRate.isFinite else { return [] }
         let oldest = endOffset - Double(count) / sampleRate
         // Clamped while still a Double: converting an infinite or huge
         // position to Int would crash.
         func index(_ offset: Double) -> Int {
-            Int(min(max(((offset - oldest) * sampleRate).rounded(), 0), Double(count)))
+            Int(safely: min(max(((offset - oldest) * sampleRate).rounded(), 0), Double(count)))
         }
         let first = index(start)
         let last = index(end)

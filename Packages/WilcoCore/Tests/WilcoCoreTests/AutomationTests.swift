@@ -92,16 +92,16 @@ struct AutomationEvaluatorTests {
             AutomationRule(name: "Disabled", isEnabled: false, phrases: ["go"]),
         ]
         var evaluator = AutomationEvaluator()
-        let start = Date()
+        let start = ContinuousClock.now
 
         let first = evaluator.evaluate(segment("Lighting go", on: lx.id), in: show, at: start)
         #expect(first.map(\.rule.name) == ["Any GO"])
         #expect(first.first?.matched == ["go"])
 
-        let tooSoon = evaluator.evaluate(segment("Go again", on: lx.id), in: show, at: start.addingTimeInterval(2))
+        let tooSoon = evaluator.evaluate(segment("Go again", on: lx.id), in: show, at: start + .seconds(2))
         #expect(tooSoon.isEmpty)
 
-        let later = evaluator.evaluate(segment("Sound go", on: sound.id), in: show, at: start.addingTimeInterval(6))
+        let later = evaluator.evaluate(segment("Sound go", on: sound.id), in: show, at: start + .seconds(6))
         #expect(later.map(\.rule.name) == ["Any GO", "Sound only"])
     }
 
@@ -128,10 +128,10 @@ struct AutomationEvaluatorTests {
         let channel = show.addChannel()
         show.rules = [AutomationRule(name: "GO", phrases: ["go"], cooldown: 5)]
         var evaluator = AutomationEvaluator()
-        let now = Date()
+        let now = ContinuousClock.now
         #expect(evaluator.evaluate(text: "LX go", channelID: channel.id, in: show, at: now).map(\.rule.name) == ["GO"])
         // Shares the cooldown with segment evaluation.
-        #expect(evaluator.evaluate(segment("go", on: channel.id), in: show, at: now.addingTimeInterval(1)).isEmpty)
+        #expect(evaluator.evaluate(segment("go", on: channel.id), in: show, at: now + .seconds(1)).isEmpty)
     }
 
     @Test func matchedKeywordsAreUniqueAcrossFirings() {
