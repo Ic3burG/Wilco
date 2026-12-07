@@ -2274,3 +2274,24 @@ A deliberate device dropout hasn't been tried.
 - **Why the device stopped** in the session that crashed is unknown; the
   capture health log for that session would say.
 - The previous sections' next steps are still open.
+
+## 2026-12-06: Release 0.4.0 (test build)
+
+- **Published** [Wilco 0.4.0](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.0)
+  as a pre-release, built from `b951b2c` (version 0.4.0, build 2) by the
+  steps in `docs/RELEASING.md`. New since 0.3.0: the browser viewer, the
+  guides in the app, the macOS 26 minimum and the fix for the crash when a
+  device stops mid-capture. The notes tell macOS 15 testers to keep 0.3.0.
+- **Checks.** Package tests and the CI build passed before the bump landed.
+  The export is signed with Developer ID and the hardened runtime, was
+  notarized (Accepted) and stapled, and `spctl` reports
+  `source=Notarized Developer ID`. The uploaded `Wilco-0.4.0.zip`
+  downloads back with the same SHA-256
+  (`50be0d39f944203a4c0613c186d84eba81760f734a4d90ea9e2dd34d599a8c48`).
+- **Guides.** No change: the release adds nothing the user sees.
+
+### Next steps / where we left off
+
+- **Open the download on another Mac** (macOS 26): it should open with only
+  the usual "downloaded from the internet" prompt, then ask for the
+  microphone.
