@@ -2428,6 +2428,7 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   and clearing quarantine, left to the user in Finder. Screenshot taken of
   the sheet with the Debug build opened from the test image (tested, not
   verified).
+- **Version 0.4.2** (build 4): the first release shipped as a disk image.
 - **Guides.** User guide "Install Wilco" now describes the disk image and
   the notice; QuickAnswers and OSC unchanged (nothing affects a running
   show).
