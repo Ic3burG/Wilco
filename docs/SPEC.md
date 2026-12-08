@@ -854,6 +854,23 @@ notifications (→ `202 Accepted`). Errors: parse error, invalid request,
 - Ship updates as a signed `.zip` or `.dmg`, not a `.pkg` installer. Sparkle
   does not check `.pkg` updates for downgrades (GHSA-gcjm-h3jh-p2vc, fixed in
   Sparkle 2.11); move to 2.11 once it is released.
+- **Install by dragging.** From 0.4.2 the download is a signed, notarized,
+  stapled `.dmg` holding `Wilco.app` and a shortcut to `/Applications`
+  (`scripts/make-dmg.sh`). Wilco needs nothing outside its bundle (no driver,
+  helper or root step; the login item is `SMAppService`), so there is no
+  installer.
+- **Install-location notice.** At launch, `InstallLocation` classifies the
+  bundle path: under `/Applications` or `~/Applications` is installed; a
+  path with an `AppTranslocation` component is a translocated download; a
+  read-only volume under `/Volumes` is the disk image; anything else
+  (external drive, build folder) is left alone. For the disk image and
+  translocation, a sheet on the main window explains how to move Wilco,
+  with **Quit and Show Applications**, **Keep Using** and **Don't show this
+  again** (`InstallLocationNotice.dontShow` in user defaults). Wilco never
+  copies or moves itself: that would mean writing into `/Applications` and
+  clearing the download's quarantine, which stays the user's decision in
+  Finder. Capture never starts at launch, so the sheet can't interrupt a
+  show.
 
 ### 12.1 Security for the network features
 

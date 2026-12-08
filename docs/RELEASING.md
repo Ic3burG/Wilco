@@ -83,11 +83,26 @@ R=~/wilco-release-<version> && mkdir -p $R
    xcrun stapler staple $R/export/Wilco.app
    spctl --assess --type execute -vv $R/export/Wilco.app
    ```
-6. **Make the download** from the stapled app, and note its checksum:
+6. **Make the download.** Wilco ships as a disk image: the app beside a
+   shortcut to Applications, so people drag it into place. Never as a `.pkg`
+   installer (see `docs/SPEC.md` §12). The script builds the image from the
+   stapled app, signs it with Developer ID, notarizes and staples it, runs
+   the check a downloaded image gets, and prints its checksum. Note the
+   checksum. It takes a second wait for Apple:
    ```
-   ditto -c -k --keepParent $R/export/Wilco.app $R/Wilco-<version>.zip
-   shasum -a 256 $R/Wilco-<version>.zip
+   scripts/make-dmg.sh $R/export/Wilco.app <version> $R
    ```
+   The `spctl` line should say `accepted` and
+   `source=Notarized Developer ID`. On macOS 27 `hdiutil` prints a
+   deprecation warning; it still works and runs on every macOS the
+   maintainer might build on.
+
+   The app is notarized and stapled on its own first (steps 4–5) because
+   the image's ticket doesn't travel with the app once it's copied out: a
+   venue Mac with no internet checks the app's own ticket.
+7. **Try the image.** Open it, drag Wilco onto Applications, eject it, and
+   open Wilco from Applications. Opening Wilco straight from the image
+   instead should show the "Move Wilco to your Applications folder" notice.
 
 ## Publish
 
@@ -98,17 +113,20 @@ R=~/wilco-release-<version> && mkdir -p $R
    ```
 2. Write release notes: what's new, what isn't in the build yet, macOS 26
    or later (until everyone has moved on, say that macOS 15 testers can keep
-   0.3.0 but can't open newer builds), and install steps. Use the previous release as a template.
+   0.3.0 but can't open newer builds), and install steps: open the `.dmg`,
+   drag Wilco onto Applications, eject it, open Wilco from Applications.
+   Releases up to 0.4.1 were `.zip` files; say the download is now a disk
+   image. Use the previous release as a template.
 3. Create the release. Use `--prerelease` while the README says Wilco is in
    testing:
    ```
-   gh release create v<version> $R/Wilco-<version>.zip --prerelease \
+   gh release create v<version> $R/Wilco-<version>.dmg --prerelease \
      --verify-tag --title "Wilco <version>" --notes-file notes.md
    ```
 4. Download it back and check the checksum matches step 6:
    ```
-   gh release download v<version> -p 'Wilco-<version>.zip' -D $R/check
-   shasum -a 256 $R/check/Wilco-<version>.zip
+   gh release download v<version> -p 'Wilco-<version>.dmg' -D $R/check
+   shasum -a 256 $R/check/Wilco-<version>.dmg
    ```
 5. Open the download on another Mac. It should open with only the usual
    "downloaded from the internet" prompt, then ask for the microphone.
@@ -117,7 +135,8 @@ R=~/wilco-release-<version> && mkdir -p $R
 ## Later
 
 - **Automatic updates (Sparkle)** will read a feed that points at these
-  release files. Sparkle needs its own signing key; keep it out of the repo.
+  release files. Sparkle installs from a `.dmg` as well as a `.zip`, so the
+  same file serves both. Sparkle needs its own signing key; keep it out of the repo.
   Every feed item for a build after 0.3.0 must carry
   `<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>`, so a
   Mac on macOS 15 isn't offered an update it can't open.

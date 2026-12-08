@@ -231,6 +231,10 @@ it) and `/security-review` on the change.
 - Release configuration, signed with the team's Developer ID, hardened
   runtime on, **no** `get-task-allow`, notarized and stapled.
 - `codesign -d --entitlements -` shows only audio input.
+- The download is a `.dmg` that is itself Developer ID signed, notarized
+  and stapled, and `spctl --assess --type open` accepts it
+  (`scripts/make-dmg.sh` does all of it). No `.pkg`: nothing in Wilco needs
+  an installer's root scripts.
 - Updates: `SUPublicEDKey` set, feed over HTTPS, shipped as `.zip` or
   `.dmg`, never `.pkg`. Keep the EdDSA private key off the repository and
   off CI logs.

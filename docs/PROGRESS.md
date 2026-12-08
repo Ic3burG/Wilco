@@ -2403,3 +2403,46 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - Run the `Sanitizers` workflow once by hand to see its time on CI.
 - **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
   items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
+
+## 2026-12-07: Drag-to-Applications disk image
+
+- **Install decision.** Wilco ships as a drag-to-Applications `.dmg`, not a
+  `.pkg` installer: it needs nothing outside its bundle (audio-input
+  entitlement only, no driver or helper, login item via `SMAppService`),
+  Sparkle updates an app the user owns without a password, and a `.pkg`
+  would bring root install scripts and Sparkle's `.pkg` downgrade gap.
+- **`scripts/make-dmg.sh`** builds the download from the stapled app: the
+  app plus an Applications shortcut, LZFSE-compressed and read-only, then
+  signs the image with Developer ID, notarizes, staples and checks it with
+  `spctl --type open`. `docs/RELEASING.md` uses it in place of the zip
+  step, and the security model's release checklist checks the image.
+  Tried on this Mac with an unsigned Debug build: the image mounts
+  read-only with Wilco and the Applications shortcut. Signing and
+  notarizing the image are untested until the next release.
+- **Install-location notice.** At launch, `InstallLocation` (WilcoCore,
+  `InstallLocationTests`) spots Wilco running from the disk image or from
+  a translocated download, and a sheet explains how to move it, with
+  **Quit and Show Applications**, **Keep Using** and **Don't show this
+  again**. Applications, external drives and build folders get nothing.
+  Wilco never moves itself: that would mean writing into `/Applications`
+  and clearing quarantine, left to the user in Finder. Screenshot taken of
+  the sheet with the Debug build opened from the test image (tested, not
+  verified).
+- **Guides.** User guide "Install Wilco" now describes the disk image and
+  the notice; QuickAnswers and OSC unchanged (nothing affects a running
+  show).
+
+### Next steps / where we left off
+
+- **Release 0.4.2 as a `.dmg`** with `scripts/make-dmg.sh`; say in the notes
+  that the download is now a disk image.
+- Try the notice from a real download (translocation only happens to a
+  quarantined download), and on the disk image.
+- **From the audit, still open:** growth in `VoiceTracker` voices and
+  `ClipSelector` confidences on a channel that never pauses; `ClipRecord`
+  repair; `SessionDiagnostics.lostMinutes` memory on a crafted file;
+  `HAL.value` on memory a driver may not fill; a failed diagnostics write
+  stopping diagnostics for the session.
+- **Soak test** with a 10-hour recording through `wilco-bench`.
+- **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
+  items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.

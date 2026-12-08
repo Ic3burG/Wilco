@@ -21,9 +21,20 @@ Mac's own microphone is enough.
 
 ## Install Wilco
 
-1. Download the latest `.zip` from the
+1. Download the latest `.dmg` from the
    [Releases page](https://github.com/Ic3burG/Wilco/releases) and open it.
-2. Drag **Wilco** into your Applications folder and open it.
+   (Releases up to 0.4.1 were `.zip` files: open the zip and drag the Wilco
+   inside it instead.)
+2. In the window that opens, drag **Wilco** onto the **Applications**
+   folder beside it. Eject the disk image, then open Wilco from
+   Applications.
+
+If you open Wilco straight from the disk image, or from Downloads without
+moving it, Wilco says so and offers **Quit and Show Applications**. Move it
+into Applications and open it from there: run from the disk image it closes
+when the image is ejected, and in either place it can't update itself.
+Choose **Keep Using** to carry on for now, or tick **Don't show this
+again**. Wilco never moves itself.
 3. The first time you start capture, macOS asks to use the microphone. Click
    **Allow**. macOS calls every audio input a microphone, including your
    interface.
