@@ -2447,3 +2447,38 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Soak test** with a 10-hour recording through `wilco-bench`.
 - **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
   items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
+
+## 2026-12-08: Release 0.4.2 (test build), the first disk image
+
+- **Published** [Wilco 0.4.2](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.2)
+  as a pre-release, built from `5995c14` (version 0.4.2, build 4) by the
+  steps in `docs/RELEASING.md`. The download is `Wilco-0.4.2.dmg`; the only
+  change since 0.4.1 is the disk image and the install-location notice.
+- **Checks.** Package tests passed on `5995c14`. The export is signed with
+  Developer ID and the hardened runtime, passes
+  `codesign --verify --deep --strict`, has only the audio-input
+  entitlement, was notarized (Accepted) and stapled, and `spctl` reports
+  `source=Notarized Developer ID`.
+- **First run of `scripts/make-dmg.sh` on a signed build:** it worked as
+  written. The image was notarized (Accepted), stapled, and
+  `spctl --type open` accepts it as Notarized Developer ID. Mounted, it
+  holds Wilco and the Applications shortcut, and the app inside passes
+  `stapler validate`, the strict signature check and Gatekeeper. The
+  uploaded image downloads back with the same SHA-256
+  (`0d6e86f69ecdd64cf2c3c5c9c9d97443c448c371c6f48282651df98b32f5ff4b`).
+- **Guides.** No change: the user guide already describes the disk image.
+
+### Next steps / where we left off
+
+- **Open the 0.4.2 download on another Mac** (macOS 26): drag it to
+  Applications and check it opens with only the usual "downloaded from the
+  internet" prompt. Opening it from the image, or from Downloads unmoved,
+  should show the move notice.
+- **From the audit, still open:** growth in `VoiceTracker` voices and
+  `ClipSelector` confidences on a channel that never pauses; `ClipRecord`
+  repair; `SessionDiagnostics.lostMinutes` memory on a crafted file;
+  `HAL.value` on memory a driver may not fill; a failed diagnostics write
+  stopping diagnostics for the session.
+- **Soak test** with a 10-hour recording through `wilco-bench`.
+- **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
+  items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
