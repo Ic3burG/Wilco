@@ -37,10 +37,12 @@ A release takes about 10 minutes, most of it waiting for Apple.
 
 ## Build, sign and notarize
 
-Work in a scratch folder outside the repo, for example:
+Work in a scratch folder outside the repo, and **not on the Desktop or in
+Documents** when iCloud Drive syncs them: iCloud adds Finder attributes to
+the signed bundle and breaks its signature. For example:
 
 ```
-R=~/Desktop/wilco-release && mkdir -p $R
+R=~/wilco-release-<version> && mkdir -p $R
 ```
 
 1. **Archive** a Release build:
@@ -61,7 +63,11 @@ R=~/Desktop/wilco-release && mkdir -p $R
    ```
    codesign -dv --verbose=2 $R/export/Wilco.app
    codesign --verify --deep --strict $R/export/Wilco.app
+   codesign -d --entitlements - --xml $R/export/Wilco.app | plutil -p -
    ```
+   The strict check must pass with no output. "resource fork, Finder
+   information, or similar detritus" means the folder is synced; start
+   again in another one. The entitlements must be audio input only.
 4. **Notarize.** Zip with `ditto` (it keeps signatures intact) and wait for
    Apple, usually a few minutes:
    ```

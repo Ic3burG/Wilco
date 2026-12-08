@@ -2351,7 +2351,8 @@ them.
   is read-only, pins its actions and takes no outside input. No guardrail
   list was widened.
 
-Tested only. Nothing in this section has been tried in the app yet.
+Verified: the user tried the fixes in the app on a real Mac, including
+changing the clock during capture and pairing a viewer (2026-12-07).
 
 ### Next steps / where we left off
 
@@ -2367,3 +2368,38 @@ Tested only. Nothing in this section has been tried in the app yet.
   watch memory, to catch growth that short tests can't.
 - Run the `Sanitizers` workflow once by hand after merging to see its time
   on CI.
+
+## 2026-12-07: Release 0.4.1 (test build)
+
+- **Published** [Wilco 0.4.1](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.1)
+  as a pre-release, built from `67a3886` (version 0.4.1, build 3) by the
+  steps in `docs/RELEASING.md`. A bug-fix release: cues and pairing after a
+  clock change, faulty audio drivers, the capture watchdog race, and
+  damaged files and preferences.
+- **Checks.** Package tests and the CI build passed on `67a3886`. The
+  export is signed with Developer ID and the hardened runtime, passes
+  `codesign --verify --deep --strict`, has only the audio-input
+  entitlement, was notarized (Accepted) and stapled, and `spctl` reports
+  `source=Notarized Developer ID`. The uploaded `Wilco-0.4.1.zip`
+  downloads back with the same SHA-256
+  (`5b51c05c66c794ae31e7e825eed9e6b59b0de9f0f5204b9e5ba57b0dc1eca318`).
+- **Releasing guide.** The first export was made on the Desktop, which
+  iCloud Drive syncs. iCloud added Finder attributes to the signed bundle
+  and the strict signature check failed. Rebuilt in `~/wilco-release-0.4.1`
+  instead; `docs/RELEASING.md` now says to use a folder iCloud doesn't
+  sync, and to run the strict check.
+- **Guides.** No change: the release adds nothing the user sees.
+
+### Next steps / where we left off
+
+- **Open the 0.4.1 download on another Mac** (macOS 26): it should open
+  with only the usual "downloaded from the internet" prompt.
+- **From the audit, still open:** growth in `VoiceTracker` voices and
+  `ClipSelector` confidences on a channel that never pauses; `ClipRecord`
+  repair; `SessionDiagnostics.lostMinutes` memory on a crafted file;
+  `HAL.value` on memory a driver may not fill; a failed diagnostics write
+  stopping diagnostics for the session.
+- **Soak test** with a 10-hour recording through `wilco-bench`.
+- Run the `Sanitizers` workflow once by hand to see its time on CI.
+- **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
+  items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
