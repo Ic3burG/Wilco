@@ -39,8 +39,10 @@ again**. Wilco never moves itself.
    **Allow**. macOS calls every audio input a microphone, including your
    interface.
 
-The first time Wilco opens, a short map shows where everything is and which
-downloads you need. Open it again with **Help › Welcome to Wilco**.
+When Wilco opens, a short map shows where everything is and which downloads
+you need. Tick **Don't show this again on launch** to stop it. Open it again
+with **Help › Welcome to Wilco**, or **Show Welcome Map…** in Settings ›
+General.
 
 macOS may also ask to let Wilco find devices on your local network. Click
 **Allow**, or messages to consoles may not get through.
@@ -388,6 +390,8 @@ affect old reports.
 | **Keep the display awake while capturing** | Stops the screen sleeping. The Mac itself never falls asleep on its own while capturing |
 | **Open Wilco at login** (Open at Login) | Opens Wilco when you log in |
 | **Start capture when Wilco opens** | Starts listening straight away, so rules can fire with nobody at the Mac |
+| **Show welcome map when Wilco opens** (Show Welcome Map When Wilco Opens) | Opens the map each time Wilco starts. The map's **Don't show this again on launch** box turns this off |
+| **Welcome map** | **Show Welcome Map…** opens the map of where everything is |
 | **Ask before quitting while capturing** | Checks first, because quitting ends the session |
 | **Ask to save configuration changes when quitting** (Ask to Save on Quit) | Offers to save when the title says **Edited** or **Not Saved** |
 | **Keep sessions** | Forever, or a set time. Older ones go to the Trash when Wilco opens |

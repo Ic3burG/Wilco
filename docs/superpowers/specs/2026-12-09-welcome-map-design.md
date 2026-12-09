@@ -66,16 +66,21 @@ block in the drawing jumps to its page.
 | 6 | Speech models | Each engine's download size; everything runs on this Mac; **download before show day** | `install-a-speech-model` | **Open Speech Models** |
 | 7 | Rules & destinations | Turning a call such as "go" into OSC, MIDI or a webhook; Activity shows what fired | `make-and-test-a-rule` | — |
 
-**When it shows.** It opens automatically once, when the main window first
-appears, if all of these are true:
+**When it shows.** *(Revised 2026-12-09 at the user's request; it first
+opened only once.)* It opens each time the main window first appears, if all
+of these are true:
 
-- the `welcome.shown` preference is missing;
+- `welcome.showsOnLaunch` is on (the default);
 - **Start capture when Wilco opens** is off;
-- capture isn't running.
+- capture isn't running;
+- the move-to-Applications notice isn't due on this launch (added after the
+  final review).
 
-Closing the sheet in any way sets `welcome.shown`. **Help › Welcome to Wilco**
-reopens it at any time, above the three guide items. There is no "don't show
-again" checkbox, because it only ever opens by itself once.
+A **Don't show this again on launch** checkbox on the sheet turns
+`welcome.showsOnLaunch` off. Settings › General has the same setting as
+**Show welcome map when Wilco opens**, plus **Show Welcome Map…**. **Help ›
+Welcome to Wilco** reopens the map at any time, above the three guide items.
+Both bring the main window forward first.
 
 **Code layout.**
 - `WilcoCore/Guides/WelcomeMap.swift` holds the page data: title, summary,
@@ -110,15 +115,16 @@ added (none is planned). Quick Answers and OSC need no change.
 6. Shows text from a show or speech? No. The text is built-in only.
 7. Can it stall the main thread? No. It shows static data.
 8. Adds a dependency, entitlement or Info.plist key? No.
-9. Writes anything new? One `UserDefaults` bool, `welcome.shown`.
+9. Writes anything new? One `UserDefaults` bool, `welcome.showsOnLaunch` (this Mac only; a show can't set it).
 
 ## Calls made by Claude (check these)
 
 - Existing installs also see the map once after updating, because the flag is
   missing for them too. This is harmless, and it shows current users the new
   help item.
-- There's no "don't show again" checkbox (it shows once by itself, and Help
-  reopens it).
+- ~~There's no "don't show again" checkbox.~~ Replaced by the user's call:
+  the map shows on every launch until its checkbox (or the General setting)
+  turns it off.
 - The drawing is made of shapes, not screenshots, so it doesn't go stale when
   the interface changes.
 - The page text lives in Swift, not in the Markdown guide. The anchor test

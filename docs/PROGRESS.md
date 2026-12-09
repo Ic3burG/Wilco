@@ -2485,39 +2485,44 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 
 ## 2026-12-09: Welcome map for first launch
 
-- **Feature: the welcome map.** The first time Wilco opens, a sheet shows a
-  drawing of the window and seven short pages: Welcome, Show device &
-  sidebar, Inspector, Transcript & Matrix, Toolbar & status bar, Speech
-  models, Rules & destinations. ← and → step through them, clicking a box
-  jumps to its page, and **Close** or Esc closes the sheet (button
-  shortcuts, so they work whatever has focus). The models page has **Open
-  Speech Models**, and every page has **User Guide**. **Help › Welcome to
-  Wilco** reopens it, bringing the main window back if it was closed. It
-  opens by itself only once (`welcome.shown`), never while capturing, never
-  with **Start capture when Wilco opens** on, and not on a launch that shows
-  the move-to-Applications notice (it waits for the first launch from
-  Applications). It closes itself if capture starts. Page text and the auto-open rule are
-  in `WilcoCore` (`WelcomeMap`); the sheet is `WelcomeMapView`. Design and
-  plan: `docs/superpowers/specs/2026-12-09-welcome-map-design.md`,
+- **Feature: the welcome map.** When Wilco opens, a sheet shows a drawing
+  of the window and seven short pages: Welcome, Show device & sidebar,
+  Inspector, Transcript & Matrix, Toolbar & status bar, Speech models,
+  Rules & destinations. ← and → step through them, clicking a box jumps to
+  its page, and **Close** or Esc closes the sheet (button shortcuts, so they
+  work whatever has focus). The models page has **Open Speech Models**, and
+  every page has **User Guide**. It opens on every launch until **Don't show
+  this again on launch** is ticked, which turns off the matching Settings ›
+  General toggle **Show welcome map when Wilco opens**
+  (`welcome.showsOnLaunch`, default on). **Help › Welcome to Wilco** and
+  Settings › General › **Show Welcome Map…** reopen it, bringing the main
+  window forward. It never opens by itself while capturing, with **Start
+  capture when Wilco opens** on, or on a launch that shows the
+  move-to-Applications notice, and it closes itself if capture starts.
+  Page text and the auto-open rule are in `WilcoCore` (`WelcomeMap`); the
+  sheet is `WelcomeMapView`. Design and plan:
+  `docs/superpowers/specs/2026-12-09-welcome-map-design.md`,
   `docs/superpowers/plans/2026-12-09-welcome-map.md`.
 - **Known limit.** Safari drops the `#section` from a `file://` link, so
   **User Guide** opens the guide at the top there. Only Apple Events keep
   it, which would need a new entitlement.
-- **Tests.** `WelcomeMapTests` (11): page order, one page per box, only the
+- **Tests.** `WelcomeMapTests` (12): page order, one page per box, only the
   models page opens Settings, short pages, every page's guide heading
-  exists, the guide names the Help item, and the five auto-open cases. Full
-  package suite green. Tried in a Debug build by driving it with
-  Accessibility: it opens on first launch, the arrows and box clicks work,
-  Open Speech Models opens Settings on that page, it stays closed after a
-  relaunch, Help reopens it (also with the main window closed), Esc marks
-  it shown and still works after a trip to the browser, and it fits the
+  exists, the guide names the Help item, the setting is in the settings
+  index, and the auto-open cases. Full package suite green. Tried in a
+  Debug build by driving it with Accessibility: it opens on launch, the
+  arrows and box clicks work, Open Speech Models opens Settings on that
+  page, ticking the box keeps it closed after a relaunch and shows in
+  General, Show Welcome Map… and Help reopen it (also with the main window
+  closed), Esc still works after a trip to the browser, and it fits the
   smallest window. Not yet verified by the user.
 - **Security.** Checklist §5: nothing read, sent or listened to. It writes
-  one `UserDefaults` bool and shows only built-in text.
-- **Guides.** User guide: a line under **Install Wilco**. Quick Answers and
-  OSC need no change.
+  one `UserDefaults` bool for this Mac and shows only built-in text.
+- **Guides.** User guide: a line under **Install Wilco** and two rows in
+  **Settings: General**. Quick Answers and OSC need no change.
 
 ### Next steps / where we left off
 
-- **Try the welcome map** on the worktree build (delete `welcome.shown` to
-  see it again) and approve before it lands on `main`.
+- **Try the welcome map** on the worktree build and approve before it lands
+  on `main`. Turn **Show welcome map when Wilco opens** back on in Settings ›
+  General to see it on launch again.

@@ -49,14 +49,22 @@ struct WelcomeMapTests {
         #expect(try GuideCoverageTests.markdown(.userGuide).contains("Help › Welcome to Wilco"))
     }
 
-    @Test func opensByItselfOnFirstLaunch() {
-        #expect(WelcomeMap.opensAutomatically(in: freshDefaults(), capturing: false))
+    @Test func opensOnEveryLaunchUntilTurnedOff() {
+        let defaults = freshDefaults()
+        #expect(WelcomeMap.showsOnLaunch(in: defaults))
+        #expect(WelcomeMap.opensAutomatically(in: defaults, capturing: false))
+        #expect(WelcomeMap.opensAutomatically(in: defaults, capturing: false))
     }
 
-    @Test func doesNotOpenOnceShown() {
+    @Test func doesNotOpenOnceTurnedOff() {
         let defaults = freshDefaults()
-        WelcomeMap.markShown(in: defaults)
+        defaults.set(false, forKey: WelcomeMap.showsOnLaunchKey)
+        #expect(!WelcomeMap.showsOnLaunch(in: defaults))
         #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false))
+    }
+
+    @Test func showsOnLaunchIsInTheSettingsIndex() {
+        #expect(SettingsIndex.entries.contains { $0.title == "Show Welcome Map When Wilco Opens" && $0.page == .general })
     }
 
     @Test func doesNotOpenWhenCaptureStartsOnLaunch() {

@@ -1,12 +1,14 @@
 import SwiftUI
 import WilcoCore
 
-/// The first-launch map: a drawing of Wilco's window on the left, one page
-/// per area on the right. Closing it any way counts as shown.
+/// The welcome map: a drawing of Wilco's window on the left, one page per
+/// area on the right. It opens as Wilco does until "Don't show this again on
+/// launch" is ticked here or the setting is turned off in General.
 struct WelcomeMapView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSettings) private var openSettings
     @AppStorage(SettingsPage.storageKey) private var selectedSettingsPage = SettingsPage.audio.rawValue
+    @AppStorage(WelcomeMap.showsOnLaunchKey) private var showsOnLaunch = WelcomeMap.showsOnLaunchDefault
     @State private var index = 0
 
     private var page: WelcomeMap.Page { WelcomeMap.pages[index] }
@@ -28,13 +30,13 @@ struct WelcomeMapView: View {
             .frame(maxHeight: .infinity)
             HStack {
                 // Shortcuts on buttons work whatever has keyboard focus.
+                Toggle("Don't show this again on launch", isOn: Binding(
+                    get: { !showsOnLaunch }, set: { showsOnLaunch = !$0 }
+                ))
+                .toggleStyle(.checkbox)
+                Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Next Page") { if !isLast { index += 1 } }
-                    .keyboardShortcut(.rightArrow, modifiers: [])
-                    .hidden()
-                    .accessibilityHidden(true)
-                Spacer()
                 Button("User Guide") { Guide.userGuide.open(anchor: page.guideAnchor) }
                 if let settings = page.settingsPage {
                     Button("Open \(settings.title)") {
@@ -51,21 +53,29 @@ struct WelcomeMapView: View {
                 }
                 .keyboardShortcut(.defaultAction)
             }
+            // → as a button shortcut too, kept out of the layout.
+            .background {
+                Button("Next Page") { if !isLast { index += 1 } }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
         }
         .padding(20)
         .frame(width: 720, height: 420)
-        .onDisappear { WelcomeMap.markShown() }
     }
 }
 
-/// Help › Welcome to Wilco. Brings the main window back first, so the map
-/// has somewhere to appear when that window was closed.
+/// Help › Welcome to Wilco, and Settings › General › Show Welcome Map….
+/// Brings the main window back first, so the map has somewhere to appear
+/// when that window was closed or behind Settings.
 struct WelcomeMapCommand: View {
     let model: AppModel
+    var title = "Welcome to Wilco"
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Welcome to Wilco") {
+        Button(title) {
             openWindow(id: "main")
             model.showsWelcomeMap = true
         }

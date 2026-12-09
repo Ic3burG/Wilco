@@ -32,7 +32,7 @@ public enum WelcomeMap {
             bullets: [
                 "Click a block on the map, or use ← and →, to see what each part does.",
                 "Everything runs on this Mac. No audio leaves it.",
-                "Open this again any time from Help › Welcome to Wilco.",
+                "Open this again from Help › Welcome to Wilco, or from Settings › General.",
             ],
             guideHeading: "Your first show", block: nil, settingsPage: nil),
         Page(
@@ -100,24 +100,26 @@ public enum WelcomeMap {
         pages.firstIndex { $0.block == block } ?? 0
     }
 
-    /// Set once the map has been shown. Kept in this Mac's preferences; a
-    /// show file can't set it.
-    public static let shownKey = "welcome.shown"
+    /// Settings › General › Show welcome map when Wilco opens, and the map's
+    /// own "Don't show this again on launch" box (its opposite). Kept in this
+    /// Mac's preferences; a show file can't set it.
+    public static let showsOnLaunchKey = "welcome.showsOnLaunch"
+    public static let showsOnLaunchDefault = true
 
-    /// Whether the map should open by itself: only the first time, and never
-    /// when capture is running or set to start as Wilco opens. When the
-    /// move-to-Applications notice is due (`asksToMove`), the map waits for
-    /// the first launch from Applications rather than stack a second sheet.
+    public static func showsOnLaunch(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: showsOnLaunchKey) as? Bool ?? showsOnLaunchDefault
+    }
+
+    /// Whether the map should open by itself as Wilco opens: while the
+    /// setting is on, and never when capture is running or set to start as
+    /// Wilco opens. When the move-to-Applications notice is due
+    /// (`asksToMove`), the map waits rather than stack a second sheet.
     public static func opensAutomatically(
         in defaults: UserDefaults = .standard, capturing: Bool, asksToMove: Bool = false
     ) -> Bool {
-        !defaults.bool(forKey: shownKey)
+        showsOnLaunch(in: defaults)
             && !GeneralPreferences.startsCaptureOnLaunch(in: defaults)
             && !capturing
             && !asksToMove
-    }
-
-    public static func markShown(in defaults: UserDefaults = .standard) {
-        defaults.set(true, forKey: shownKey)
     }
 }
