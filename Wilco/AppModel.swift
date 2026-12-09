@@ -47,6 +47,9 @@ final class AppModel {
 
     var isCapturing: Bool { sessionStart != nil }
 
+    /// The welcome map sheet, opened on first launch or from the Help menu.
+    var showsWelcomeMap = false
+
     // MARK: Transcript state
 
     private(set) var timeline = TranscriptTimeline()

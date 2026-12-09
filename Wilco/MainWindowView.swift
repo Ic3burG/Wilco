@@ -39,12 +39,24 @@ struct MainWindowView: View {
             model.refreshConfigurations()
         }
         .frame(minWidth: 760, minHeight: 480)
+        .sheet(isPresented: welcomeMapIsPresented) { WelcomeMapView() }
+        .task {
+            if WelcomeMap.opensAutomatically(capturing: model.isCapturing) { model.showsWelcomeMap = true }
+        }
+        // A modal sheet must never stand between the operator and a running show.
+        .onChange(of: model.isCapturing) { _, capturing in
+            if capturing { model.showsWelcomeMap = false }
+        }
         .modifier(ChannelDeletionAlert())
         .alert("Wilco", isPresented: messageIsPresented) {
             Button("OK") {}
         } message: {
             Text(model.lastMessage ?? "")
         }
+    }
+
+    private var welcomeMapIsPresented: Binding<Bool> {
+        Binding(get: { model.showsWelcomeMap }, set: { model.showsWelcomeMap = $0 })
     }
 
     private var messageIsPresented: Binding<Bool> {
