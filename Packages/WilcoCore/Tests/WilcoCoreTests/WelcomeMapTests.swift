@@ -45,6 +45,10 @@ struct WelcomeMapTests {
         #expect(WelcomeMap.pages[5].guideAnchor == "install-a-speech-model")
     }
 
+    @Test func guideMentionsTheHelpItem() throws {
+        #expect(try GuideCoverageTests.markdown(.userGuide).contains("Help › Welcome to Wilco"))
+    }
+
     @Test func opensByItselfOnFirstLaunch() {
         #expect(WelcomeMap.opensAutomatically(in: freshDefaults(), capturing: false))
     }

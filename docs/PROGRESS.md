@@ -2482,3 +2482,38 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Soak test** with a 10-hour recording through `wilco-bench`.
 - **Still to rebuild:** MCP server, MOS, automatic updates (Sparkle; feed
   items after 0.3.0 need `minimumSystemVersion` 26.0), Vor preset.
+
+## 2026-12-09: Welcome map for first launch
+
+- **Feature: the welcome map.** The first time Wilco opens, a sheet shows a
+  drawing of the window and seven short pages: Welcome, Show device &
+  sidebar, Inspector, Transcript & Matrix, Toolbar & status bar, Speech
+  models, Rules & destinations. ← and → step through them, clicking a box
+  jumps to its page, and Esc closes the sheet. The models page has **Open
+  Speech Models**, and every page has **User Guide**. **Help › Welcome to
+  Wilco** reopens it. It opens by itself only once (`welcome.shown`), never
+  while capturing and never with **Start capture when Wilco opens** on, and
+  it closes itself if capture starts. Page text and the auto-open rule are
+  in `WilcoCore` (`WelcomeMap`); the sheet is `WelcomeMapView`. Design and
+  plan: `docs/superpowers/specs/2026-12-09-welcome-map-design.md`,
+  `docs/superpowers/plans/2026-12-09-welcome-map.md`.
+- **Known limit.** Safari drops the `#section` from a `file://` link, so
+  **User Guide** opens the guide at the top there. Only Apple Events keep
+  it, which would need a new entitlement.
+- **Tests.** `WelcomeMapTests` (10): page order, one page per box, only the
+  models page opens Settings, short pages, every page's guide heading
+  exists, the guide names the Help item, and the four auto-open cases. Full
+  package suite green. Tried in a Debug build by driving it with
+  Accessibility: it opens on first launch, the arrows and box clicks work,
+  Open Speech Models opens Settings on that page, it stays closed after a
+  relaunch, Help reopens it, Esc marks it shown, and it fits the smallest
+  window. Not yet verified by the user.
+- **Security.** Checklist §5: nothing read, sent or listened to. It writes
+  one `UserDefaults` bool and shows only built-in text.
+- **Guides.** User guide: a line under **Install Wilco**. Quick Answers and
+  OSC need no change.
+
+### Next steps / where we left off
+
+- **Try the welcome map** on the worktree build (delete `welcome.shown` to
+  see it again) and approve before it lands on `main`.

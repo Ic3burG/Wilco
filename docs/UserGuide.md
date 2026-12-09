@@ -39,6 +39,9 @@ again**. Wilco never moves itself.
    **Allow**. macOS calls every audio input a microphone, including your
    interface.
 
+The first time Wilco opens, a short map shows where everything is and which
+downloads you need. Open it again with **Help › Welcome to Wilco**.
+
 macOS may also ask to let Wilco find devices on your local network. Click
 **Allow**, or messages to consoles may not get through.
 
