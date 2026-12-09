@@ -50,9 +50,7 @@ public enum SettingsIndex {
         // General
         Entry("Keep the Display Awake", .general, keywords: ["sleep", "screen", "app nap", "awake", "capture"]),
         Entry("Open at Login", .general, keywords: ["login items", "startup", "launch", "boot"]),
-        Entry("Start Capture When Wilco Opens", .general, keywords: ["automatic", "launch", "power cut", "restart"]),
-        Entry("Show Welcome Map When Wilco Opens", .general, keywords: ["welcome", "tour", "map", "first launch", "help", "getting started"]),
-        Entry("Ask Before Quitting While Capturing", .general, keywords: ["quit", "capture", "confirm"]),
+        Entry("Start Capture When Wilco Opens", .general, keywords: ["automatic", "launch", "power cut", "restart"]),        Entry("Ask Before Quitting While Capturing", .general, keywords: ["quit", "capture", "confirm"]),
         Entry("Ask to Save on Quit", .general, keywords: ["configuration", "quit", "save"]),
         Entry("Keep Sessions", .general, keywords: ["transcripts", "delete", "trash", "old", "retention", "disk"]),
         Entry("Transcripts Folder", .general, keywords: ["finder", "size", "sessions", "disk"]),

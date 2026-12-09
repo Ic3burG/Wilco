@@ -3,7 +3,7 @@ import WilcoCore
 
 /// The welcome map: a drawing of Wilco's window on the left, one page per
 /// area on the right. It opens as Wilco does until "Don't show this again on
-/// launch" is ticked here or the setting is turned off in General.
+/// launch" is ticked; unticking it (from Help) brings it back.
 struct WelcomeMapView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSettings) private var openSettings
@@ -66,16 +66,14 @@ struct WelcomeMapView: View {
     }
 }
 
-/// Help › Welcome to Wilco, and Settings › General › Show Welcome Map….
-/// Brings the main window back first, so the map has somewhere to appear
-/// when that window was closed or behind Settings.
+/// Help › Welcome to Wilco. Brings the main window back first, so the map
+/// has somewhere to appear when that window was closed.
 struct WelcomeMapCommand: View {
     let model: AppModel
-    var title = "Welcome to Wilco"
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(title) {
+        Button("Welcome to Wilco") {
             openWindow(id: "main")
             model.showsWelcomeMap = true
         }

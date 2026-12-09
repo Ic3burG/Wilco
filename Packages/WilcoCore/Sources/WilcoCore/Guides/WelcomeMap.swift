@@ -32,7 +32,7 @@ public enum WelcomeMap {
             bullets: [
                 "Click a block on the map, or use ← and →, to see what each part does.",
                 "Everything runs on this Mac. No audio leaves it.",
-                "Open this again from Help › Welcome to Wilco, or from Settings › General.",
+                "Open this again any time from Help › Welcome to Wilco.",
             ],
             guideHeading: "Your first show", block: nil, settingsPage: nil),
         Page(
@@ -100,9 +100,8 @@ public enum WelcomeMap {
         pages.firstIndex { $0.block == block } ?? 0
     }
 
-    /// Settings › General › Show welcome map when Wilco opens, and the map's
-    /// own "Don't show this again on launch" box (its opposite). Kept in this
-    /// Mac's preferences; a show file can't set it.
+    /// The opposite of the map's "Don't show this again on launch" box. Kept
+    /// in this Mac's preferences; a show file can't set it.
     public static let showsOnLaunchKey = "welcome.showsOnLaunch"
     public static let showsOnLaunchDefault = true
 

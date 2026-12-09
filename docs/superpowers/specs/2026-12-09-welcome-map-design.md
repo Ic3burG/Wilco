@@ -77,10 +77,10 @@ of these are true:
   final review).
 
 A **Don't show this again on launch** checkbox on the sheet turns
-`welcome.showsOnLaunch` off. Settings › General has the same setting as
-**Show welcome map when Wilco opens**, plus **Show Welcome Map…**. **Help ›
-Welcome to Wilco** reopens the map at any time, above the three guide items.
-Both bring the main window forward first.
+`welcome.showsOnLaunch` off; unticking it brings the map back on launch.
+**Help › Welcome to Wilco** reopens the map at any time, above the three
+guide items, bringing the main window forward first. The user chose not to
+have it in Settings (a toggle and button there were tried and removed).
 
 **Code layout.**
 - `WilcoCore/Guides/WelcomeMap.swift` holds the page data: title, summary,
@@ -123,8 +123,7 @@ added (none is planned). Quick Answers and OSC need no change.
   missing for them too. This is harmless, and it shows current users the new
   help item.
 - ~~There's no "don't show again" checkbox.~~ Replaced by the user's call:
-  the map shows on every launch until its checkbox (or the General setting)
-  turns it off.
+  the map shows on every launch until its checkbox turns it off.
 - The drawing is made of shapes, not screenshots, so it doesn't go stale when
   the interface changes.
 - The page text lives in Swift, not in the Markdown guide. The anchor test

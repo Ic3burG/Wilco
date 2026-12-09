@@ -10,8 +10,6 @@ struct GeneralSettingsView: View {
     private var keepsDisplayAwake = GeneralPreferences.keepsDisplayAwakeDefault
     @AppStorage(GeneralPreferences.startsCaptureOnLaunchKey)
     private var startsCaptureOnLaunch = GeneralPreferences.startsCaptureOnLaunchDefault
-    @AppStorage(WelcomeMap.showsOnLaunchKey)
-    private var showsWelcomeMapOnLaunch = WelcomeMap.showsOnLaunchDefault
     @AppStorage(GeneralPreferences.asksToQuitWhileCapturingKey)
     private var asksToQuitWhileCapturing = GeneralPreferences.asksToQuitWhileCapturingDefault
     @AppStorage(AppModel.asksToSaveOnQuitKey) private var asksToSaveOnQuit = true
@@ -72,16 +70,12 @@ struct GeneralSettingsView: View {
                 Text(problem).foregroundStyle(.orange)
             }
             Toggle("Start capture when Wilco opens", isOn: $startsCaptureOnLaunch)
-            Toggle("Show welcome map when Wilco opens", isOn: $showsWelcomeMapOnLaunch)
-            LabeledContent("Welcome map") {
-                WelcomeMapCommand(model: model, title: "Show Welcome Map…")
-            }
         } header: {
             Text("Opening")
         } footer: {
             SettingsFooter(
                 "For a Mac kept for the show: after a restart or power cut it comes back listening.",
-                more: "Capture starts as if Start had been pressed, so rules can fire straight away. The Activity log notes that it started by itself. Only this Mac's setting does this; a show file can't turn it on. The welcome map never opens by itself while capturing or when capture starts as Wilco opens."
+                more: "Capture starts as if Start had been pressed, so rules can fire straight away. The Activity log notes that it started by itself. Only this Mac's setting does this; a show file can't turn it on."
             )
         }
     }

@@ -63,10 +63,6 @@ struct WelcomeMapTests {
         #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false))
     }
 
-    @Test func showsOnLaunchIsInTheSettingsIndex() {
-        #expect(SettingsIndex.entries.contains { $0.title == "Show Welcome Map When Wilco Opens" && $0.page == .general })
-    }
-
     @Test func doesNotOpenWhenCaptureStartsOnLaunch() {
         let defaults = freshDefaults()
         defaults.set(true, forKey: GeneralPreferences.startsCaptureOnLaunchKey)

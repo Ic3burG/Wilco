@@ -2492,11 +2492,10 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   its page, and **Close** or Esc closes the sheet (button shortcuts, so they
   work whatever has focus). The models page has **Open Speech Models**, and
   every page has **User Guide**. It opens on every launch until **Don't show
-  this again on launch** is ticked, which turns off the matching Settings ›
-  General toggle **Show welcome map when Wilco opens**
-  (`welcome.showsOnLaunch`, default on). **Help › Welcome to Wilco** and
-  Settings › General › **Show Welcome Map…** reopen it, bringing the main
-  window forward. It never opens by itself while capturing, with **Start
+  this again on launch** is ticked (`welcome.showsOnLaunch`, default on).
+  **Help › Welcome to Wilco** reopens it, bringing the main window forward,
+  and unticking the box there brings it back on launch. A Settings › General
+  toggle and button were tried and removed at the user's request. It never opens by itself while capturing, with **Start
   capture when Wilco opens** on, or on a launch that shows the
   move-to-Applications notice, and it closes itself if capture starts.
   Page text and the auto-open rule are in `WilcoCore` (`WelcomeMap`); the
@@ -2506,23 +2505,19 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Known limit.** Safari drops the `#section` from a `file://` link, so
   **User Guide** opens the guide at the top there. Only Apple Events keep
   it, which would need a new entitlement.
-- **Tests.** `WelcomeMapTests` (12): page order, one page per box, only the
+- **Tests.** `WelcomeMapTests` (11): page order, one page per box, only the
   models page opens Settings, short pages, every page's guide heading
-  exists, the guide names the Help item, the setting is in the settings
-  index, and the auto-open cases. Full package suite green. Tried in a
+  exists, the guide names the Help item, and the auto-open cases. Full package suite green. Tried in a
   Debug build by driving it with Accessibility: it opens on launch, the
   arrows and box clicks work, Open Speech Models opens Settings on that
-  page, ticking the box keeps it closed after a relaunch and shows in
-  General, Show Welcome Map… and Help reopen it (also with the main window
-  closed), Esc still works after a trip to the browser, and it fits the
+  page, ticking the box keeps it closed after a relaunch, Help reopens it
+  (also with the main window closed), Esc still works after a trip to the browser, and it fits the
   smallest window. Not yet verified by the user.
 - **Security.** Checklist §5: nothing read, sent or listened to. It writes
   one `UserDefaults` bool for this Mac and shows only built-in text.
-- **Guides.** User guide: a line under **Install Wilco** and two rows in
-  **Settings: General**. Quick Answers and OSC need no change.
+- **Guides.** User guide: a line under **Install Wilco**. Quick Answers and OSC need no change.
 
 ### Next steps / where we left off
 
 - **Try the welcome map** on the worktree build and approve before it lands
-  on `main`. Turn **Show welcome map when Wilco opens** back on in Settings ›
-  General to see it on launch again.
+  on `main`. To see it on launch again, open it from Help and untick the box.
