@@ -105,11 +105,16 @@ public enum WelcomeMap {
     public static let shownKey = "welcome.shown"
 
     /// Whether the map should open by itself: only the first time, and never
-    /// when capture is running or set to start as Wilco opens.
-    public static func opensAutomatically(in defaults: UserDefaults = .standard, capturing: Bool) -> Bool {
+    /// when capture is running or set to start as Wilco opens. When the
+    /// move-to-Applications notice is due (`asksToMove`), the map waits for
+    /// the first launch from Applications rather than stack a second sheet.
+    public static func opensAutomatically(
+        in defaults: UserDefaults = .standard, capturing: Bool, asksToMove: Bool = false
+    ) -> Bool {
         !defaults.bool(forKey: shownKey)
             && !GeneralPreferences.startsCaptureOnLaunch(in: defaults)
             && !capturing
+            && !asksToMove
     }
 
     public static func markShown(in defaults: UserDefaults = .standard) {

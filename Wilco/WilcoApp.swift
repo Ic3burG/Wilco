@@ -86,7 +86,7 @@ struct WilcoApp: App {
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .help) {
-                Button("Welcome to Wilco") { model.showsWelcomeMap = true }
+                WelcomeMapCommand(model: model)
                 Divider()
                 ForEach(Guide.allCases, id: \.self) { guide in
                     Button(guide.title, action: guide.open)

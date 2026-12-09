@@ -27,6 +27,13 @@ struct WelcomeMapView: View {
             }
             .frame(maxHeight: .infinity)
             HStack {
+                // Shortcuts on buttons work whatever has keyboard focus.
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Next Page") { if !isLast { index += 1 } }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                    .hidden()
+                    .accessibilityHidden(true)
                 Spacer()
                 Button("User Guide") { Guide.userGuide.open(anchor: page.guideAnchor) }
                 if let settings = page.settingsPage {
@@ -37,6 +44,7 @@ struct WelcomeMapView: View {
                     }
                 }
                 Button("Back") { index -= 1 }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled(index == 0)
                 Button(isLast ? "Done" : "Next") {
                     if isLast { dismiss() } else { index += 1 }
@@ -46,18 +54,21 @@ struct WelcomeMapView: View {
         }
         .padding(20)
         .frame(width: 720, height: 420)
-        .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(.leftArrow) {
-            if index > 0 { index -= 1 }
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            if !isLast { index += 1 }
-            return .handled
-        }
-        .onExitCommand { dismiss() }
         .onDisappear { WelcomeMap.markShown() }
+    }
+}
+
+/// Help › Welcome to Wilco. Brings the main window back first, so the map
+/// has somewhere to appear when that window was closed.
+struct WelcomeMapCommand: View {
+    let model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Welcome to Wilco") {
+            openWindow(id: "main")
+            model.showsWelcomeMap = true
+        }
     }
 }
 

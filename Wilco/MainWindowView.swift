@@ -41,7 +41,9 @@ struct MainWindowView: View {
         .frame(minWidth: 760, minHeight: 480)
         .sheet(isPresented: welcomeMapIsPresented) { WelcomeMapView() }
         .task {
-            if WelcomeMap.opensAutomatically(capturing: model.isCapturing) { model.showsWelcomeMap = true }
+            if WelcomeMap.opensAutomatically(capturing: model.isCapturing, asksToMove: InstallLocationNotice.isDue()) {
+                model.showsWelcomeMap = true
+            }
         }
         // A modal sheet must never stand between the operator and a running show.
         .onChange(of: model.isCapturing) { _, capturing in

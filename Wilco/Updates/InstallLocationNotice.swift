@@ -12,16 +12,25 @@ enum InstallLocationNotice {
     static let dontShowKey = "InstallLocationNotice.dontShow"
     private static var shown = false
 
-    static func showIfNeeded(defaults: UserDefaults = .standard) {
-        guard !shown, !defaults.bool(forKey: dontShowKey) else { return }
+    /// Whether this launch shows (or showed) the notice. The welcome map
+    /// waits on such a launch rather than stack a second sheet.
+    static func isDue(defaults: UserDefaults = .standard) -> Bool {
+        !defaults.bool(forKey: dontShowKey) && currentLocation().asksToMove
+    }
+
+    private static func currentLocation() -> InstallLocation {
         let bundle = Bundle.main.bundleURL
         let readOnly = (try? bundle.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
-        let location = InstallLocation.classify(
+        return InstallLocation.classify(
             bundlePath: bundle.path,
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
             isOnReadOnlyVolume: readOnly
         )
-        guard let notice = location.notice else { return }
+    }
+
+    static func showIfNeeded(defaults: UserDefaults = .standard) {
+        guard !shown, !defaults.bool(forKey: dontShowKey) else { return }
+        guard let notice = currentLocation().notice else { return }
         shown = true
 
         let alert = NSAlert()

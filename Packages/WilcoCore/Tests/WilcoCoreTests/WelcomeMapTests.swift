@@ -65,6 +65,14 @@ struct WelcomeMapTests {
         #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false))
     }
 
+    /// The move-to-Applications notice comes first; the map waits for the
+    /// first launch from Applications.
+    @Test func waitsWhileTheMoveNoticeIsDue() {
+        let defaults = freshDefaults()
+        #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false, asksToMove: true))
+        #expect(WelcomeMap.opensAutomatically(in: defaults, capturing: false, asksToMove: false))
+    }
+
     @Test func doesNotOpenWhileCapturing() {
         #expect(!WelcomeMap.opensAutomatically(in: freshDefaults(), capturing: true))
     }
