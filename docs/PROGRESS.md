@@ -2512,12 +2512,16 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   arrows and box clicks work, Open Speech Models opens Settings on that
   page, ticking the box keeps it closed after a relaunch, Help reopens it
   (also with the main window closed), Esc still works after a trip to the browser, and it fits the
-  smallest window. Not yet verified by the user.
+  smallest window. Verified by the user in the app: the welcome map, Help ›
+  Welcome to Wilco and the **Don't show this again on launch** box.
 - **Security.** Checklist §5: nothing read, sent or listened to. It writes
   one `UserDefaults` bool for this Mac and shows only built-in text.
 - **Guides.** User guide: a line under **Install Wilco**. Quick Answers and OSC need no change.
 
 ### Next steps / where we left off
 
-- **Try the welcome map** on the worktree build and approve before it lands
-  on `main`. To see it on launch again, open it from Help and untick the box.
+- **Welcome map:** landed on `main`. Possible follow-up: a bundled page per
+  guide section so **User Guide** lands on the right section in Safari.
+- **Still open from earlier:** opening the 0.4.2 download on another Mac,
+  the remaining audit items, a 10-hour soak test, and the features still to
+  rebuild (MCP server, MOS, automatic updates, Vor preset).
