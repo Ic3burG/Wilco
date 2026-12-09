@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import WilcoCore
+
+@Suite("Welcome map")
+struct WelcomeMapTests {
+    private func freshDefaults() -> UserDefaults {
+        UserDefaults(suiteName: "WelcomeMapTests.\(UUID())")!
+    }
+
+    @Test func sevenPagesInOrder() {
+        #expect(WelcomeMap.pages.map(\.title) == [
+            "Welcome to Wilco", "Show device & sidebar", "Inspector",
+            "Transcript & Matrix", "Toolbar & status bar", "Speech models", "Rules & destinations",
+        ])
+        #expect(WelcomeMap.pages.map(\.id) == Array(0..<7))
+    }
+
+    @Test func everyBlockHasExactlyOnePage() {
+        for block in WelcomeMap.Block.allCases {
+            #expect(WelcomeMap.pages.filter { $0.block == block }.count == 1, "\(block)")
+        }
+        #expect(WelcomeMap.pages[0].block == nil)
+        #expect(WelcomeMap.pageIndex(for: .speechModels) == 5)
+    }
+
+    @Test func onlyTheModelsPageOpensSettings() {
+        #expect(WelcomeMap.pages.compactMap(\.settingsPage) == [.speechModels])
+    }
+
+    @Test func pagesAreShort() {
+        for page in WelcomeMap.pages {
+            #expect((1...5).contains(page.bullets.count), "\(page.title)")
+            #expect(page.summary.count <= 110, "\(page.title)")
+            for bullet in page.bullets { #expect(bullet.count <= 90, "\(bullet)") }
+        }
+    }
+
+    @Test func everyPageLinksToARealGuideHeading() throws {
+        let lines = Set(try GuideCoverageTests.markdown(.userGuide).components(separatedBy: "\n"))
+        for page in WelcomeMap.pages {
+            #expect(lines.contains("# \(page.guideHeading)") || lines.contains("## \(page.guideHeading)"),
+                    "No heading “\(page.guideHeading)” in UserGuide.md")
+        }
+        #expect(WelcomeMap.pages[5].guideAnchor == "install-a-speech-model")
+    }
+
+    @Test func opensByItselfOnFirstLaunch() {
+        #expect(WelcomeMap.opensAutomatically(in: freshDefaults(), capturing: false))
+    }
+
+    @Test func doesNotOpenOnceShown() {
+        let defaults = freshDefaults()
+        WelcomeMap.markShown(in: defaults)
+        #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false))
+    }
+
+    @Test func doesNotOpenWhenCaptureStartsOnLaunch() {
+        let defaults = freshDefaults()
+        defaults.set(true, forKey: GeneralPreferences.startsCaptureOnLaunchKey)
+        #expect(!WelcomeMap.opensAutomatically(in: defaults, capturing: false))
+    }
+
+    @Test func doesNotOpenWhileCapturing() {
+        #expect(!WelcomeMap.opensAutomatically(in: freshDefaults(), capturing: true))
+    }
+}
