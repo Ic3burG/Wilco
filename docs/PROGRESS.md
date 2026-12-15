@@ -2540,17 +2540,17 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   `scripts/dmg/background.swift` draws the picture.
 - **Tested** by building an unsigned image from the installed Wilco and
   opening it in Finder in light mode. Verified by the user in dark mode: the
-  icon names stay black and readable. Not yet run: the signed and notarized
-  path.
+  icon names stay black and readable. `scripts/make-dmg.sh` was also run in
+  full on the installed 0.4.2 as a throwaway "0.0.1" image: Apple accepted
+  it, and the stapled image and the app inside both pass Gatekeeper's check.
 - **Security.** Checklist §5: the app is unchanged. The image holds one extra
   file, the background picture.
 - **Guides.** No change: the install steps are the same.
 
 ### Next steps / where we left off
 
-- **Disk image window:** first ships with the next release, which is also the
-  first signed and notarized run of the new script; 0.4.2 keeps the plain
-  window.
+- **Disk image window:** first ships with the next release; 0.4.2 keeps the
+  plain window.
 - **Still open from earlier:** opening the 0.4.2 download on another Mac,
   the remaining audit items, a 10-hour soak test, and the features still to
   rebuild (MCP server, MOS, automatic updates, Vor preset).
