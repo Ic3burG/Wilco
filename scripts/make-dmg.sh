@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Packages a signed, notarized and stapled Wilco.app into the download:
 # a disk image holding the app and a shortcut to Applications, itself
-# signed with Developer ID, notarized and stapled.
+# signed with Developer ID, notarized and stapled. The window's look comes
+# from scripts/dmg/.
 #
 #   scripts/make-dmg.sh <path to stapled Wilco.app> <version> <output folder>
 #
@@ -31,17 +32,8 @@ fi
 xcrun stapler validate "$app"
 codesign --verify --deep --strict "$app"
 
-mkdir -p "$out"
 dmg="$out/Wilco-$version.dmg"
-stage=$(mktemp -d "$out/dmg-stage.XXXXXX")
-trap 'rm -rf "$stage"' EXIT
-
-ditto "$app" "$stage/Wilco.app"
-ln -s /Applications "$stage/Applications"
-
-# ULFO: LZFSE-compressed, read-only.
-hdiutil create -volname "Wilco $version" -srcfolder "$stage" \
-  -fs APFS -format ULFO -ov "$dmg"
+"${0:A:h}/dmg/layout-dmg.sh" "$app" "Wilco $version" "$dmg"
 
 codesign --sign "Developer ID Application" --timestamp "$dmg"
 xcrun notarytool submit "$dmg" --keychain-profile wilco-notary --wait

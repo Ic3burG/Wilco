@@ -97,6 +97,19 @@ R=~/wilco-release-<version> && mkdir -p $R
    deprecation warning; it still works and runs on every macOS the
    maintainer might build on.
 
+   Finder lays out the window, so run this logged in to the Mac. A window
+   opens and closes twice, and the first time macOS asks to let Terminal
+   control Finder: click **Allow**. Eject any mounted image of the same
+   version first. The script stops before signing if the window lost its
+   layout.
+
+   To change the look, edit `scripts/dmg/background.swift`, redraw the
+   picture, then build an unsigned image to try:
+   ```
+   swift scripts/dmg/background.swift scripts/dmg/background.tiff
+   scripts/dmg/layout-dmg.sh $R/export/Wilco.app "Wilco Preview" $R/Wilco-Preview.dmg
+   ```
+
    The app is notarized and stapled on its own first (steps 4–5) because
    the image's ticket doesn't travel with the app once it's copied out: a
    venue Mac with no internet checks the app's own ticket.

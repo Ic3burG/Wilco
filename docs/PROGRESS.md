@@ -2525,3 +2525,30 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Still open from earlier:** opening the 0.4.2 download on another Mac,
   the remaining audit items, a 10-hour soak test, and the features still to
   rebuild (MCP server, MOS, automatic updates, Vor preset).
+
+## 2026-12-14: A designed disk image window
+
+- **Feature: the disk image window.** The download used to open as a bare
+  Finder window. It now shows the Wilco name, the app and the Applications
+  shortcut in a white frame on a light background, the icon's waveform
+  turning into an arrow, and "Drag Wilco onto Applications to install". The
+  user picked this look from three. Design:
+  `docs/superpowers/specs/2026-12-14-dmg-window-design.md`.
+- **Tooling.** `scripts/dmg/layout-dmg.sh` builds the unsigned image through
+  Finder and checks the finished window, background and app signature;
+  `scripts/make-dmg.sh` calls it, then signs and notarizes as before.
+  `scripts/dmg/background.swift` draws the picture.
+- **Tested** by building an unsigned image from the installed Wilco and
+  opening it in Finder in light mode. Not yet run: the signed and notarized
+  path, and dark mode.
+- **Security.** Checklist §5: the app is unchanged. The image holds one extra
+  file, the background picture.
+- **Guides.** No change: the install steps are the same.
+
+### Next steps / where we left off
+
+- **Disk image window:** waiting for the user to try it. It first ships with
+  the next release; 0.4.2 keeps the plain window.
+- **Still open from earlier:** opening the 0.4.2 download on another Mac,
+  the remaining audit items, a 10-hour soak test, and the features still to
+  rebuild (MCP server, MOS, automatic updates, Vor preset).

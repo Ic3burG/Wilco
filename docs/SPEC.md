@@ -856,7 +856,8 @@ notifications (→ `202 Accepted`). Errors: parse error, invalid request,
   Sparkle 2.11); move to 2.11 once it is released.
 - **Install by dragging.** From 0.4.2 the download is a signed, notarized,
   stapled `.dmg` holding `Wilco.app` and a shortcut to `/Applications`
-  (`scripts/make-dmg.sh`). Wilco needs nothing outside its bundle (no driver,
+  (`scripts/make-dmg.sh`). Its window has a background picture with an arrow
+  from one to the other (`scripts/dmg/`). Wilco needs nothing outside its bundle (no driver,
   helper or root step; the login item is `SMAppService`), so there is no
   installer.
 - **Install-location notice.** At launch, `InstallLocation` classifies the
