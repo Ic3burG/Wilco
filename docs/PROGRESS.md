@@ -2600,8 +2600,9 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Parakeet can drop real words at the end of a long line.** Seen once in the
   second test, in the model's own output, not through the ending fix. Both
   other engines had the words.
-- **Voice letters when the voice really changes:** Whisper and Parakeet gave
-  different letters to the same lines late in the second test.
+- **Voice letters with several real people** still need a check on a show. Late
+  in the second test one person putting on voices got new letters, which is
+  expected and not a reason to change the settings.
 - **Next: names to add**, part 2 of Learning. The same listening check showed
   the other common mistake is misheard names. "ten"/"10", "standby"/"stand
   by" and "queue"/"cue" must count as the same words first, or they turn into
