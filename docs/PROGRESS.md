@@ -2595,8 +2595,23 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Guides.** User guide: short lines often have no voice letter. Quick
   Answers and OSC need no change.
 
+### Release 0.4.3 (test build)
+
+- **Published** [Wilco 0.4.3](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.3)
+  as a pre-release, built from `07c1e17` (version 0.4.3, build 5) by the steps
+  in `docs/RELEASING.md`. New since 0.4.2: the two fixes above, the welcome
+  map and the designed disk image window.
+- **Checks.** Package tests and the CI build passed on `07c1e17`. The app and
+  the image are signed with Developer ID, notarized (Accepted) and stapled,
+  and Gatekeeper accepts both. The only entitlement is audio input. The
+  release build opened and quit cleanly here; it has not captured a show yet.
+  The published image downloads back with the same SHA-256
+  (`1a05312490172f8a0f16fc42fe3d32ef3c722998b94247ca89b756c86da2c19f`).
+
 ### Next steps / where we left off
 
+- **Install 0.4.3 from the disk image** and do a short capture with it before
+  the next show.
 - **Parakeet can drop real words at the end of a long line.** Seen once in the
   second test, in the model's own output, not through the ending fix. Both
   other engines had the words.
@@ -2609,6 +2624,6 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   false suggestions.
 - **Labelling is slow** and goes oldest session first, so a new show's results
   can wait behind days of older clips.
-- **Still open from earlier:** opening the 0.4.2 download on another Mac,
+- **Still open from earlier:** opening the 0.4.3 download on another Mac,
   the remaining audit items, a 10-hour soak test, and the features still to
   rebuild (MCP server, MOS, automatic updates, Vor preset).
