@@ -2554,3 +2554,36 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Still open from earlier:** opening the 0.4.2 download on another Mac,
   the remaining audit items, a 10-hour soak test, and the features still to
   rebuild (MCP server, MOS, automatic updates, Vor preset).
+
+## 2026-12-16: Parakeet's invented endings
+
+- **Fix: extra words after a short call.** On a real show, one spoken word
+  could appear as three or four. When the audio stops, Parakeet sometimes
+  finishes the sentence itself and puts every invented word on the last
+  0.08 s step. Two or more words starting together in the last 0.25 s are
+  now removed, from finished lines and previews, before the vocabulary step.
+  One word there stays, and so does a line that is nothing but pile-up.
+  Design: `docs/superpowers/specs/2026-12-16-parakeet-end-of-audio-words-design.md`.
+- **Tested:** 9 new tests with made-up words; all package tests pass and the
+  app builds. Over 1,110 saved clips the fix changes 11 lines. The user
+  listened to 10 of them, and none of the removed words had been said. Not
+  yet verified in the app.
+- **Looked at and left alone:** a confidence cut-off (correct lines can score
+  below 0.5) and quiet noise after the speech (made other lines worse).
+- **Security.** Checklist §5: nothing new read, sent or stored. Rules see the
+  line without the invented words, so an exact match they used to block can
+  now fire.
+- **Guides.** No change: there is no new control or step.
+
+### Next steps / where we left off
+
+- **Try it in the app** with short calls on a Parakeet channel.
+- **Next: names to add**, part 2 of Learning. The same listening check showed
+  the other common mistake is misheard names. "ten"/"10", "standby"/"stand
+  by" and "queue"/"cue" must count as the same words first, or they turn into
+  false suggestions.
+- **Labelling is slow** and goes oldest session first, so a new show's results
+  can wait behind days of older clips.
+- **Still open from earlier:** opening the 0.4.2 download on another Mac,
+  the remaining audit items, a 10-hour soak test, and the features still to
+  rebuild (MCP server, MOS, automatic updates, Vor preset).

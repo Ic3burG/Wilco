@@ -67,8 +67,10 @@ public struct ParakeetRecognizer: UtteranceRecognizer {
     private func previewUnchecked(_ samples: [Float]) async throws -> Recognition {
         let manager = try await store.manager()
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
-        let result = try await manager.transcribe(Self.padded(samples), decoderState: &state, language: language)
-        return Recognition(text: result.text, confidence: Double(result.confidence))
+        let audio = Self.padded(samples)
+        let result = try await manager.transcribe(audio, decoderState: &state, language: language)
+        let heard = Self.withoutInventedEnding(result, audio: audio)
+        return Recognition(text: heard.text, confidence: heard.confidence)
     }
 
     /// Parakeet refuses clips under a second; short calls ("Copy that.") get
@@ -83,10 +85,12 @@ public struct ParakeetRecognizer: UtteranceRecognizer {
         let audio = Self.padded(samples)
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
         let result = try await manager.transcribe(audio, decoderState: &state, language: language)
-        var text = result.text
-        var words = Self.words(from: result.tokenTimings ?? [])
+        // Before the vocabulary step, so it can't turn an invented word into a name.
+        let heard = Self.withoutInventedEnding(result, audio: audio)
+        var text = heard.text
+        var words = Self.words(from: heard.timings)
         if let session = await booster?.current(),
-           let timings = result.tokenTimings, !timings.isEmpty,
+           case let timings = heard.timings, !timings.isEmpty,
            // With 10 terms or fewer this is always true; larger
            // vocabularies skip the CTC pass when no word is close to a term.
            session.hasCTCRescoringCandidates(text: text, tokenTimings: timings),
@@ -98,7 +102,17 @@ public struct ParakeetRecognizer: UtteranceRecognizer {
             // The timings were for the text before the rescore.
             words = ParakeetVocabulary.retimed(words, to: text)
         }
-        return Recognition(text: text, confidence: Double(result.confidence), words: words)
+        return Recognition(text: text, confidence: heard.confidence, words: words)
+    }
+
+    private static func withoutInventedEnding(
+        _ result: ASRResult, audio: [Float]
+    ) -> (text: String, confidence: Double, timings: [TokenTiming]) {
+        let timings = result.tokenTimings ?? []
+        guard let kept = ParakeetEnding.trimmed(timings, audioSeconds: Double(audio.count) / 16_000) else {
+            return (result.text, Double(result.confidence), timings)
+        }
+        return (ParakeetEnding.text(of: kept), ParakeetEnding.confidence(of: kept), kept)
     }
 
     /// Words from Parakeet's sub-word tokens: a token starting with "▁" (or a

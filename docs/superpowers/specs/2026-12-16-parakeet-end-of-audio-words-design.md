@@ -1,6 +1,7 @@
 # Parakeet: drop words invented at the end of the audio
 
-Status: draft, waiting for approval. 2026-12-16.
+Status: built 2026-12-16 on a branch. The user picked the approach and
+checked the clips; they have not yet tried it in the app.
 
 ## Why
 
@@ -18,8 +19,10 @@ the audio. Several words on one instant can't be speech.
 
 - The user listened to 22 low-confidence clips. All 6 where a short call
   grew a sentence show the pile-up; none of the 5 marked correct does.
-- Over all 348 clips from that day the rule fires on 10 (3%). The other 4
-  are being checked by ear before merging (see Testing).
+- Over all 348 clips from that day the rule fires on 10 (3%). The user
+  checked the other 4 by ear too: none of those endings was said.
+- The finished code over all 1,110 saved clips from 13 sessions changes 11:
+  those 10, and one run of repeats that neither checking model supports.
 - Clips lean towards unclear lines, so the rate on all lines is lower.
 
 ## Approaches
@@ -65,8 +68,6 @@ word pieces.
   line stays; empty input; confidence recalculated; punctuation tidy.
 - By hand: re-run the day's clips through the finished code and compare
   with this table's counts. No show audio or text is committed.
-- The user checks the 4 unheard clips. If any of those endings were really
-  said, the rule gets stricter before merging.
 
 ## Not doing
 
