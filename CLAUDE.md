@@ -38,17 +38,8 @@ clean rebuild of a reference app that shipped only as a compiled binary. Read th
 
 ## Layout
 
-| Path | Contents |
-|---|---|
-| `Wilco/` | SwiftUI app: windows, inspector, settings, `AppModel`, controllers |
-| `Packages/WilcoCore/Sources/WilcoCore` | Platform-free model, persistence, automation matching, report, segmenter |
-| `Packages/WilcoCore/Sources/WilcoAudio` | CoreAudio HAL capture, devices, multi-device |
-| `Packages/WilcoCore/Sources/WilcoTranscription` | Apple speech and WhisperKit transcribers, language catalog, model assets |
-| `Packages/WilcoCore/Sources/WilcoBench`, `wilco-bench` | Multichannel transcription benchmark (library + command-line tool) |
-| `Packages/WilcoCore/Sources/WilcoControl` | OSC (UDP/TCP/SLIP) and MIDI output |
-| `Packages/WilcoCore/Tests/WilcoCoreTests/Fixtures` | Real show and `.jsonl` files (identifying text replaced) for format tests |
-| `Config/` | Info.plist and entitlements |
-| `reference/` | Local-only evidence from the reference app (see below) |
+`Packages/WilcoCore/Tests/WilcoCoreTests/Fixtures` holds real show and `.jsonl`
+files with identifying text replaced.
 
 Put testable logic in the package and keep the app target thin. New logic
 gets tests. A bug fix gets a regression test.
