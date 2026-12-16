@@ -2577,11 +2577,16 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   been said. For voices, 337 clips from four talkback mics, replayed in random
   groups of 12 lines: one mic now gets 1.2 letters instead of 6.5, and lines
   from two mics still differ 98% of the time (100% before). 45% of the lines
-  get no letter; these clips lean towards short and unclear lines. The
-  finished versions are not yet verified in the app.
+  get no letter; these clips lean towards short and unclear lines. Verified
+  by the user in the app, with single words and whole sentences: voice letters
+  are much better. In that session the ending fix changed three clips, all the
+  same spoken phrase and all correctly.
 - **Engines side by side:** eight single words on one mic. Apple Long-form
   got all eight, Whisper missed one, and Parakeet got one wrong and added a
   word to another (now fixed). Too small a test to rank the engines.
+  In a second test with sentences the user preferred Parakeet for long ones
+  and Whisper's punctuation: it alone often marks a trailing-off word with an
+  ellipsis and a questioning single word with a question mark.
 - **Looked at and left alone:** a confidence cut-off (correct lines can score
   below 0.5) and quiet noise after the speech (made other lines worse).
 - **Security.** Checklist §5: nothing new read, sent or stored. Rules see the
@@ -2592,8 +2597,11 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 
 ### Next steps / where we left off
 
-- **Try both fixes in the app** with short calls, then whole sentences, with
-  **Mark voice changes** on.
+- **Parakeet can drop real words at the end of a long line.** Seen once in the
+  second test, in the model's own output, not through the ending fix. Both
+  other engines had the words.
+- **Voice letters when the voice really changes:** Whisper and Parakeet gave
+  different letters to the same lines late in the second test.
 - **Next: names to add**, part 2 of Learning. The same listening check showed
   the other common mistake is misheard names. "ten"/"10", "standby"/"stand
   by" and "queue"/"cue" must count as the same words first, or they turn into
