@@ -189,7 +189,8 @@ Above the transcript are the session's totals and a button for each channel.
 
 If a channel has **Mark voice changes** on, a letter shows who is speaking
 within one exchange: A, B, C and so on. The letters start again after a
-silence. They don't say who a person is.
+silence. They don't say who a person is. A line with less than a second of
+speech often has no letter, because one word is too little to tell a voice by.
 
 **Matrix** has these controls:
 

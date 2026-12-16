@@ -2562,22 +2562,38 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   finishes the sentence itself and puts every invented word on the last
   0.08 s step. Two or more words starting together in the last 0.25 s are
   now removed, from finished lines and previews, before the vocabulary step.
+  So is a word starting one step before them: the user's first try in the app
+  found one that slipped through that way.
   One word there stays, and so does a line that is nothing but pile-up.
   Design: `docs/superpowers/specs/2026-12-16-parakeet-end-of-audio-words-design.md`.
-- **Tested:** 9 new tests with made-up words; all package tests pass and the
-  app builds. Over 1,110 saved clips the fix changes 11 lines. The user
-  listened to 10 of them, and none of the removed words had been said. Not
-  yet verified in the app.
+- **Fix: one person marked as several voices.** Lines with under a second of
+  speech shouldn't create a voice, but Parakeet and Whisper lines were timed
+  with their 0.3 s lead-in and 0.7 s closing silence, so the rule never
+  applied and single words became new speakers. Speech alone now counts
+  (`Utterance.speechSeconds`). Apple lines are timed as before.
+- **Tested:** 11 new tests with made-up words and voices; all package tests
+  pass and the app builds. Over 1,134 saved clips the first fix changes 16
+  lines. The user listened to 10 of them, and none of the removed words had
+  been said. For voices, 337 clips from four talkback mics, replayed in random
+  groups of 12 lines: one mic now gets 1.2 letters instead of 6.5, and lines
+  from two mics still differ 98% of the time (100% before). 45% of the lines
+  get no letter; these clips lean towards short and unclear lines. The
+  finished versions are not yet verified in the app.
+- **Engines side by side:** eight single words on one mic. Apple Long-form
+  got all eight, Whisper missed one, and Parakeet got one wrong and added a
+  word to another (now fixed). Too small a test to rank the engines.
 - **Looked at and left alone:** a confidence cut-off (correct lines can score
   below 0.5) and quiet noise after the speech (made other lines worse).
 - **Security.** Checklist §5: nothing new read, sent or stored. Rules see the
   line without the invented words, so an exact match they used to block can
   now fire.
-- **Guides.** No change: there is no new control or step.
+- **Guides.** User guide: short lines often have no voice letter. Quick
+  Answers and OSC need no change.
 
 ### Next steps / where we left off
 
-- **Try it in the app** with short calls on a Parakeet channel.
+- **Try both fixes in the app** with short calls, then whole sentences, with
+  **Mark voice changes** on.
 - **Next: names to add**, part 2 of Learning. The same listening check showed
   the other common mistake is misheard names. "ten"/"10", "standby"/"stand
   by" and "queue"/"cue" must count as the same words first, or they turn into

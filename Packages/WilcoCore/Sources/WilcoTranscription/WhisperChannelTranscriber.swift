@@ -247,6 +247,7 @@ actor WhisperChannelTranscriber: ChannelTranscriber {
             line, voices: voices, onEvent: onEvent,
             lineStart: start, lineEnd: start + Double(utterance.samples.count) / 16_000,
             words: Self.words(in: segments, from: start),
+            speech: utterance.speechSeconds,
             audio: { utterance.samples },
             clips: clips
         )

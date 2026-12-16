@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import WilcoCore
 
@@ -113,6 +114,27 @@ import Testing
 
         // The unknown blip created no voice: the next long line from that voice is B, not C.
         let next = t.assign(line([far, far, far], from: 4), lineStart: 4, lineEnd: 5.5)
+        #expect(letters(next) == ["B"])
+    }
+
+    @Test func aWordPaddedWithSilenceIsStillAShortLine() throws {
+        // One 0.4 s word: the segmenter adds lead-in and the closing pause,
+        // so the line lasts well over a second.
+        var segmenter = UtteranceSegmenter(sampleRate: 16_000)
+        let quiet = [Float](repeating: 0, count: 16_000)
+        let word = (0..<6_400).map { Float(sin(Double($0) * 0.1)) * 0.3 }
+        let utterance = try #require(segmenter.append(quiet + word + quiet).first)
+        let length = Double(utterance.samples.count) / 16_000
+        #expect(length > 1.2)
+        #expect(abs(utterance.speechSeconds - 0.4) < 0.05)
+
+        var t = VoiceTracker(settings: .standard)
+        _ = t.assign(line([axis(0), axis(0), axis(0)], from: 0), lineStart: 0, lineEnd: 1.5, speech: 1.5)
+        let p = t.assign(
+            line([axis(1)], from: 2, step: length), lineStart: 2, lineEnd: 2 + length, speech: utterance.speechSeconds)
+        #expect(letters(p) == [nil])
+        // It didn't become a voice: the next new speaker is B.
+        let next = t.assign(line([axis(2), axis(2), axis(2)], from: 5), lineStart: 5, lineEnd: 6.5, speech: 1.5)
         #expect(letters(next) == ["B"])
     }
 

@@ -1,7 +1,7 @@
 # Parakeet: drop words invented at the end of the audio
 
 Status: built 2026-12-16 on a branch. The user picked the approach and
-checked the clips; they have not yet tried it in the app.
+checked the clips. Their first try in the app found one gap, since fixed.
 
 ## Why
 
@@ -40,6 +40,8 @@ the audio. Several words on one instant can't be speech.
 - After Parakeet returns, look at the words that start at the latest
   timestamp. If there are **two or more**, and that timestamp is within the
   **last 0.25 s** of the audio, remove them and everything after.
+- A word starting **one step (0.08 s) before** the pile-up goes with it
+  (added after the user's first try in the app, where one slipped through).
 - **One** word on the last step stays: a short real word can end there.
 - If **every** word is in the pile-up, the line stays as it is. There's no
   evidence for that case yet, and dropping a whole line is the worse

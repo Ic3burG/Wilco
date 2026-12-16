@@ -72,8 +72,12 @@ public actor VoiceAnnotator {
     /// whole and all its audio counts as one voice. When voice analysis fails, or there is no audio, the
     /// line still comes back, with no letter; it counts towards the exchange
     /// like any line.
+    ///
+    /// `speech` is the seconds of speech in the line, when known: lines with
+    /// little of it can match a voice but never become a new one.
     public func annotate(
-        _ line: TranscriptionEvent, audio: [Float], lineStart: Double, lineEnd: Double, words: [TimedWord] = []
+        _ line: TranscriptionEvent, audio: [Float], lineStart: Double, lineEnd: Double, words: [TimedWord] = [],
+        speech: Double? = nil
     ) async -> [TranscriptionEvent] {
         var prints: [Voiceprint] = []
         if !available, let last = lastAttempt, now() - last >= Self.retryInterval {
@@ -91,7 +95,8 @@ public actor VoiceAnnotator {
         // The tracker sees the same words the splitter cuts at, so it only
         // gives letters to pieces that will be shown.
         let placeable = LineSplitter.placeableWords(words, in: line.text)
-        let pieces = tracker.assign(prints, lineStart: lineStart, lineEnd: max(lineEnd, lineStart), words: placeable)
+        let pieces = tracker.assign(
+            prints, lineStart: lineStart, lineEnd: max(lineEnd, lineStart), words: placeable, speech: speech)
         return LineSplitter.split(words: placeable, text: line.text, pieces: pieces).enumerated().map { i, part in
             var annotated = line
             annotated.isFinal = true
@@ -125,6 +130,7 @@ final class VoiceAnnotationQueue: Sendable {
         var lineStart: Double
         var lineEnd: Double
         var words: [TimedWord]
+        var speech: Double?
     }
 
     private let jobs: AsyncStream<Job>.Continuation
@@ -143,7 +149,8 @@ final class VoiceAnnotationQueue: Sendable {
             await annotator.prepare()
             for await job in stream {
                 let events = await annotator.annotate(
-                    job.line, audio: job.audio, lineStart: job.lineStart, lineEnd: job.lineEnd, words: job.words
+                    job.line, audio: job.audio, lineStart: job.lineStart, lineEnd: job.lineEnd, words: job.words,
+                    speech: job.speech
                 )
                 if !job.audio.isEmpty { pending.count.withLock { $0.now -= 1 } }
                 for event in events { onEvent(event) }
@@ -154,7 +161,8 @@ final class VoiceAnnotationQueue: Sendable {
     /// Queues a recognised line for annotation. `audio` is only fetched when
     /// there is room for it.
     func submit(
-        _ line: TranscriptionEvent, audio: () -> [Float], lineStart: Double, lineEnd: Double, words: [TimedWord] = []
+        _ line: TranscriptionEvent, audio: () -> [Float], lineStart: Double, lineEnd: Double, words: [TimedWord] = [],
+        speech: Double? = nil
     ) {
         let admitted = pending.count.withLock { p in
             guard p.now < Self.maximumPending else { return false }
@@ -167,7 +175,7 @@ final class VoiceAnnotationQueue: Sendable {
             // Nothing to hold, so it doesn't take a place.
             pending.count.withLock { $0.now -= 1 }
         }
-        jobs.yield(Job(line: line, audio: samples, lineStart: lineStart, lineEnd: lineEnd, words: words))
+        jobs.yield(Job(line: line, audio: samples, lineStart: lineStart, lineEnd: lineEnd, words: words, speech: speech))
     }
 
     /// The most lines that have waited with their audio at once.
@@ -191,7 +199,7 @@ final class VoiceAnnotationQueue: Sendable {
 /// changes) and offered to the clip tap as well.
 func deliverFinalLine(
     _ line: TranscriptionEvent, voices: VoiceAnnotationQueue?, onEvent: TranscriptionHandler,
-    lineStart: Double, lineEnd: Double, words: [TimedWord] = [], audio: () -> [Float],
+    lineStart: Double, lineEnd: Double, words: [TimedWord] = [], speech: Double? = nil, audio: () -> [Float],
     clips: ChannelClips? = nil
 ) {
     let hasText = !line.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -215,9 +223,9 @@ func deliverFinalLine(
     recognised.stage = .recognized
     onEvent(recognised)
     if let fetched {
-        voices.submit(recognised, audio: { fetched }, lineStart: lineStart, lineEnd: lineEnd, words: words)
+        voices.submit(recognised, audio: { fetched }, lineStart: lineStart, lineEnd: lineEnd, words: words, speech: speech)
     } else {
-        voices.submit(recognised, audio: audio, lineStart: lineStart, lineEnd: lineEnd, words: words)
+        voices.submit(recognised, audio: audio, lineStart: lineStart, lineEnd: lineEnd, words: words, speech: speech)
     }
 }
 

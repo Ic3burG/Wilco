@@ -14,6 +14,9 @@ public struct UtteranceSegmenter: Sendable {
         /// True when the utterance was cut at the maximum length while
         /// speech was still going, rather than ended by a pause.
         public var wasCut = false
+        /// Seconds of speech in it. `samples` is longer: it has the lead-in,
+        /// the pauses and the silence that ended it.
+        public var speechSeconds: Double = 0
     }
 
     public let sampleRate: Double
@@ -82,7 +85,9 @@ public struct UtteranceSegmenter: Sendable {
     /// included), or nil between utterances. For previews; it is not cut.
     public var inProgress: Utterance? {
         guard inSpeech else { return nil }
-        return Utterance(samples: current, startOffset: Double(currentStart) / sampleRate)
+        return Utterance(
+            samples: current, startOffset: Double(currentStart) / sampleRate,
+            speechSeconds: Double(speechFrames) * frameSeconds)
     }
 
     /// Seconds of speech heard in the utterance in progress (0 between
@@ -185,7 +190,8 @@ public struct UtteranceSegmenter: Sendable {
         var utterance: Utterance?
         if Double(speechFrames - carriedSpeech) * frameSeconds >= minimumSpeech {
             utterance = Utterance(
-                samples: Array(current[..<kept]), startOffset: Double(currentStart) / sampleRate, wasCut: true)
+                samples: Array(current[..<kept]), startOffset: Double(currentStart) / sampleRate, wasCut: true,
+                speechSeconds: Double(speechFrames - carriedSpeech) * frameSeconds)
         }
         current = Array(current[kept...])
         currentStart += kept
@@ -224,6 +230,8 @@ public struct UtteranceSegmenter: Sendable {
             silentFrames = 0
         }
         guard Double(speechFrames) * frameSeconds >= minimumSpeech else { return nil }
-        return Utterance(samples: current, startOffset: Double(currentStart) / sampleRate)
+        return Utterance(
+            samples: current, startOffset: Double(currentStart) / sampleRate,
+            speechSeconds: Double(speechFrames) * frameSeconds)
     }
 }

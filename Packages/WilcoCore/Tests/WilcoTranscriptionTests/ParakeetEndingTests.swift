@@ -31,6 +31,15 @@ import Testing
         #expect(trimmedText(tokens, audioSeconds: 1.24) == "Copy")
     }
 
+    @Test func aWordOneStepBeforeThePileUpGoesToo() {
+        // The made-up ending can start one 0.08 s step early.
+        let tokens = [piece(" Copy", 0.32), piece(" that", 1.28), piece(" one", 1.36), piece(" now", 1.36), piece(".", 1.36)]
+        #expect(trimmedText(tokens, audioSeconds: 1.5) == "Copy")
+        // Two steps before is a word of its own.
+        let apart = [piece(" Copy", 0.32), piece(" that", 1.2), piece(" one", 1.36), piece(" now", 1.36)]
+        #expect(trimmedText(apart, audioSeconds: 1.5) == "Copy that")
+    }
+
     @Test func punctuationOnTheLastRealWordStays() {
         let tokens = [piece(" Copy", 0.16), piece(",", 1.12), piece(" that", 1.12), piece(" one", 1.12)]
         #expect(trimmedText(tokens, audioSeconds: 1.24) == "Copy,")

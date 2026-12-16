@@ -210,6 +210,7 @@ public actor UtteranceChannelTranscriber: ChannelTranscriber {
             line, voices: voices, onEvent: onEvent,
             lineStart: start, lineEnd: start + Double(utterance.samples.count) / 16_000,
             words: recognition.words.map { TimedWord(text: $0.text, start: start + $0.start, end: start + $0.end) },
+            speech: utterance.speechSeconds,
             audio: { utterance.samples },
             clips: clips
         )

@@ -71,8 +71,11 @@ public struct VoiceTracker: Sendable {
         return out
     }
 
+    /// `speech` is how many seconds of the line are speech, when known. A
+    /// line's audio can hold over a second of lead-in and silence, so without
+    /// it a single word looks long enough to judge a voice by.
     public mutating func assign(
-        _ prints: [Voiceprint], lineStart: Double, lineEnd: Double, words: [TimedWord]? = nil
+        _ prints: [Voiceprint], lineStart: Double, lineEnd: Double, words: [TimedWord]? = nil, speech: Double? = nil
     ) -> [VoicePiece] {
         if let last = lastLineEnd, lineStart - last > settings.exchangeGap {
             exchange += 1
@@ -110,7 +113,7 @@ public struct VoiceTracker: Sendable {
         for (i, group) in groups.enumerated() {
             let start = i == 0 ? lineStart : boundaries[i - 1]
             let end = i == groups.count - 1 ? lineEnd : boundaries[i]
-            let voice = resolve(group, duration: end - start)
+            let voice = resolve(group, duration: min(end - start, speech ?? .infinity))
             pieces.append(VoicePiece(start: start, end: end, voice: voice, exchange: exchange))
         }
         return pieces

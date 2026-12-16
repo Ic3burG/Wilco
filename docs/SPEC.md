@@ -295,7 +295,7 @@ struct ShowDocument {            // formatVersion == 1
 struct VoiceChangeSettings {     // new in the rebuild
   var threshold: Double          // default 0.5; cosine distance above which two voices differ (placeholder until tuned)
   var exchangeGap: Double        // default 20; seconds of silence that start a new exchange
-  var shortLine: Double          // default 1.0; lines shorter than this (s) are too short to judge a voice by
+  var shortLine: Double          // default 1.0; lines with less speech than this (s) are too short to judge a voice by; Parakeet and Whisper count speech only, not the lead-in and closing silence
 }
 
 struct ChannelConfig {
