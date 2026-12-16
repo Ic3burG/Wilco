@@ -2627,3 +2627,37 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Still open from earlier:** opening the 0.4.3 download on another Mac,
   the remaining audit items, a 10-hour soak test, and the features still to
   rebuild (MCP server, MOS, automatic updates, Vor preset).
+
+## 2026-12-16: Names to add, from Learning (part 2, first half)
+
+### Features
+
+- **Names the kept clips show were wrong** now lead the Review's "Words to add
+  to the vocabulary" card, ticked, with how many clips and an example of what
+  was heard. A name needs 3 clips across the session and earlier sessions of
+  the show. Show lines opens this session's lines. The rules are in
+  `docs/SPEC.md`, under the vocabulary suggestions.
+- The normaliser already read "ten"/"10", "standby"/"stand by" and
+  "queue"/"cue" as the same, so those aren't offered as mistakes.
+- Rule names aren't used as names, unlike the design: they say what a rule
+  does, not who is on comms.
+
+### Testing
+
+- Tested, not verified in the app. 17 new tests, including damaged label files.
+- **On the saved sessions it offers nothing yet.** Across 12 labelled or
+  part-labelled sessions no name reaches 3 clips. The newest show is the one
+  that matters, and most of its clips are still waiting to be labelled.
+- Measured but not built: counting a name when two models agree on it, even if
+  they differ on the rest of the line. It would take one name to 3 clips on the
+  older show and none on the newest.
+- Security checklist: nothing new is read from disk, sent, listened to or
+  written. Names come from speech, so they need a click, are limited to 40
+  characters and plain name characters, and oversized answers are skipped.
+  `/security-review` was not run; the checklist was done by hand.
+
+### Next steps / where we left off
+
+- **Look at the Review again once labelling has caught up.** If it still offers
+  nothing, use the two-models-agree-on-the-name rule, or a limit of 2 clips.
+- Then fix-ups, the other half of part 2, and Check Clips (part 3).

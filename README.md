@@ -35,7 +35,7 @@ for macOS 26 or later (0.3.0 also runs on macOS 15), are on the
 | Voice letters: who's speaking within an exchange, in the transcript and reports (new) | |
 | Report markers editable per show, with presets (built-in Concert, Corporate, Theatre) and a Talkback category (new) | |
 | Post-show Review: findings, one-click fixes, vocabulary suggestions and trends across shows; per-minute session diagnostics (levels, dropouts, music/singing) behind its quiet, music, level and lost-audio checks (new) | |
-| Learning from shows (opt-in): keeps unclear lines and exchanges as clips, labels them on the Mac after the show by model agreement, and scores the hardest lines in the Review and `wilco-bench --real-show` (new; tested, not yet tried in the app) | |
+| Learning from shows (opt-in): keeps unclear lines and exchanges as clips, labels them on the Mac after the show by model agreement, and scores the hardest lines in the Review and `wilco-bench --real-show`, and offers names misheard on 3 or more clips for the vocabulary (new; tested, not yet tried in the app) | |
 | Security model (`docs/SECURITY-MODEL.md`) with guardrail and hostile-file tests in CI: imported shows can't send or share on their own, damaged files can't crash the app (new; tested, not yet tried in the app) | |
 
 ## Files

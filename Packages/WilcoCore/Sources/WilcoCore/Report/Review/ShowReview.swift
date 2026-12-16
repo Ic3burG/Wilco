@@ -84,8 +84,15 @@ public struct ShowReview: Sendable {
         let stats = SessionStats.make(segments)
         var names = NameCounts.make(segments)
         for summary in history { names.add(summary.names) }
+        var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show) } ?? MisheardNames()
+        // Only this session's own lines can be shown.
+        let misheardLines = misheard.wrong.mapValues(\.lines)
+        for summary in history { misheard.add(summary.misheard) }
+        // A short session says too little about which names come up often, but
+        // its checked clips still count.
         let suggestions = stats.lines >= ReviewThresholds.minimumLines
-            ? VocabularySuggestions.suggest(counts: names, show: show) : []
+            ? VocabularySuggestions.suggest(counts: names, misheard: misheard, show: show)
+            : clips == nil ? [] : Array(VocabularySuggestions.suggest(misheard: misheard, show: show).prefix(VocabularySuggestions.maximum))
         var builder = Builder(segments: segments, show: show, stats: stats, diagnostics: diagnostics, showIsKnown: showIsKnown)
         if showIsKnown { builder.checkSetup() }
         var quiet: [QuietChannel] = []
@@ -97,8 +104,8 @@ public struct ShowReview: Sendable {
             builder.checkCut()
             builder.checkBehind()
             builder.checkCommonPhrases()
-            builder.checkVocabulary(suggestions)
         }
+        builder.checkVocabulary(suggestions, lines: misheardLines)
         builder.checkMusic()
         builder.checkHot()
         builder.checkLowLevel(excluding: Set(quiet.map(\.channel.id)))
@@ -496,19 +503,28 @@ private struct Builder {
         }
     }
 
-    mutating func checkVocabulary(_ suggestions: [VocabularySuggestion]) {
+    /// `lines` is this session's lines for each name its clips show was wrong.
+    mutating func checkVocabulary(_ suggestions: [VocabularySuggestion], lines: [String: [UUID]]) {
         guard !suggestions.isEmpty else { return }
-        let misheard = suggestions.filter { $0.heardAs != nil }
+        let misheard = suggestions.filter(\.isMisheard)
         let detail = misheard.isEmpty
             ? "Names heard often that the vocabulary doesn’t know yet. Adding them helps the speech model spell them."
-            : misheard.map { "“\($0.term)” was heard as “\($0.heardAs!)” \($0.count) times." }.joined(separator: " ")
+            : misheard.map(Self.misheardText).joined(separator: " ")
                 + " Adding names to the vocabulary helps the speech model hear them."
+        var evidence: [UUID] = []
+        for id in misheard.flatMap({ $0.fromClips ? lines[$0.term] ?? [] : [] }) where !evidence.contains(id) { evidence.append(id) }
         add(Finding(
             id: "vocabulary", severity: .info, title: "Words to add to the vocabulary", detail: detail,
-            channelID: nil, evidence: [],
+            channelID: nil, evidence: Array(evidence.prefix(3)),
             fixes: misheard.isEmpty ? [] : [FindingFix(fix: .addVocabulary(misheard.map(\.term)),
                                                        label: "Add \(misheard.count) to vocabulary")]
         ), weight: suggestions.count)
+    }
+
+    static func misheardText(_ suggestion: VocabularySuggestion) -> String {
+        guard suggestion.fromClips else { return "“\(suggestion.term)” was heard as “\(suggestion.heardAs ?? "")” \(suggestion.count) times." }
+        let instead = suggestion.heardAs.map { ", for example as “\($0)”" } ?? ""
+        return "“\(suggestion.term)” was wrong in \(suggestion.count) checked clips\(instead)."
     }
 
     /// One line each for the channel's most repeated texts.

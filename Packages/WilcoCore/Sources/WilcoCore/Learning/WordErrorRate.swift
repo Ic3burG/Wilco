@@ -29,6 +29,11 @@ public enum TranscriptNormalizer {
     /// Every word `spelled` can start a number with.
     private static let numberWords = Set(ones + tens.filter { !$0.isEmpty } + ["minus"])
 
+    /// Whether a word from `words(_:)` is part of a number.
+    static func isNumber(_ word: String) -> Bool {
+        numberWords.contains(word) || word == "hundred" || word == "thousand"
+    }
+
     private static func expand(_ token: String) -> [String] {
         switch token {
         case "queue": return ["cue"]

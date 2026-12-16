@@ -157,7 +157,7 @@ private struct FixButton: View {
     }
 }
 
-/// Ticks for each suggested word; channel names heard wrong start ticked.
+/// Ticks for each suggested word; names known to have been heard wrong start ticked.
 private struct VocabularyPicker: View {
     @Environment(AppModel.self) private var app
     let review: ShowReview
@@ -199,6 +199,10 @@ private struct VocabularyPicker: View {
     }
 
     private func caption(_ suggestion: VocabularySuggestion) -> String {
+        if suggestion.fromClips {
+            let clips = "wrong in \(suggestion.count) checked clips"
+            return suggestion.heardAs.map { "\(clips), for example “\($0)”" } ?? clips
+        }
         if let heard = suggestion.heardAs { return "heard as “\(heard)” ×\(suggestion.count)" }
         return "×\(suggestion.count)"
     }
@@ -207,7 +211,7 @@ private struct VocabularyPicker: View {
         let terms = review.suggestions.map(\.term)
         guard terms != chosenFor else { return }
         chosenFor = terms
-        chosen = Set(review.suggestions.filter { $0.heardAs != nil }.map(\.term))
+        chosen = Set(review.suggestions.filter(\.isMisheard).map(\.term))
             .filter { !app.document.isApplied(.addVocabulary([$0])) }
     }
 }

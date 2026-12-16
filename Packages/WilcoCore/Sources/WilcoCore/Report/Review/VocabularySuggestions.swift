@@ -18,23 +18,41 @@ public struct NameCounts: Sendable, Equatable {
     }
 
     private mutating func count(_ text: String) {
+        for name in Self.found(in: text) where !name.startsSentence { counts[name.term, default: 0] += 1 }
+    }
+
+    /// A name-like word or pair in a text.
+    struct Found: Equatable {
+        var term: String
+        /// The words it spans, counting the text's whitespace-separated words.
+        var tokens: Range<Int>
+        /// Begins a sentence, so its capital proves nothing.
+        var startsSentence: Bool
+    }
+
+    static func found(in text: String) -> [Found] {
+        var result: [Found] = []
         var sentenceStart = true
-        var previous: String?  // the last word, when it can start a pair
-        for raw in text.split(whereSeparator: \.isWhitespace) {
+        var previous: (word: String, startsSentence: Bool)?  // the last word, when it can start a pair
+        for (index, raw) in text.split(whereSeparator: \.isWhitespace).enumerated() {
             let word = raw.trimmingCharacters(in: .punctuationCharacters.subtracting(["'", "-"]))
             let breaksAfter = raw.last.map { ",.;:!?".contains($0) } ?? false
             let endsSentence = raw.last.map { ".!?".contains($0) } ?? false
             defer { sentenceStart = endsSentence }
-            guard !word.isEmpty, Self.isCapitalised(word), !Self.isIgnored(word) else {
+            guard !word.isEmpty, isCapitalised(word), !isIgnored(word) else {
                 previous = nil
                 continue
             }
-            if !sentenceStart {
-                if Self.isNameWord(word) { counts[word, default: 0] += 1 }
-                if let previous { counts["\(previous) \(word)", default: 0] += 1 }
+            if isNameWord(word) {
+                result.append(Found(term: word, tokens: index..<(index + 1), startsSentence: sentenceStart))
             }
-            previous = breaksAfter || sentenceStart ? nil : word
+            if !sentenceStart, let previous {
+                result.append(Found(term: "\(previous.word) \(word)", tokens: (index - 1)..<(index + 1),
+                                    startsSentence: previous.startsSentence))
+            }
+            previous = breaksAfter ? nil : (word, sentenceStart)
         }
+        return result
     }
 
     static func isCapitalised(_ word: String) -> Bool { word.first?.isUppercase ?? false }
@@ -58,13 +76,20 @@ public struct VocabularySuggestion: Sendable, Hashable {
     public var term: String
     /// What was heard instead, when the term is a channel name heard wrong.
     public var heardAs: String?
+    /// Times heard, or clips it was wrong on when `fromClips`.
     public var count: Int
+    /// Found by checking kept clips, not by counting the transcript.
+    public var fromClips: Bool
 
-    public init(term: String, heardAs: String? = nil, count: Int) {
+    public init(term: String, heardAs: String? = nil, count: Int, fromClips: Bool = false) {
         self.term = term
         self.heardAs = heardAs
         self.count = count
+        self.fromClips = fromClips
     }
+
+    /// Known to have been heard wrong, so worth adding without a second look.
+    public var isMisheard: Bool { fromClips || heardAs != nil }
 }
 
 public enum VocabularySuggestions {
@@ -72,15 +97,19 @@ public enum VocabularySuggestions {
     /// Shorter names match ordinary words too easily ("BOD" / "God").
     public static let minimumNearMissLetters = 5
 
-    /// Channel names heard wrong first, then names heard often, leaving out
-    /// anything the show's vocabulary, rules or highlights already know.
-    public static func suggest(counts: NameCounts, show: ShowDocument, minimum: Int = 3) -> [VocabularySuggestion] {
-        let known = Set((show.globalVocabulary + show.rules.flatMap(\.phrases) + show.highlights.flatMap(\.phrases))
-            .map { $0.lowercased() })
+    /// Names the kept clips show were wrong first, then channel names heard
+    /// wrong, then names heard often, leaving out anything the show's
+    /// vocabulary, rules or highlights already know.
+    public static func suggest(counts: NameCounts, misheard: MisheardNames = MisheardNames(), show: ShowDocument,
+                               minimum: Int = 3) -> [VocabularySuggestion] {
+        let known = known(to: show)
+        let fromClips = suggest(misheard: misheard, show: show, minimum: minimum)
+        // What a name was heard as isn't a name to add as well.
+        let settled = Set(fromClips.flatMap { [$0.term.lowercased(), $0.heardAs?.lowercased() ?? ""] })
         let channelNames = Set(show.channels.map { $0.name.trimmingCharacters(in: .whitespaces) })
 
         var nearMisses: [VocabularySuggestion] = []
-        for name in channelNames.sorted() where !known.contains(name.lowercased()) {
+        for name in channelNames.sorted() where !known.contains(name.lowercased()) && !settled.contains(name.lowercased()) {
             let target = letters(name)
             let words = name.split(separator: " ").count
             guard target.count >= minimumNearMissLetters else { continue }
@@ -100,7 +129,7 @@ public enum VocabularySuggestions {
         for (phrase, count) in counts.counts where phrase.contains(" ") {
             for word in phrase.split(separator: " ") { alone[String(word), default: 0] -= count }
         }
-        let taken = Set(nearMisses.flatMap { [$0.term.lowercased(), $0.heardAs?.lowercased() ?? ""] })
+        let taken = settled.union(nearMisses.flatMap { [$0.term.lowercased(), $0.heardAs?.lowercased() ?? ""] })
         let plain = alone
             .filter { phrase, count in
                 count >= minimum && !known.contains(phrase.lowercased()) && !taken.contains(phrase.lowercased())
@@ -109,7 +138,30 @@ public enum VocabularySuggestions {
             .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
             .map { VocabularySuggestion(term: $0.key, count: $0.value) }
 
-        return Array((nearMisses.sorted { $0.count > $1.count } + plain).prefix(maximum))
+        return Array((fromClips + nearMisses.sorted { $0.count > $1.count } + plain).prefix(maximum))
+    }
+
+    private static func known(to show: ShowDocument) -> Set<String> {
+        Set((show.globalVocabulary + show.rules.flatMap(\.phrases) + show.highlights.flatMap(\.phrases)).map { $0.lowercased() })
+    }
+
+    /// Names wrong on at least `minimum` clips, most often wrong first.
+    static func suggest(misheard: MisheardNames, show: ShowDocument, minimum: Int = 3) -> [VocabularySuggestion] {
+        let known = known(to: show)
+        let enough = misheard.wrong.filter { term, evidence in
+            evidence.clips >= minimum && misheard.names.contains(term) && !known.contains(term.lowercased())
+        }
+        // A word wrong only as part of a longer name ("Time" in "Tea Time") isn't offered on its own.
+        var alone = enough.mapValues(\.clips)
+        for (phrase, evidence) in enough where phrase.contains(" ") {
+            for word in Set(phrase.split(separator: " ").map(String.init)) { alone[word]? -= evidence.clips }
+        }
+        return enough.filter { term, _ in term.contains(" ") || alone[term]! >= minimum }
+            .sorted { ($0.value.clips, $1.key) > ($1.value.clips, $0.key) }
+            .map { term, evidence in
+                let heard = evidence.heardAs.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+                return VocabularySuggestion(term: term, heardAs: heard, count: evidence.clips, fromClips: true)
+            }
     }
 
     static func letters(_ text: String) -> [Character] { Array(text.lowercased().filter(\.isLetter)) }

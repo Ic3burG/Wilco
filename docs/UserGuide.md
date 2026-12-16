@@ -429,7 +429,8 @@ Learning is off unless you turn it on. It saves short clips
 of unclear lines, and of some whole exchanges, clear or not.
 After the show, when nothing is capturing, other speech models listen to the
 clips and compare their answers. Review then shows how accurate the hardest
-lines were.
+lines were, and which names were often misheard, so you can add them to your
+vocabulary.
 
 | Setting | What it does |
 |---|---|
@@ -507,6 +508,11 @@ your vocabulary.
 - A fix button changes the open show for you. Stop capture first, and open the
   show the session came from.
 - **Dismiss** hides a finding.
+
+**Words to add to the vocabulary** lists names to tick and add. Names known to
+have been misheard start ticked. With Learning on, that includes names wrong in
+at least three checked clips, counting earlier sessions of the same show. These
+can take some hours to appear, because the clips are checked after the show.
 
 **This show over time** compares the session with up to four earlier ones.
 

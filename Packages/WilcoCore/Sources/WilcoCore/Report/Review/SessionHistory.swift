@@ -13,6 +13,8 @@ public struct SessionSummary: Sendable, Identifiable {
     public var unclearShare: Double
     public var delayP90: Double?
     public var names = NameCounts()
+    /// Names the live text got wrong on this session's labelled clips.
+    public var misheard = MisheardNames()
     /// Word errors on this session's labelled clips, for channels with at least one.
     public var clipErrors: [UUID: WordErrors] = [:]
     /// How many labelled clips each channel in `clipErrors` had.
@@ -60,6 +62,7 @@ public enum SessionHistory {
                 summary.clipErrors[channel] = scored.errors
                 summary.clipCounts[channel] = scored.clips
             }
+            summary.misheard = MisheardNames.make(segments: segments, clips: clips, show: show ?? ShowDocument())
         }
         return summary
     }

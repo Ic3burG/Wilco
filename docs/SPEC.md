@@ -563,6 +563,21 @@ name of 5+ letters heard as a phrase within edit distance ≤ a third of its
 length, ≥3 times and more often than right, comes first, ticked ("Tea
 Time" heard as "T Time"); then names seen ≥3 times; at most 8.
 
+Names that kept clips show were wrong come before both, also ticked
+(`MisheardNames`). Each clip with an answer (see "Session clips folder") is
+lined up word by word with its live text, after `TranscriptNormalizer`, so
+"ten"/"10", "stand by"/"standby" and "queue"/"cue" aren't mistakes. A name is
+a capitalised word or pair in the answer, or a channel or group name of 5+
+letters in any case. A capital at the start of a sentence counts only if the
+word is also capitalised mid-sentence in some answer of the show. Cue words
+and numbers aren't names. A name is offered when the live text got it wrong
+on ≥3 clips across this session and earlier ones of the show, whatever it was
+heard as, and the vocabulary, rules and highlights don't have it. What it was
+heard as is not offered as a name too. Clips with no live line, and answers
+too long to be a clip (over 200 words), are skipped. These names are offered
+even in sessions under 50 lines, if the session has clips. **Show lines**
+opens this session's lines.
+
 A fix (`ShowFix`) names the channels, highlights or rules it changes and
 applies to the open show only when it has all of them; otherwise its
 button is disabled. A fix already true shows Done. Fixes are disabled while capturing: changing

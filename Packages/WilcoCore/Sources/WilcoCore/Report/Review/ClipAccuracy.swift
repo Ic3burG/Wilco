@@ -32,13 +32,16 @@ public enum ClipAccuracy {
     /// The end is exclusive with slack: in an exchange the next line often starts at (or within rounding of)
     /// this clip's end, and pulling it in would count the neighbour's words as errors.
     public static func liveText(for clip: ClipRecord, in segments: [TranscriptSegment]) -> String {
+        liveLines(for: clip, in: segments).map(\.text).joined(separator: " ")
+    }
+
+    /// The lines `liveText` is made of.
+    static func liveLines(for clip: ClipRecord, in segments: [TranscriptSegment]) -> [TranscriptSegment] {
         let from = clip.sessionOffset - leadSeconds
         let to = clip.sessionOffset + clip.duration - endSlackSeconds
         return segments
             .filter { $0.isFinal && $0.channelID == clip.channel && $0.sessionOffset >= from && $0.sessionOffset < to }
             .sorted { $0.sessionOffset < $1.sessionOffset }
-            .map(\.text)
-            .joined(separator: " ")
     }
 
     /// Per channel: clips with an answer, and the live text's word errors against the answers.
