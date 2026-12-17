@@ -2701,3 +2701,32 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - Fix-ups, the other half of part 2. Some names are still misheard though they
   are already in the show's vocabulary, and only fix-ups help with those.
 - Then Check Clips (part 3).
+
+### Release 0.4.4
+
+- **Published** [Wilco 0.4.4](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.4)
+  as a pre-release, built from `ca41c5b` (version 0.4.4, build 6) by the steps
+  in `docs/RELEASING.md`. New since 0.4.3: Learning Progress, names misheard in
+  2 or more checked clips, newest session first, and the macOS update and
+  Delete All Clips fixes.
+- **Checks.** Package tests, the app build and both sanitizers passed on GitHub
+  on `4ba2a1c`, which differs from the build only in tests and docs. The app and
+  the image are signed, notarized and stapled, and the published image has the
+  SHA-256 of the one built
+  (`9b0f43df58975462bcbe085876b09f0103b6ac731c73a637bd3ae785318c97f7`). The
+  release build opened and quit cleanly here; it has not captured a show yet.
+- **Sanitizer runs kept failing on time limits**, not on memory or threading
+  errors: GitHub's Macs were slow and scarce. Three limits are longer and one new
+  test is lighter. Jobs "not acquired by Runner" never ran; rerun them.
+- **Older releases.** The release pages for 0.3.0, 0.4.0, 0.4.1 and 0.4.2 are
+  deleted; their tags stay. From now on GitHub keeps the newest two.
+- **macOS support:** the current macOS and the one before it. macOS 15 is no
+  longer a concern.
+
+### Next steps / where we left off
+
+- **Install 0.4.4** and leave it open to finish the 24 November session. Don't
+  open 0.4.3 before then: it would redo every label.
+- Do a short capture with 0.4.4 before the next show, and look at the names the
+  Review offers.
+- Then fix-ups (the other half of part 2) and Check Clips (part 3).
