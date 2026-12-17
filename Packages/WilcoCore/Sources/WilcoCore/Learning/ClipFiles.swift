@@ -94,6 +94,19 @@ public struct ClipLabels: Codable, Equatable, Sendable {
         self.finished = finished
         self.voiceError = voiceError
     }
+
+    /// Whether these labels still stand with `current` voters installed: the
+    /// same voters, in the same versions. Apple's model is versioned by the
+    /// whole of macOS, so its version is left out; otherwise every system
+    /// update would throw away hours of labelling.
+    public func stand(withVoters current: [String: String]) -> Bool {
+        func comparable(_ voters: [String: String]) -> [String: String] {
+            var voters = voters
+            if voters[ClipVoterID.appleLongForm] != nil { voters[ClipVoterID.appleLongForm] = "" }
+            return voters
+        }
+        return comparable(voters) == comparable(current)
+    }
 }
 
 /// A session's kept clips: `Session yyyy-MM-dd HHmm-ss.clips`, a folder beside
@@ -151,7 +164,7 @@ public enum ClipsFolder {
     }
 
     /// Transcripts whose `.clips` folder has a manifest with clips and no
-    /// labels finished with exactly `voters`, oldest first by file name.
+    /// finished labels that still stand with `voters`, oldest first by file name.
     /// Folders with no `.jsonl` are skipped.
     public static func needingLabels(in transcripts: URL, voters: [String: String]) -> [URL] {
         let entries = (try? FileManager.default.contentsOfDirectory(at: transcripts, includingPropertiesForKeys: nil)) ?? []
@@ -160,7 +173,7 @@ public enum ClipsFolder {
             .filter { transcript in
                 let folder = url(forTranscript: transcript)
                 guard let manifest = loadManifest(in: folder), !manifest.clips.isEmpty else { return false }
-                if let labels = loadLabels(in: folder), labels.finished, labels.voters == voters { return false }
+                if let labels = loadLabels(in: folder), labels.finished, labels.stand(withVoters: voters) { return false }
                 return true
             }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }

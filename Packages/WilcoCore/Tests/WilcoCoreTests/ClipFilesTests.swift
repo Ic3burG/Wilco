@@ -90,6 +90,22 @@ import Testing
         #expect(result.map(\.lastPathComponent) == [a, d].map(\.lastPathComponent))
     }
 
+    /// A macOS update once threw away every finished label on the Mac, since
+    /// Apple's model carries the system's version.
+    @Test func systemUpdateKeepsFinishedLabels() throws {
+        let dir = try folder()
+        let url = try transcript("2026-11-21 1000-00", in: dir)
+        try ClipsFolder.save(ClipManifest(clips: [clip()]), in: ClipsFolder.url(forTranscript: url))
+        let before = [ClipVoterID.appleLongForm: "Version 27.2.1", ClipVoterID.whisperLarge: "large-v3"]
+        try ClipsFolder.save(ClipLabels(voters: before, finished: true), in: ClipsFolder.url(forTranscript: url))
+        func needing(_ voters: [String: String]) -> Int { ClipsFolder.needingLabels(in: dir, voters: voters).count }
+        #expect(needing([ClipVoterID.appleLongForm: "Version 27.3", ClipVoterID.whisperLarge: "large-v3"]) == 0)
+        // Another model, a new version of a downloaded one, or a voter gone still relabels.
+        #expect(needing([ClipVoterID.appleLongForm: "Version 27.2.1", ClipVoterID.whisperLarge: "large-v4"]) == 1)
+        #expect(needing([ClipVoterID.whisperLarge: "large-v3"]) == 1)
+        #expect(needing(before.merging([ClipVoterID.parakeetUltra: "1"]) { a, _ in a }) == 1)
+    }
+
     @Test func deleteAllRemovesOnlyClipsFolders() throws {
         let dir = try folder()
         let a = try transcript("2026-11-21 1000-00", in: dir)

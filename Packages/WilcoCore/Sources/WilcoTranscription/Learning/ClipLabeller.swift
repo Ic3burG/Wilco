@@ -32,7 +32,7 @@ public struct ClipLabeller: Sendable {
         guard let manifest = ClipsFolder.loadManifest(in: folder) else { return }
         let versions = voterVersions
         let existing = ClipsFolder.loadLabels(in: folder)
-        let sameVoters = existing?.voters == versions
+        let sameVoters = existing?.stand(withVoters: versions) ?? false
 
         // Kept from earlier runs: everything when the voters are the same,
         // else only clips someone has checked. Clips no longer in the

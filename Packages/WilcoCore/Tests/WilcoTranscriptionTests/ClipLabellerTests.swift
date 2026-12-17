@@ -189,6 +189,25 @@ struct ClipLabellerTests {
         #expect(labels.finished)
     }
 
+    @Test func systemUpdateMidwayKeepsWhatIsLabelled() async throws {
+        var session = try Session()
+        let done = try session.addClip(1)
+        _ = try session.addClip(2)
+        try ClipsFolder.save(
+            ClipLabels(voters: [ClipVoterID.appleLongForm: "27.2.1", "b": "1"],
+                       clips: [ClipLabel(clip: done.id, words: .agreed, text: "Kept")]),
+            in: session.folder
+        )
+        let texts = [1: "Cue one", 2: "Cue two"]
+        let apple = FakeVoter(id: ClipVoterID.appleLongForm, version: "27.3", texts: texts)
+        try await ClipLabeller(voters: [apple, FakeVoter(id: "b", texts: texts)], diarizers: [])
+            .label(transcript: session.transcript, show: nil) { _, _ in }
+        let labels = try #require(session.labels)
+        #expect(labels.clips.map(\.text) == ["Kept", "Cue two"])
+        #expect(apple.calls.count == 1)
+        #expect(labels.finished)
+    }
+
     @Test func newVotersRelabelButKeepChecked() async throws {
         var session = try Session()
         let checked = try session.addClip(1)

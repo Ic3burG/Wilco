@@ -254,7 +254,8 @@ every session with clips and no labels finished with the current voters, and
 every minute after that, but only 120 s or more after capture stops. Never
 during capture. When capture starts it stops between model calls; the work done is saved per
 clip, so it picks up where it left off. A change of installed voters
-relabels clips that are not `checked`.
+relabels clips that are not `checked`. A macOS update doesn't count as one,
+though Apple long-form's version string is the system's.
 
 **Deleting.** Clips go with their session. **Delete All Clips** (Settings ›
 Learning, with the size used) removes every `.clips` folder, labels included,

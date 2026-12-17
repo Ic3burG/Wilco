@@ -2661,3 +2661,15 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Look at the Review again once labelling has caught up.** If it still offers
   nothing, use the two-models-agree-on-the-name rule, or a limit of 2 clips.
 - Then fix-ups, the other half of part 2, and Check Clips (part 3).
+
+## 2026-12-17: A macOS update no longer restarts labelling
+
+- **Fixed:** labels record each voter's version, and Apple long-form's is the
+  macOS version. Updating to 27.3 made every finished session look out of date,
+  so labelling wiped and redid them oldest first. Apple's version is now left
+  out of the comparison. Tested, not verified in the app.
+- **Names to add on the finished labels** (1,173 clips, three shows): no name
+  reaches 3 clips. Counting a name two models agree on takes one name to 3. A
+  limit of 2 clips would offer five across the three shows.
+- **Next:** decide the limit, and show labelling progress in the app: today it
+  is one line in Settings › Learning, for one session at a time.
