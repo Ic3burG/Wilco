@@ -3,6 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+    # Nothing tests the session log, and every session ends by pushing it.
+    # A push that changes anything else as well still runs. Other docs aren't
+    # skipped: tests check the guides against the app.
+    paths-ignore: [docs/PROGRESS.md]
   pull_request:
   workflow_dispatch:
 

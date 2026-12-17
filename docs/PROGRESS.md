@@ -2730,3 +2730,9 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - Do a short capture with 0.4.4 before the next show, and look at the names the
   Review offers.
 - Then fix-ups (the other half of part 2) and Check Clips (part 3).
+
+### CI skips the session log
+
+- A push to `main` that changes only `docs/PROGRESS.md` no longer runs CI. The
+  run after 0.4.4 went red because GitHub had no free Mac for it, with nothing
+  new to test. Pull requests, and pushes that touch anything else, still run.
