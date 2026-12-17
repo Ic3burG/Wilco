@@ -150,7 +150,8 @@ struct MisheardNamesTests {
                      "9223372036854775807", "É", "👩‍🚀", "stand-by", "OK", "1,000", "..."]
         var generator = SystemRandomNumberGenerator()
         let withTea = ShowDocument(channels: [sm, ChannelConfig(name: "Tea Time"), ChannelConfig(name: "—'")])
-        for _ in 0..<2_000 {
+        // Few enough not to hold up the tests beside it under a sanitizer.
+        for _ in 0..<200 {
             func text() -> String {
                 (0..<Int.random(in: 0...8, using: &generator)).map { _ in parts.randomElement(using: &generator)! }.joined(separator: " ")
             }

@@ -100,9 +100,10 @@ import WilcoCore
         let began = Date()
         await r.finish()
         // The classifier never answers (an hour), so finish must stop after
-        // the 0.2 s hold. The bound is loose because a busy CI runner has
-        // taken 6 s here; it only has to rule out waiting on the classifier.
-        #expect(Date().timeIntervalSince(began) < 30)
+        // the 0.2 s hold. The bound is loose because a CI runner with a
+        // sanitizer has taken 39 s here; it only has to rule out waiting on
+        // the classifier.
+        #expect(Date().timeIntervalSince(began) < 600)
         #expect(fileRows(url).map(\.minute) == [0, 1, 2])
     }
 

@@ -10,10 +10,10 @@ import WilcoCore
 /// Runs the real HTTPS server on loopback with a throwaway identity from
 /// `Fixtures/viewer-test-identity.p12`, imported memory-only so nothing
 /// touches the keychain. Not gated: these run on CI. Every wait is bounded
-/// at 30 s because CI runners can be very slow.
+/// at 2 minutes because CI runners can be very slow, sanitizers more so.
 @Suite("Viewer server", .serialized)
 struct ViewerServerTests {
-    static let wait: Duration = .seconds(30)
+    static let wait: Duration = .seconds(120)
 
     // MARK: Fixtures
 
