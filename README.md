@@ -13,7 +13,7 @@ post-show report of every call. To fire cues from what's heard, see
 ## Status
 
 The core app works and is in testing. Test builds, signed and notarized
-for macOS 26 or later (0.3.0 also runs on macOS 15), are on the
+for macOS 26 or later, are on the
 [Releases](https://github.com/Ic3burG/Wilco/releases) page as pre-releases;
 [`docs/RELEASING.md`](docs/RELEASING.md) says how they're made. See
 [`docs/PROGRESS.md`](docs/PROGRESS.md) for the session-by-session log.

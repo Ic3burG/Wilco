@@ -125,11 +125,9 @@ R=~/wilco-release-<version> && mkdir -p $R
    git push origin v<version>
    ```
 2. Write release notes: what's new, what isn't in the build yet, macOS 26
-   or later (until everyone has moved on, say that macOS 15 testers can keep
-   0.3.0 but can't open newer builds), and install steps: open the `.dmg`,
-   drag Wilco onto Applications, eject it, open Wilco from Applications.
-   Releases up to 0.4.1 were `.zip` files; say the download is now a disk
-   image. Use the previous release as a template.
+   or later, and install steps: open the `.dmg`, drag Wilco onto
+   Applications, eject it, open Wilco from Applications. Use the previous
+   release as a template.
 3. Create the release. Use `--prerelease` while the README says Wilco is in
    testing:
    ```
@@ -144,6 +142,17 @@ R=~/wilco-release-<version> && mkdir -p $R
 5. Open the download on another Mac. It should open with only the usual
    "downloaded from the internet" prompt, then ask for the microphone.
 6. Add the release to `docs/PROGRESS.md`.
+7. Tidy up older releases: keep the new one and the one before it, in case
+   the new one fails on a show. Delete the others' release pages and
+   downloads but **keep their git tags**, so the code can still be found:
+   `gh release delete v<version>` (never with `--cleanup-tag`). A deleted
+   page can't be restored, so confirm with the maintainer first.
+
+## Which macOS versions
+
+Wilco supports the current macOS and the one a year before it (decided
+2026-12-17): macOS 27 and 26 today. The deployment target can move to 27
+once macOS 28 is out.
 
 ## Later
 
