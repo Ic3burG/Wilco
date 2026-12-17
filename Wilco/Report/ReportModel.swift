@@ -68,6 +68,8 @@ final class ReportModel {
     private var reviewInput: ReviewInput?
     private var reviewTask: Task<Void, Never>?
     private var historyTask: Task<Void, Never>?
+    /// How many sessions had finished labels when they were last read.
+    private var labelledSessions: Int?
 
     /// Findings hidden with Dismiss, as `review.dismissed` keys.
     private(set) var dismissed: Set<String> = Set(UserDefaults.standard.stringArray(forKey: ReportModel.dismissedKey) ?? [])
@@ -208,13 +210,34 @@ final class ReportModel {
         focusedMessage = finding.evidence.first
     }
 
+    /// A session's clips have been labelled (or deleted): reads the
+    /// selected session's labels and the earlier sessions again.
+    func labelsChanged(finishedSessions: Int) {
+        guard finishedSessions != labelledSessions else { return }
+        labelledSessions = finishedSessions
+        if history != nil { loadHistory() }
+        guard let url = reviewInput?.url else { return }
+        Task {
+            let clips = await Task.detached(priority: .utility) { SessionClips.load(forTranscript: url) }.value
+            guard reviewInput?.url == url else { return }
+            reviewInput?.clips = clips
+            rebuildReview()
+        }
+    }
+
     private func loadHistoryIfNeeded() {
         guard history == nil, historyTask == nil else { return }
+        loadHistory()
+    }
+
+    private func loadHistory() {
+        historyTask?.cancel()
         let show = show
         historyTask = Task {
             let all = await Task.detached(priority: .utility) {
                 (try? SessionHistory.summaries(in: DataLocations.transcripts, candidates: [show] + Self.savedShows())) ?? []
             }.value
+            guard !Task.isCancelled else { return }
             history = all
             rebuildReview()
         }

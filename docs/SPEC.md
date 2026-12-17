@@ -256,6 +256,15 @@ during capture. When capture starts it stops between model calls; the work done 
 clip, so it picks up where it left off. A change of installed voters
 relabels clips that are not `checked`. A macOS update doesn't count as one,
 though Apple long-form's version string is the system's.
+Sessions are labelled newest first.
+
+**Progress.** Settings › Learning always shows how many clips and sessions are
+done, the session being labelled, a rough time left (from the pace of the last
+20 clips, once 4 are done, on a clock that stops while the Mac sleeps), or why
+nothing is running: no clips, fewer than two voters, capturing, the 120 s wait,
+failed sessions, or all done. Labels that will be redone don't count. A
+session's Review says how many of its clips are done until it is finished, then
+reads the labels again. No badge and no notification.
 
 **Deleting.** Clips go with their session. **Delete All Clips** (Settings ›
 Learning, with the size used) removes every `.clips` folder, labels included,
@@ -572,7 +581,7 @@ a capitalised word or pair in the answer, or a channel or group name of 5+
 letters in any case. A capital at the start of a sentence counts only if the
 word is also capitalised mid-sentence in some answer of the show. Cue words
 and numbers aren't names. A name is offered when the live text got it wrong
-on ≥3 clips across this session and earlier ones of the show, whatever it was
+on ≥2 clips across this session and earlier ones of the show, whatever it was
 heard as, and the vocabulary, rules and highlights don't have it. What it was
 heard as is not offered as a name too. Clips with no live line, and answers
 too long to be a clip (over 200 words), are skipped. These names are offered

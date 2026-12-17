@@ -34,20 +34,14 @@ struct LearningSettingsView: View {
                 .disabled(model.isCapturing || size == 0)
                 .help(model.isCapturing ? "Stop capture to delete clips" : "Delete every saved clip")
             }
+            progressSection
             votersSection
-            if let status = model.learning.status {
-                Section {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(status)
-                    }
-                } footer: {
-                    Text("Runs in the background when nothing is capturing, and stops when capture starts.")
-                }
-            }
         }
         .formStyle(.grouped)
-        .onAppear(perform: refreshSize)
+        .onAppear {
+            refreshSize()
+            model.learning.refresh()
+        }
         .task(id: installer.generation) {
             // Re-check now and then: macOS can add or remove its speech
             // models, and clips are written while a capture runs.
@@ -59,8 +53,10 @@ struct LearningSettingsView: View {
         }
         .confirmationDialog("Delete all clips?", isPresented: $confirmingDelete) {
             Button("Delete All Clips", role: .destructive) {
-                do { try ClipsFolder.deleteAll(in: DataLocations.transcripts) } catch { deleteFailed = true }
-                refreshSize()
+                Task {
+                    do { try await model.learning.deleteAllClips() } catch { deleteFailed = true }
+                    refreshSize()
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -69,6 +65,56 @@ struct LearningSettingsView: View {
         .alert("Some clips couldn't be deleted", isPresented: $deleteFailed) {
             Button("OK") {}
         }
+    }
+
+    // MARK: Progress
+
+    /// How far checking has got, and why it isn't running when it isn't.
+    private var progressSection: some View {
+        let progress = model.learning.progress
+        return Section {
+            if progress.total > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: Double(progress.checked), total: Double(progress.total))
+                        .accessibilityLabel("Clips checked")
+                    HStack {
+                        Text("\(progress.checked.formatted()) of \(progress.total.formatted()) clips checked")
+                        Spacer()
+                        Text("\(progress.finishedSessions) of \(progress.sessions.count) sessions finished")
+                            .foregroundStyle(.secondary)
+                    }
+                    .monospacedDigit()
+                }
+            }
+            Text(progressText)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Learning Progress")
+        } footer: {
+            SettingsFooter("Newest session first, in the background.",
+                           more: "Other speech models listen to each clip and compare what they hear. It stops when capture starts and carries on 2 minutes after capture stops, as long as Wilco is open and the Mac is awake.")
+        }
+    }
+
+    private var progressText: String {
+        switch model.learning.state {
+        case .noClips: "No clips yet. They are kept while capturing, when the switch above is on."
+        case .needsVoters: "Can't check clips until at least two voters are installed."
+        case .capturing: "Paused while capturing."
+        case .waiting: "Starts 2 minutes after capture stops."
+        case .starting: "Starting…"
+        case .checking(let session):
+            (["Checking the session from \(sessionName(session))"] + [model.learning.timeLeft].compactMap { $0 }).joined(separator: " · ")
+        case .failed(let count):
+            "\(count == 1 ? "1 session" : "\(count) sessions") couldn't be checked. Wilco tries again the next time it opens."
+        case .allChecked(let date):
+            date.map { "All clips checked. Finished \($0.formatted(.relative(presentation: .named)))." } ?? "All clips checked."
+        }
+    }
+
+    private func sessionName(_ transcript: URL) -> String {
+        SessionHistory.started(fromFileName: transcript)
+            .map { $0.formatted(.dateTime.day().month(.abbreviated).hour().minute()) } ?? transcript.deletingPathExtension().lastPathComponent
     }
 
     // MARK: Voters

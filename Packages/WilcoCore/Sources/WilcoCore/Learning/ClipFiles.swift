@@ -164,7 +164,8 @@ public enum ClipsFolder {
     }
 
     /// Transcripts whose `.clips` folder has a manifest with clips and no
-    /// finished labels that still stand with `voters`, oldest first by file name.
+    /// finished labels that still stand with `voters`, newest first by file name, so last
+    /// night's show doesn't wait behind older ones.
     /// Folders with no `.jsonl` are skipped.
     public static func needingLabels(in transcripts: URL, voters: [String: String]) -> [URL] {
         let entries = (try? FileManager.default.contentsOfDirectory(at: transcripts, includingPropertiesForKeys: nil)) ?? []
@@ -176,7 +177,7 @@ public enum ClipsFolder {
                 if let labels = loadLabels(in: folder), labels.finished, labels.stand(withVoters: voters) { return false }
                 return true
             }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
     private static func clipsFolders(in transcripts: URL) -> [URL] {

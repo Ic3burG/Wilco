@@ -70,6 +70,7 @@ public enum SettingsIndex {
         // Learning
         Entry("Keep Audio Clips", .learning, keywords: ["clips", "learn", "record"]),
         Entry("Delete All Clips", .learning, keywords: ["clips", "space", "disk"]),
+        Entry("Learning Progress", .learning, keywords: ["checked", "clips", "labelling", "labeling", "status", "time left"]),
         Entry("Voters", .learning, keywords: ["labelling", "labeling", "agree"]),
         // Sharing
         Entry("Share the Live Transcript", .sharing, keywords: ["browser", "web", "network", "peer", "iPad", "phone", "viewer"]),

@@ -2671,5 +2671,33 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - **Names to add on the finished labels** (1,173 clips, three shows): no name
   reaches 3 clips. Counting a name two models agree on takes one name to 3. A
   limit of 2 clips would offer five across the three shows.
-- **Next:** decide the limit, and show labelling progress in the app: today it
-  is one line in Settings › Learning, for one session at a time.
+- **Limit lowered from 3 clips to 2**, the user's choice, since a person still
+  ticks what is added.
+- **Learning Progress** in Settings › Learning: a bar with clips and sessions
+  done, the session being checked, a rough time left, or why nothing is
+  running. It is always there, with no badge or notification. A session's
+  Review says how many of its clips are checked until it is finished, then
+  updates itself.
+- **Newest session first**, so a new show doesn't wait behind older ones.
+- **Delete All Clips** stops labelling first. It could otherwise save the
+  session it was on back to disk, with its words, after the delete.
+
+### Testing
+
+- Package tests pass. Seen in a branch build on real sessions: the bar, the
+  counts, the time left, the Review line, and 14 finished sessions staying
+  finished after the 27.3 update. Not seen: the other states, the Review
+  updating when a session finishes, and deleting during labelling. Not verified
+  by the user yet.
+- Labelling was much slower than usual just after the macOS update, in 0.4.3
+  too, while the Mac was busy indexing.
+- Security checklist: nothing new is sent or listened to. It reads the clips
+  folders that are already read. `/security-review` was not run.
+
+### Next steps / where we left off
+
+- Install a build with this fix before the next macOS update: 0.4.3 redoes
+  every label after one.
+- Fix-ups, the other half of part 2. Some names are still misheard though they
+  are already in the show's vocabulary, and only fix-ups help with those.
+- Then Check Clips (part 3).

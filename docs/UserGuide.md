@@ -436,6 +436,7 @@ vocabulary.
 |---|---|
 | **Keep audio clips to learn from shows** (Keep Audio Clips) | Saves about 30 to 50 MB a show. Clips stay on this Mac |
 | **Delete All Clips** | Removes every clip and what was learned from it. Stop capture first |
+| **Learning Progress** | How many clips and sessions are checked, and roughly how long is left. When it isn't running, it says why. Keep Wilco open and the Mac awake; a whole show can take hours |
 | **Voters** | The models that compare answers. At least two must be installed. A channel's own engine doesn't vote on its clips, so you may need a third |
 
 ## Settings: Sharing
@@ -511,8 +512,10 @@ your vocabulary.
 
 **Words to add to the vocabulary** lists names to tick and add. Names known to
 have been misheard start ticked. With Learning on, that includes names wrong in
-at least three checked clips, counting earlier sessions of the same show. These
+at least two checked clips, counting earlier sessions of the same show. These
 can take some hours to appear, because the clips are checked after the show.
+Until then, Review says how many of the session's clips are checked, and it
+updates by itself when they are done.
 
 **This show over time** compares the session with up to four earlier ones.
 

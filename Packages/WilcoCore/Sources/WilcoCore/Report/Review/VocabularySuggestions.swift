@@ -103,7 +103,7 @@ public enum VocabularySuggestions {
     public static func suggest(counts: NameCounts, misheard: MisheardNames = MisheardNames(), show: ShowDocument,
                                minimum: Int = 3) -> [VocabularySuggestion] {
         let known = known(to: show)
-        let fromClips = suggest(misheard: misheard, show: show, minimum: minimum)
+        let fromClips = suggest(misheard: misheard, show: show)
         // What a name was heard as isn't a name to add as well.
         let settled = Set(fromClips.flatMap { [$0.term.lowercased(), $0.heardAs?.lowercased() ?? ""] })
         let channelNames = Set(show.channels.map { $0.name.trimmingCharacters(in: .whitespaces) })
@@ -146,7 +146,8 @@ public enum VocabularySuggestions {
     }
 
     /// Names wrong on at least `minimum` clips, most often wrong first.
-    static func suggest(misheard: MisheardNames, show: ShowDocument, minimum: Int = 3) -> [VocabularySuggestion] {
+    static func suggest(misheard: MisheardNames, show: ShowDocument,
+                        minimum: Int = ReviewThresholds.misheardMinimumClips) -> [VocabularySuggestion] {
         let known = known(to: show)
         let enough = misheard.wrong.filter { term, evidence in
             evidence.clips >= minimum && misheard.names.contains(term) && !known.contains(term.lowercased())

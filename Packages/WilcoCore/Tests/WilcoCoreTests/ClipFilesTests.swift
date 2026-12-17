@@ -87,7 +87,7 @@ import Testing
         let e = try transcript("2026-11-21 1400-00", in: dir)
         try ClipsFolder.save(ClipManifest(), in: ClipsFolder.url(forTranscript: e))
         let result = ClipsFolder.needingLabels(in: dir, voters: voters)
-        #expect(result.map(\.lastPathComponent) == [a, d].map(\.lastPathComponent))
+        #expect(result.map(\.lastPathComponent) == [d, a].map(\.lastPathComponent))
     }
 
     /// A macOS update once threw away every finished label on the Mac, since

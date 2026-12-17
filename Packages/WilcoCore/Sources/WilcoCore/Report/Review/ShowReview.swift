@@ -6,6 +6,8 @@ public enum ReviewThresholds {
     public static let minimumLines = 50
     /// A channel needs this many labelled clips before its accuracy is reported.
     public static let accuracyMinimumClips = 10
+    /// A name wrong on this many checked clips of a show is offered for the vocabulary.
+    public static let misheardMinimumClips = 2
     public static let busyMinimumLines = 300
     public static let busyShare = 0.25
     /// A highlight this busy on a busy channel gets a "keep it off" fix.

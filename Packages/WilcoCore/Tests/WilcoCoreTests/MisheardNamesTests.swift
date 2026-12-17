@@ -35,10 +35,11 @@ struct MisheardNamesTests {
 
     func three(_ said: String, _ live: String) -> [(said: String, live: String)] { Array(repeating: (said, live), count: 3) }
 
-    @Test func nameWrongOnThreeClipsIsSuggested() {
+    @Test func nameWrongOnTwoClipsIsSuggested() {
         let pairs = three("Thanks, Enzo.", "Thanks, end so.")
         #expect(suggested(pairs) == [VocabularySuggestion(term: "Enzo", heardAs: "end so", count: 3, fromClips: true)])
-        #expect(suggested(Array(pairs.dropLast())).isEmpty)
+        #expect(suggested(Array(pairs.prefix(2))).map(\.count) == [2])
+        #expect(suggested(Array(pairs.prefix(1))).isEmpty)
     }
 
     @Test func nameHeardRightIsNotSuggested() {

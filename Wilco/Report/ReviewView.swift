@@ -8,6 +8,14 @@ struct ReviewView: View {
     @State private var showDismissed = false
 
     var body: some View {
+        content
+            // Labels arrive hours after the show, perhaps with this open.
+            .onChange(of: app.learning.progress.finishedSessions, initial: true) { _, finished in
+                model.labelsChanged(finishedSessions: finished)
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if let review = model.review {
             let visible = review.findings.filter { !model.dismissed.contains(model.dismissKey($0)) }
             let hidden = review.findings.filter { model.dismissed.contains(model.dismissKey($0)) }
@@ -16,6 +24,13 @@ struct ReviewView: View {
                     Text(summary(review, findings: visible.count))
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                    if let clips = model.selection.flatMap({ app.learning.progress.session(for: $0) }), !clips.finished {
+                        Label("\(clips.checked) of \(clips.total) clips checked. Names and accuracy may change.",
+                              systemImage: "waveform.badge.magnifyingglass")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .help("Settings › Learning shows how long is left")
+                    }
                     if app.isCapturing {
                         Label("Fixes are off while capturing: changing the show restarts transcription on the channels it touches.",
                               systemImage: "record.circle")
