@@ -2738,3 +2738,31 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   new to test. Pull requests, and pushes that touch anything else, still run.
 - Not seen working yet: the next push that changes only this file should start
   no CI run. If one starts, check the `paths-ignore` line in `ci.yml`.
+
+## 2026-12-23: view shortcuts and release 0.4.5
+
+### Features
+
+- **⌘1, ⌘2 and ⌘3** show Combined, Matrix and Activity. They are at the top of
+  the View menu, ticked for the current view, and bring the main window forward
+  from Settings or the Show Report. Tested, not yet verified in the app. The
+  user guide, Quick Answers and spec are updated.
+
+### Release 0.4.5
+
+- **Published** [Wilco 0.4.5](https://github.com/Ic3burG/Wilco/releases/tag/v0.4.5)
+  as a pre-release, built from `d3c6263` (version 0.4.5, build 7). The app build
+  and package tests passed on GitHub on that commit. The sanitizers were not run
+  for it. The app and image are signed, notarized and stapled, and the download
+  has the SHA-256 of the one built
+  (`04352a39ce564a340d65f21311be009ffcda4192b4b53c40b0f782eb9177dc76`).
+- The release build has not been opened yet: a show was on.
+- The first disk image was stopped by the layout check (Finder gave the window
+  the wrong size). Running the script again worked.
+
+### Next steps / where we left off
+
+- Install 0.4.5 after the show and try ⌘1, ⌘2 and ⌘3, also from Settings and
+  the Show Report.
+- The 0.4.3 release page is still up. Delete it once confirmed (keep the tag).
+- Then fix-ups (the other half of part 2) and Check Clips (part 3).
