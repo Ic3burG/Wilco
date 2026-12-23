@@ -66,6 +66,8 @@ struct WilcoApp: App {
                     .keyboardShortcut("q", modifiers: [.command, .option])
             }
             CommandGroup(after: .sidebar) {
+                MainViewCommands(model: model)
+                Divider()
                 ShowReportCommand()
                 Divider()
                 Picker("Appearance", selection: Binding(get: { look.theme }, set: { look.theme = $0 })) {

@@ -612,6 +612,8 @@ Single main window (`MainWindowView`) — `NavigationSplitView`:
 - **Sidebar** (`SidebarView`, `SidebarItem`: `combined | matrix | activity | channel(UUID)`,
   persisted in `sidebar.selection`): channel list with tint, symbol, state
   glyph, live meter, mute; groups; drag to reorder; *"Add a comms channel"*.
+  **New in the rebuild:** View menu items Combined ⌘1, Matrix ⌘2 and Activity
+  ⌘3 select those views and bring the main window forward.
 - **Detail**: `CombinedTranscriptView` (all channels interleaved),
   `ChannelMatrixView` (one resizable/collapsible column per channel; widths,
   font sizes and collapsed state persisted in `matrix.*` defaults),

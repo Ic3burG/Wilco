@@ -117,6 +117,7 @@ More: [Watch in a browser](UserGuide.md#watch-in-a-browser)
 |---|---|
 | ⌘R | Start capture |
 | ⌘. | Stop capture |
+| ⌘1, ⌘2 and ⌘3 | Combined, Matrix and Activity |
 | ⌘+ and ⌘- | Larger or smaller text |
 | ⌘, | Settings |
 | ⇧⌘R | Show Report |

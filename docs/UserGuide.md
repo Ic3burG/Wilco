@@ -157,6 +157,9 @@ The sidebar has the show device at the top, then these views:
 | **Activity** | What your rules did |
 | A channel or group | Only that channel or group |
 
+Press ⌘1 for **Combined**, ⌘2 for **Matrix** or ⌘3 for **Activity**, or choose
+them from the View menu. They also bring the main window to the front.
+
 Beside a channel you may see:
 
 | Mark | Meaning |
@@ -580,6 +583,7 @@ channels by accident.
 |---|---|
 | ⌘R | Start capture |
 | ⌘. | Stop capture |
+| ⌘1, ⌘2 and ⌘3 | Combined, Matrix and Activity |
 | ⇧⌘R | Show Report |
 | ⌘N | Add a channel |
 | ⇧⌘N | New group |
