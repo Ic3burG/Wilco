@@ -2759,10 +2759,10 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - The release build has not been opened yet: a show was on.
 - The first disk image was stopped by the layout check (Finder gave the window
   the wrong size). Running the script again worked.
+- The 0.4.3 release page is deleted; its tag stays.
 
 ### Next steps / where we left off
 
 - Install 0.4.5 after the show and try ⌘1, ⌘2 and ⌘3, also from Settings and
   the Show Report.
-- The 0.4.3 release page is still up. Delete it once confirmed (keep the tag).
 - Then fix-ups (the other half of part 2) and Check Clips (part 3).
