@@ -24,6 +24,18 @@ A release takes about 10 minutes, most of it waiting for Apple.
   Check the profile works with
   `xcrun notarytool history --keychain-profile wilco-notary`.
 - The GitHub CLI, logged in: `gh auth status`.
+- The **update signing key** in the login keychain, under the account name
+  `wilco`. Sparkle's `generate_keys --account wilco -p` prints its public
+  half, which must match `SUPublicEDKey` in `Config/Info.plist`. The tools
+  are in `SourcePackages/artifacts/sparkle/Sparkle/bin` inside Xcode's
+  DerivedData folder for Wilco. Keep an offline backup:
+  `generate_keys --account wilco -x <file>` exports it, and `-f <file>`
+  puts it back. Anyone with that file can sign updates, so never leave a copy
+  on disk, in iCloud or in the repository. If the key is lost, make a new
+  one and ship it in an update signed with the same Developer ID; installed
+  copies accept that after about 20 days.
+- **GitHub Pages** turned on for the `gh-pages` branch, which holds only the
+  update feed.
 
 ## Before you build
 
@@ -141,8 +153,29 @@ R=~/wilco-release-<version> && mkdir -p $R
    ```
 5. Open the download on another Mac. It should open with only the usual
    "downloaded from the internet" prompt, then ask for the microphone.
-6. Add the release to `docs/PROGRESS.md`.
-7. Tidy up older releases: keep the new one and the one before it, in case
+6. **Tell installed copies.** Do this last: once the feed is up, Wilco
+   offers the update to everyone. Make the feed from the image you
+   published, then put it on the `gh-pages` branch:
+   ```
+   scripts/make-appcast.sh $R/check/Wilco-<version>.dmg <version> notes.md $R
+   git fetch origin gh-pages
+   git worktree add $R/pages origin/gh-pages --detach
+   cp $R/appcast.xml $R/pages/
+   git -C $R/pages add appcast.xml
+   git -C $R/pages commit -m "Feed: Wilco <version>"
+   git -C $R/pages push origin HEAD:gh-pages
+   git worktree remove $R/pages
+   ```
+   After a minute or two, check what GitHub serves is the same file, then
+   choose **Check for Updates…** in the previous version:
+   ```
+   curl -s https://ic3burg.github.io/Wilco/appcast.xml | cmp - $R/appcast.xml
+   ```
+   Never edit the feed by hand: that breaks its signature. To withdraw a bad
+   release, put the previous version's feed back the same way. That stops new
+   installs, but doesn't move anyone back.
+7. Add the release to `docs/PROGRESS.md`.
+8. Tidy up older releases: keep the new one and the one before it, in case
    the new one fails on a show. Delete the others' release pages and
    downloads but **keep their git tags**, so the code can still be found:
    `gh release delete v<version>` (never with `--cleanup-tag`). A deleted
@@ -156,12 +189,6 @@ once macOS 28 is out.
 
 ## Later
 
-- **Automatic updates (Sparkle)** will read a feed that points at these
-  release files. Sparkle installs from a `.dmg` as well as a `.zip`, so the
-  same file serves both. Sparkle needs its own signing key; keep it out of the repo.
-  Every feed item for a build after 0.3.0 must carry
-  `<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>`, so a
-  Mac on macOS 15 isn't offered an update it can't open.
 - **Building releases in CI** would need the Developer ID certificate and
   notary credentials as GitHub secrets. Until releases are frequent,
   building by hand keeps those off GitHub.

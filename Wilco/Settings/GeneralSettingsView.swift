@@ -6,6 +6,7 @@ import WilcoCore
 /// in a show, so a show from someone else can't change it.
 struct GeneralSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Updater.self) private var updater
     @AppStorage(GeneralPreferences.keepsDisplayAwakeKey)
     private var keepsDisplayAwake = GeneralPreferences.keepsDisplayAwakeDefault
     @AppStorage(GeneralPreferences.startsCaptureOnLaunchKey)
@@ -31,6 +32,7 @@ struct GeneralSettingsView: View {
             captureSection
             openingSection
             quittingSection
+            updatesSection
             transcriptsSection
             reviewSection
         }
@@ -88,6 +90,24 @@ struct GeneralSettingsView: View {
             Text("Quitting")
         } footer: {
             SettingsFooter("Quit is ⌥⌘Q.", more: "The show on screen is always kept and reopens as you left it; saving writes your changes into the loaded configuration too, and is only asked when the title says Edited or Not Saved. Quitting while capturing ends the session, so Wilco checks first.")
+        }
+    }
+
+    private var updatesSection: some View {
+        Section {
+            Toggle("Check for updates automatically", isOn: Binding(
+                get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }
+            ))
+            .disabled(!updater.isAvailable)
+        } header: {
+            Text("Updates")
+        } footer: {
+            SettingsFooter(
+                updater.isAvailable
+                    ? "Once a day, and never while capturing. You choose when to install."
+                    : "This build doesn't update itself.",
+                more: "A check asks GitHub for the newest version, so GitHub sees this Mac's internet address and which version of Wilco it runs. Nothing about your show is sent. If capture is running when you click Install and Relaunch, the update is installed when you quit. To check now, choose Wilco › Check for Updates…"
+            )
         }
     }
 

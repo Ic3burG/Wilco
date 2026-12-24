@@ -155,6 +155,22 @@ struct SecurityGuardrailTests {
         #expect((info["SUFeedURL"] as? String)?.hasPrefix("https://") == true, "Updates are fetched over HTTPS only.")
     }
 
+    /// Updates replace the app, so the feed and the download must both carry
+    /// our signature, and only the operator installs one (model §4.12).
+    @Test func updatesAreSignedAndChosenByTheOperator() throws {
+        let info = try plist("Config/Info.plist")
+        #expect(info["SURequireSignedFeed"] as? Bool == true)
+        #expect(info["SUVerifyUpdateBeforeExtraction"] as? Bool == true)
+        #expect(info["SURequireFeedBundleIdentifier"] as? Bool == true)
+        #expect(info["SUAllowsAutomaticUpdates"] as? Bool == false, "Nothing installs by itself.")
+        #expect(info["SUEnableAutomaticChecks"] == nil, "Unset, so Sparkle asks before it ever checks.")
+        #expect(info["SUEnableSystemProfiling"] == nil)
+        #expect(info["SUAllowsPackageUpdates"] as? Bool != true, "A .pkg runs scripts as root.")
+        if let key = info["SUPublicEDKey"] as? String {
+            #expect(Data(base64Encoded: key)?.count == 32, "An Ed25519 public key is 32 bytes.")
+        }
+    }
+
     @Test func hardenedRuntimeStaysOn() throws {
         let project = try String(contentsOf: Self.root.appending(path: "Wilco.xcodeproj/project.pbxproj"), encoding: .utf8)
         #expect(project.contains("ENABLE_HARDENED_RUNTIME = YES"))

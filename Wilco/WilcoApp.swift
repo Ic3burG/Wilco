@@ -16,11 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct WilcoApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var look = LookAndFeel()
-    @State private var model = AppModel()
-    @State private var updater = Updater()
+    @State private var model: AppModel
+    @State private var updater: Updater
 
     init() {
         DownloadEnvironment.lockDown()
+        let model = AppModel()
+        _model = State(initialValue: model)
+        _updater = State(initialValue: Updater(model: model))
     }
 
     var body: some Scene {
@@ -52,12 +55,13 @@ struct WilcoApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(updater)
                 .environment(look)
         }
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .appInfo) {
-                CheckForUpdatesButton(updater: updater)
+                CheckForUpdatesButton(updater: updater, model: model)
             }
             // ⌥⌘Q rather than ⌘Q, so a slip of the hand can't end a show.
             // (⌘⇧Q is macOS's Log Out.)

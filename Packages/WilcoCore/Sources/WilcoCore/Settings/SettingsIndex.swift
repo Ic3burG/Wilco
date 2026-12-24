@@ -52,6 +52,7 @@ public enum SettingsIndex {
         Entry("Open at Login", .general, keywords: ["login items", "startup", "launch", "boot"]),
         Entry("Start Capture When Wilco Opens", .general, keywords: ["automatic", "launch", "power cut", "restart"]),        Entry("Ask Before Quitting While Capturing", .general, keywords: ["quit", "capture", "confirm"]),
         Entry("Ask to Save on Quit", .general, keywords: ["configuration", "quit", "save"]),
+        Entry("Check for Updates Automatically", .general, keywords: ["update", "version", "new", "download", "sparkle"]),
         Entry("Keep Sessions", .general, keywords: ["transcripts", "delete", "trash", "old", "retention", "disk"]),
         Entry("Transcripts Folder", .general, keywords: ["finder", "size", "sessions", "disk"]),
         Entry("Dismissed Suggestions", .general, keywords: ["review", "findings", "reset", "hidden"]),

@@ -395,6 +395,7 @@ affect old reports.
 | **Open Wilco at login** (Open at Login) | Opens Wilco when you log in |
 | **Start capture when Wilco opens** | Starts listening straight away, so rules can fire with nobody at the Mac || **Ask before quitting while capturing** | Checks first, because quitting ends the session |
 | **Ask to save configuration changes when quitting** (Ask to Save on Quit) | Offers to save when the title says **Edited** or **Not Saved** |
+| **Check for updates automatically** | Looks for a new version once a day. See [Updates](#updates) |
 | **Keep sessions** | Forever, or a set time. Older ones go to the Trash when Wilco opens |
 | **Transcripts folder** | How much is saved. **Show in Finder** opens the folder |
 | **Dismissed suggestions** | **Show All Again** brings back what you dismissed in Review |
@@ -555,7 +556,8 @@ OSC, and webhooks to `http://` addresses, aren't encrypted. Others on the
 network could read them.
 
 Wilco also goes online to download a speech model. This can happen by itself
-when capture starts and a channel needs one. It never sends audio or text.
+when capture starts and a channel needs one. If you allow it, Wilco also checks
+for [updates](#updates). Neither sends audio or text.
 
 Transcripts and clips on this Mac can be read by anyone who can use your
 account. To move old ones to the Trash by
@@ -576,6 +578,33 @@ When you import one:
 Before using an imported show, read every rule. Turn off any you don't trust.
 Check that **Cooldown** isn't 0, and that **Channels** isn't set to all
 channels by accident.
+
+## Updates
+
+The second time you open Wilco, it asks whether it may check for updates. If
+you say yes, it checks once a day and tells you when there is a new version.
+You choose when to install it. Change your answer with **Check for updates
+automatically** in [Settings: General](#settings-general).
+
+To check now, stop capture and choose **Wilco › Check for Updates…**
+
+Updates stay out of your show:
+
+- Wilco never checks or shows an update while capturing. After you stop, it
+  waits 10 minutes before checking by itself.
+- If capture is running when you click **Install and Relaunch**, Wilco keeps
+  running and installs the update when you quit.
+- If **Start capture when Wilco opens** is on, Wilco doesn't ask about
+  updates. Turn them on in Settings if you want them.
+
+Don't update just before a show. Install it earlier and do a short capture.
+
+A check goes to GitHub, which sees this Mac's internet address and which
+version of Wilco it runs. Nothing about your show is sent. Wilco installs only
+updates signed by its maintainer.
+
+Version 0.4.5 and older can't update themselves. Get the next one from the
+[Releases page](https://github.com/Ic3burG/Wilco/releases).
 
 ## Keyboard shortcuts
 
@@ -598,8 +627,6 @@ channels by accident.
 
 ## Not in Wilco yet
 
-- **Automatic updates.** **Check for Updates…** is greyed out. Get new versions
-  from the [Releases page](https://github.com/Ic3burG/Wilco/releases).
 - **Receiving OSC or MIDI.** Wilco only sends.
 - **Reading cue numbers from speech.** "Lights 12 go" and "Lights 13 go" fire
   the same rule.

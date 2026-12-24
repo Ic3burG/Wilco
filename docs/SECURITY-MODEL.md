@@ -152,7 +152,7 @@ Patterns come from show files and run on every line, on the main thread.
   the system log. (Guardrail: *Logging*.) Errors go to the Activity log or
   an alert, and say what failed, not what was said.
 - Nothing is sent that the operator didn't set up: no telemetry, no
-  crash-report uploads, no update checks without `SUPublicEDKey`.
+  crash-report uploads, no update checks until the operator says yes (§4.12).
 - Data lives under `~/Library/Application Support/Wilco`, which only the
   user's account can open.
 
@@ -203,6 +203,22 @@ Patterns come from show files and run on every line, on the main thread.
   tracked file for those words.
 - GitHub secret scanning and push protection are on.
 
+### 4.12 Updates
+
+An update replaces the app, so it is the most powerful thing Wilco reads.
+
+- The feed and the download must both carry our Ed25519 signature, and the
+  download is checked before it is opened. The feed names the app it is for.
+  (Guardrail: *updatesAreSignedAndChosenByTheOperator*.)
+- Nothing is checked until the operator agrees, and nothing installs without
+  their click. No system profile is sent. GitHub sees the IP address and
+  Wilco's version.
+- A show file can't switch checks on or change the feed's address.
+- Nothing is checked, shown or restarted during capture (`UpdateRules`).
+- The private key lives in the maintainer's login keychain with an offline
+  backup; never in the repository or CI.
+- Keep Sparkle current: its advisories are about the code that installs.
+
 ## 5. Checklist for a new feature
 
 Answer these in the design or the pull request. "No" to all is a fine answer.
@@ -235,9 +251,8 @@ it) and `/security-review` on the change.
   and stapled, and `spctl --assess --type open` accepts it
   (`scripts/make-dmg.sh` does all of it). No `.pkg`: nothing in Wilco needs
   an installer's root scripts.
-- Updates: `SUPublicEDKey` set, feed over HTTPS, shipped as `.zip` or
-  `.dmg`, never `.pkg`. Keep the EdDSA private key off the repository and
-  off CI logs.
+- Updates: `SUPublicEDKey` set, feed over HTTPS and made by
+  `scripts/make-appcast.sh`, shipped as `.dmg`, never `.pkg` (§4.12).
 - Dependabot and secret-scanning alerts are empty.
 - The latest `Sanitizers` workflow run is green.
 

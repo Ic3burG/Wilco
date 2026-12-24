@@ -42,7 +42,7 @@ APIs are always present. A model or language can still be unavailable on a Mac.
 | Component | Purpose | Rebuild |
 |---|---|---|
 | **WhisperKit** + ArgmaxCore (Argmax, MIT) | On-device Whisper | SPM package `argmaxinc/WhisperKit` |
-| **Sparkle 2.10** | Updates | SPM `sparkle-project/Sparkle`; real feed + EdDSA key needed (the reference app shipped placeholders `updates.example.com`, `REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY`) |
+| **Sparkle 2.11** | Updates | SPM `sparkle-project/Sparkle`; real feed + EdDSA key needed (the reference app shipped placeholders `updates.example.com`, `REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY`) |
 | **TurboActivate** | Licensing | **Drop.** The reference app never bundled `libTurboActivate.dylib`; the app itself reports *"Licensing is not active in this build… Capture is not gated until then."* [str 18300–18330] |
 
 Apple frameworks used: SwiftUI/AppKit, CoreAudio (HAL, direct IOProc),
@@ -877,10 +877,18 @@ notifications (→ `202 Accepted`). Errors: parse error, invalid request,
   `~/Library/Application Support/Wilco/`.
 - Keep `formatVersion` 1 compatibility for `.wilco` files and `.jsonl` transcripts.
 - Sparkle with a real appcast + EdDSA key; no TurboActivate.
+- **Updates.** Wilco asks on the second open, then checks daily if allowed;
+  **Settings › General › Updates** changes it. Nothing is checked or shown
+  while capturing or for 10 minutes after Stop (a check by hand only needs
+  capture off), and a check refused for that reason runs once it is quiet.
+  Install and Relaunch during capture installs at quit instead. Never asks on
+  a Mac that starts capture when Wilco opens. Debug builds never update. The
+  feed and the download must both be signed. Rules: `UpdateRules`. Design:
+  `docs/superpowers/specs/2026-12-24-automatic-updates-design.md`.
 - Ship a universal (arm64 + x86_64) build only if needed; the reference app was arm64-only.
 - Ship updates as a signed `.zip` or `.dmg`, not a `.pkg` installer. Sparkle
   does not check `.pkg` updates for downgrades (GHSA-gcjm-h3jh-p2vc, fixed in
-  Sparkle 2.11); move to 2.11 once it is released.
+  Sparkle 2.11, which Wilco now uses).
 - **Install by dragging.** From 0.4.2 the download is a signed, notarized,
   stapled `.dmg` holding `Wilco.app` and a shortcut to `/Applications`
   (`scripts/make-dmg.sh`). Its window has a background picture with an arrow
