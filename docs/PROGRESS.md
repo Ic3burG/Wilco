@@ -2783,3 +2783,43 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 - Open the Show Report (⇧⌘R) in a new build and check the names, including an
   old session and a long name.
 - Then fix-ups (the other half of part 2) and Check Clips (part 3).
+
+## 2026-12-24: WhisperKit 1.2.0
+
+### Tooling
+
+- **WhisperKit 1.1.1 to 1.2.0** (Dependabot's PR #1, merged as `d3f7bcb`). The PR
+  changed only the package's lock file, so the tests would have run 1.2.0 while
+  the app was built with 1.1.1. The app's lock file now matches. **Check both
+  `Package.resolved` files on every Swift package update.** The other one is in
+  `Wilco.xcodeproj/project.xcworkspace/xcshareddata/swiftpm`.
+- **Compared on real speech before and after.** GitHub skips the speech tests,
+  and 1.2.0 changes how Whisper treats silence and uncertain speech. Both
+  versions transcribed the same saved clips on this Mac:
+
+  | Model | Clips | Wrong words | Came back empty |
+  |---|---|---|---|
+  | Base | 300 | 22.1% → 17.4% | 13 → 3 |
+  | Base, word timings on | 300 | 30.2% → 18.4% | 96 → 6 |
+  | Small | 300 | 15.4% → 12.8% (could be chance) | 7 → 3 |
+  | Large | 60 | 7.4% → 7.4% | 0 → 1 |
+
+  On 40 clips of computer-made hiss, Base invented words in 38 before and none
+  now; Large went from 10 to none. The right answers newly lost were only "um"
+  and "uh".
+- **Limits of that test.** The scored clips are those where Parakeet Ultra and
+  Apple's model gave the same words, so they are easier than average and nobody
+  checked them by ear. No clip was "go" on its own.
+- **Large is slow here:** about 6 s a clip on both versions with other tests
+  running. WhisperKit's release notes say macOS 27 may move models over 1 GB to
+  the CPU on M1 to M3 chips; whether that is the cause was not checked.
+- **CI:** GitHub's Macs were scarce again. Jobs cancelled at 15 minutes with no
+  steps never ran; rerun them.
+- No guide needs a change, and no new session has been captured with 1.2.0 yet.
+
+### Next steps / where we left off
+
+- Installed 0.4.5 still has WhisperKit 1.1.1; the next build has 1.2.0. Try a
+  short capture on a Whisper channel in it, including "go" on its own.
+- Still open from the entry above: check the session list's show names in a new
+  build, then fix-ups and Check Clips.
