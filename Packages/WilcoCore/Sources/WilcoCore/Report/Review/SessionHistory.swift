@@ -46,12 +46,11 @@ public enum SessionHistory {
         let segments = TranscriptFile.segments(in: try Data(contentsOf: transcript))
         let stats = SessionStats.make(segments)
         let show = SessionShow.load(forTranscript: transcript) ?? SessionShow.bestMatch(for: segments, among: candidates)
-        let name = show?.name.trimmingCharacters(in: .whitespaces) ?? ""
         let zone = CaptureTimeZone.of(segments, transcript: transcript)
         var summary = SessionSummary(
             id: transcript,
             started: started(fromFileName: transcript, timeZone: zone) ?? Date(timeIntervalSince1970: stats.start),
-            showName: name.isEmpty ? unknownShow : name,
+            showName: showName(of: show),
             lines: stats.lines, fillerShare: stats.fillerShare, unclearShare: stats.unclearShare,
             delayP90: stats.delayP90
         )
@@ -65,6 +64,26 @@ public enum SessionHistory {
             summary.misheard = MisheardNames.make(segments: segments, clips: clips, show: show ?? ShowDocument())
         }
         return summary
+    }
+
+    private static func showName(of show: ShowDocument?) -> String {
+        let name = show?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? unknownShow : name
+    }
+
+    /// The show each session was recorded with, by name, found the same way
+    /// as ``summary(transcript:candidates:)``. Only a session without a saved
+    /// copy has its lines read, so this is quick enough for a list.
+    public static func showNames(for transcripts: [URL], candidates: [ShowDocument]) -> [URL: String] {
+        var names: [URL: String] = [:]
+        for transcript in transcripts {
+            if Task.isCancelled { break }
+            let show = SessionShow.load(forTranscript: transcript) ?? (try? Data(contentsOf: transcript)).flatMap {
+                SessionShow.bestMatch(for: TranscriptFile.segments(in: $0), among: candidates)
+            }
+            names[transcript] = showName(of: show)
+        }
+        return names
     }
 
     /// Every readable, non-empty session in a folder, newest first.

@@ -381,6 +381,22 @@ struct SessionHistoryTests {
         #expect(summary.showName == "YE Phoenix")
     }
 
+    @Test func showNamesForTheSessionList() throws {
+        let dir = try folder()
+        let saved = try session("2026-11-19 1900-00", in: dir, texts: ["Go."], show: ShowDocument(name: " YE Dallas ", channels: [sm]))
+        let guessed = try session("2026-11-20 1900-00", in: dir, texts: ["Go."], show: nil)
+        let unnamed = try session("2026-11-21 1900-00", in: dir, texts: ["Go."], show: ShowDocument(name: " ", channels: [sm]))
+        let damaged = try session("2026-11-22 1900-00", in: dir, texts: ["Go."], show: nil)
+        try Data("not a show".utf8).write(to: SessionShow.url(forTranscript: damaged))
+        let missing = dir.appending(path: "Session 2026-11-23 1900-00.jsonl")
+
+        let names = SessionHistory.showNames(for: [saved, guessed, unnamed, damaged, missing],
+                                             candidates: [ShowDocument(name: "YE Phoenix", channels: [sm])])
+        #expect(names == [saved: "YE Dallas", guessed: "YE Phoenix", unnamed: SessionHistory.unknownShow,
+                          damaged: "YE Phoenix", missing: SessionHistory.unknownShow])
+        #expect(SessionHistory.showNames(for: [guessed], candidates: []) == [guessed: SessionHistory.unknownShow])
+    }
+
     @Test func sameShowFiltersByNameNewestFirst() throws {
         let dir = try folder()
         let phoenix = ShowDocument(name: "YE Phoenix", channels: [sm])

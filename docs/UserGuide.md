@@ -489,8 +489,10 @@ address beside **Also** instead.
 
 ## Show Report
 
-Open it with ⇧⌘R and choose a session. Use the search box and the filter
-buttons to narrow it down.
+Open it with ⇧⌘R and choose a session. The list on the left groups sessions by
+day and gives each one's show name, start time and file size. A session whose
+show can't be found is listed as **Unknown show**. Use the search box and the
+filter buttons to narrow a report down.
 
 | Tab | Shows |
 |---|---|
