@@ -34,7 +34,10 @@ struct WilcoApp: App {
                 .onAppear {
                     appDelegate.model = model
                     // After the window is on screen, so the notice can be a sheet on it.
-                    DispatchQueue.main.async { InstallLocationNotice.showIfNeeded() }
+                    DispatchQueue.main.async {
+                        InstallLocationNotice.showIfNeeded()
+                        updater.start()
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.stopCapture()

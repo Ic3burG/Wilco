@@ -27,6 +27,11 @@ greyed out and nothing tells anyone that a new version exists.
   check as that day's check, so Wilco runs it again itself once it is quiet.
   A check that began before Start shows nothing if capture is running when
   the answer arrives.
+- **Offering.** Sparkle shows a found update the next time Wilco comes to
+  the front, which could be mid-show. Wilco holds the offer until capture is
+  off and the 10 minutes have passed.
+- **Starting.** The updater starts once the main window is on screen. Asked
+  any earlier, Sparkle's question stops SwiftUI opening the main window.
 - **Check for Updates…** works whenever capture is off.
 - **Installing.** Only by the operator's click. *Changed:* if capture is
   running when they click Install and Relaunch, Wilco keeps running and the

@@ -13,10 +13,11 @@ import WilcoCore
 @Observable
 final class Updater: NSObject {
     @ObservationIgnored private weak var model: AppModel?
-    @ObservationIgnored private var controller: SPUStandardUpdaterController?
+    private var controller: SPUStandardUpdaterController?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var heldForQuit = false
+    @ObservationIgnored private var offerWaiting = false
 
     private(set) var canCheckForUpdates = false
     private(set) var checksAutomatically = false
@@ -27,20 +28,29 @@ final class Updater: NSObject {
     init(model: AppModel) {
         self.model = model
         super.init()
+    }
+
+    /// Call once the main window is on screen. Sparkle may ask its question
+    /// at once, and SwiftUI doesn't open the main window at launch if
+    /// another window is already there.
+    func start() {
         #if !DEBUG
-        start()
+        startSparkle()
         #endif
     }
 
-    private func start() {
+    private func startSparkle() {
+        guard controller == nil else { return }
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
         guard let key, !key.isEmpty else { return }
         let controller = SPUStandardUpdaterController(
             startingUpdater: true,
             updaterDelegate: self,
-            userDriverDelegate: nil
+            userDriverDelegate: self
         )
         self.controller = controller
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(showWaitingOffer), name: NSApplication.didBecomeActiveNotification, object: nil)
         // Sparkle changes both on the main thread.
         observations = [
             controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
@@ -76,6 +86,15 @@ final class Updater: NSObject {
         throw NSError(domain: "Wilco.Updater", code: 1, userInfo: [
             NSLocalizedDescriptionKey: "Wilco doesn't check for updates while capturing.",
         ])
+    }
+
+    /// An update found by a daily check is offered when the operator next
+    /// comes to Wilco, unless that is during a show.
+    @objc private func showWaitingOffer() {
+        guard offerWaiting, mayCheck(byUser: false) else { return }
+        offerWaiting = false
+        // With an offer already waiting, this brings it to the front.
+        controller?.updater.checkForUpdates()
     }
 
     private func checkWhenQuiet() {
@@ -127,6 +146,34 @@ extension Updater: SPUUpdaterDelegate {
         heldForQuit = true
         model?.lastMessage = "Wilco is capturing, so it won't restart now. The update will be installed when you quit Wilco."
         return true
+    }
+}
+
+/// Sparkle would show a waiting offer the next time Wilco comes to the front,
+/// even mid-show, so Wilco holds it instead (`showWaitingOffer`).
+extension Updater: @MainActor SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    /// `immediateFocus` is true just after launch, or when the Mac has been
+    /// idle a while: Sparkle shows the offer now, and capture is off.
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        immediateFocus && mayCheck(byUser: false)
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
+    ) {
+        offerWaiting = !handleShowingUpdate
+    }
+
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        offerWaiting = false
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        offerWaiting = false
     }
 }
 
