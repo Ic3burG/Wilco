@@ -215,8 +215,8 @@ An update replaces the app, so it is the most powerful thing Wilco reads.
   Wilco's version.
 - A show file can't switch checks on or change the feed's address.
 - Nothing is checked, shown or restarted during capture (`UpdateRules`).
-- The private key lives in the maintainer's login keychain with an offline
-  backup; never in the repository or CI.
+- The private key lives in the maintainer's login keychain with a backup
+  in their password manager; never in the repository or CI.
 - Keep Sparkle current: its advisories are about the code that installs.
 
 ## 5. Checklist for a new feature

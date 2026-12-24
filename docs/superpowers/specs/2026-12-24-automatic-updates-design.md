@@ -46,7 +46,7 @@ greyed out and nothing tells anyone that a new version exists.
 - The feed is `https://ic3burg.github.io/Wilco/appcast.xml`; that address is
   already in released builds.
 - The private key stays in the maintainer's login keychain (account
-  `wilco`) with an offline backup. Never in the repository or CI.
+  `wilco`) with a backup in their password manager. Never in the repository or CI.
 
 ## Approaches
 

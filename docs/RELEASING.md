@@ -28,10 +28,11 @@ A release takes about 10 minutes, most of it waiting for Apple.
   `wilco`. Sparkle's `generate_keys --account wilco -p` prints its public
   half, which must match `SUPublicEDKey` in `Config/Info.plist`. The tools
   are in `SourcePackages/artifacts/sparkle/Sparkle/bin` inside Xcode's
-  DerivedData folder for Wilco. Keep an offline backup:
+  DerivedData folder for Wilco. The backup is in
+  the maintainer's Passwords app, as "Wilco update signing key":
   `generate_keys --account wilco -x <file>` exports it, and `-f <file>`
   puts it back. Anyone with that file can sign updates, so never leave a copy
-  on disk, in iCloud or in the repository. If the key is lost, make a new
+  on disk, in iCloud Drive or in the repository. If the key is lost, make a new
   one and ship it in an update signed with the same Developer ID; installed
   copies accept that after about 20 days.
 - **GitHub Pages** turned on for the `gh-pages` branch, which holds only the

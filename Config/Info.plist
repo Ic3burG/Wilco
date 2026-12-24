@@ -16,6 +16,8 @@
 	<string>Wilco sends OSC and HTTP show-control messages to consoles on your local network, and can share the live transcript with browsers on a network you choose.</string>
 	<key>SUFeedURL</key>
 	<string>https://ic3burg.github.io/Wilco/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>QplylUT+OwXT7pgHC1YF8bNPGjCnyXhWZD8KCCgn79k=</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<false/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
