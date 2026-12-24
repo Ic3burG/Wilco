@@ -35,14 +35,18 @@ private struct SessionList: View {
             ForEach(model.sessionsByDay, id: \.day) { group in
                 Section(group.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) {
                     ForEach(group.sessions) { session in
+                        let name = model.showNames[session.id] ?? ""
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(session.clock.format(session.started ?? session.modified, Date.FormatStyle(date: .omitted, time: .standard)))
+                            Text(name.isEmpty ? " " : name)  // keeps the row's height until the name is read
                                 .font(.headline)
-                                .monospacedDigit()
-                                .help(session.clock.note ?? "")
-                            Text(session.byteSize.formatted(.byteCount(style: .file)))
+                                .lineLimit(1)
+                                .help(name)
+                            Text("\(session.clock.format(session.started ?? session.modified, Date.FormatStyle(date: .omitted, time: .standard))) · \(session.byteSize.formatted(.byteCount(style: .file)))")
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .help(session.clock.note ?? "")
                         }
                         .padding(.vertical, 2)
                         .tag(session.id)

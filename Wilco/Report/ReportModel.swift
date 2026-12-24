@@ -31,6 +31,9 @@ final class ReportModel {
     }
 
     private(set) var sessions: [SessionFile] = []
+    /// The show each session was recorded with, for the session list. Read
+    /// in the background, so a session can be listed before its name is known.
+    private(set) var showNames: [SessionFile.ID: String] = [:]
     var selection: SessionFile.ID? {
         didSet { if selection != oldValue { load() } }
     }
@@ -87,6 +90,7 @@ final class ReportModel {
     /// recorded before shows were kept beside transcripts.
     var show = ShowDocument()
     private var loadTask: Task<Void, Never>?
+    private var showNamesTask: Task<Void, Never>?
 
     func refresh() {
         let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
@@ -105,6 +109,20 @@ final class ReportModel {
             .sorted { $0.modified > $1.modified }
         if selection == nil || !sessions.contains(where: { $0.id == selection }) {
             selection = sessions.first?.id
+        }
+        loadShowNames()
+    }
+
+    private func loadShowNames() {
+        showNamesTask?.cancel()
+        let urls = sessions.map(\.url)
+        let show = show
+        showNamesTask = Task {
+            let names = await Task.detached(priority: .userInitiated) {
+                SessionHistory.showNames(for: urls, candidates: [show] + Self.savedShows())
+            }.value
+            guard !Task.isCancelled else { return }
+            showNames = names
         }
     }
 

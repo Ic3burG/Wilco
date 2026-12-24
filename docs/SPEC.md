@@ -526,7 +526,9 @@ the window and the HTML export open on Channels; the export has the first three)
 search (`ShowReportSearch`) with channel and category filters, timeline bars
 (`ShowReport.Bucket`), per-channel message/word stats, and **export to a
 self-contained HTML page** (template with light/dark CSS, `<nav class="tabs">`)
-and SRT/VTT subtitles.
+and SRT/VTT subtitles. The session list is grouped by day; each row has the show
+name (`SessionHistory.showNames`: the copy beside the session, else the best
+match, else "Unknown show") above the start time and file size.
 
 **Voice letters in exports.** A line recorded with a voice letter (`voice` in
 the `.jsonl`; channels with voice changes on) shows it in the HTML chat log
