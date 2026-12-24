@@ -2763,3 +2763,23 @@ changing the clock during capture and pairing a viewer (2026-12-07).
 ### Next steps / where we left off
 
 - Then fix-ups (the other half of part 2) and Check Clips (part 3).
+
+## 2026-12-24: show names in the Show Report's session list
+
+### Features
+
+- **Show names in the session list.** The list on the left of the Show Report
+  gave only a time and file size. Each session now has its show name on top,
+  with the time and size below. The name comes from the show saved beside the
+  session, else the saved show sharing the most channels, else "Unknown show".
+  Names are read in the background, so the list opens at once. Tested; not
+  yet verified in the app, because Wilco was capturing at the time.
+- The user guide and spec are updated. Quick Answers and the OSC guide needed
+  no change. Nothing new is sent or listened to, and the show copies are read
+  the same way as before.
+
+### Next steps / where we left off
+
+- Open the Show Report (⇧⌘R) in a new build and check the names, including an
+  old session and a long name.
+- Then fix-ups (the other half of part 2) and Check Clips (part 3).
