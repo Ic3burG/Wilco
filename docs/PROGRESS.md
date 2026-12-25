@@ -2956,3 +2956,46 @@ Neither found a way to install a fake update through GitHub alone.
 - Find out why the disk image's first run gets the window size wrong.
 - Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
   the session list's show names; then fix-ups and Check Clips.
+
+## 2026-12-25: release 0.5.2, Save As New loop fixed
+
+### Fixes
+
+- **The Save As New sheet no longer opens and closes forever.** It showed only
+  while its window was active, but opening it made the window inactive. It hit
+  ⇧⌘S, and ⌘S when the title said Not Saved. The window that takes the request
+  now keeps the sheet until it's answered (`SharedPrompt`). A request made with
+  Settings in front waits for the main or Configurations window. Verified in
+  the app.
+- **Errors in the Configurations window stay until OK is clicked.** Same cause:
+  renaming to a taken name showed an error that closed itself. Tested with a
+  throwaway copy; the user hasn't confirmed this one separately.
+- The guides already describe saving as it now works, so none changed.
+
+### Testing
+
+- 1,128 package tests (4 new) and the app build pass on this Mac.
+- **Throwaway copies, before and after:** in 4 seconds 0.5.1 opened the sheet 7
+  times; the fixed build opened it once. Saving, saving again, asking with
+  Settings in front and the rename error all worked. The app from the 0.5.2 disk
+  image was checked for the loop too.
+- **Not tested:** Save As New… from the quit prompt.
+
+### Release 0.5.2
+
+- **Published** [Wilco 0.5.2](https://github.com/Ic3burG/Wilco/releases/tag/v0.5.2)
+  as a pre-release, built from `a6d8c1e` (version 0.5.2, build 10). Signed,
+  notarized and stapled; the download matches the image built here
+  (`2f37a1ac6df815e851792e6e6c38688dc3fe6d26ff8a9421b268094eb70a4eea`).
+- **The feed offers it** to 0.5.0 and 0.5.1.
+- The disk image's window came out 920x436 instead of 660x452 on the first run
+  again; the second run worked.
+
+### Next steps / where we left off
+
+- **Update a real 0.5.1 to 0.5.2** with Check for Updates…, while not capturing.
+- Delete the 0.5.0 release page if the maintainer agrees; its tag stays.
+- Try Save As New… from the quit prompt with a show that is Not Saved.
+- Find out why the disk image's first run gets the window size wrong.
+- Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
+  the session list's show names; then fix-ups and Check Clips.
