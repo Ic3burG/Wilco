@@ -159,7 +159,7 @@ extension AppModel {
     func saveConfiguration() -> Bool {
         refreshConfigurations()
         guard let id = loadedConfigurationID else {
-            isNamingNewConfiguration = true
+            newConfigurationNaming.request()
             return false
         }
         if let problem = ConfigurationRules.saveNameCheck(name: document.name, loaded: id, in: configurations) {

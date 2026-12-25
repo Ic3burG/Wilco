@@ -50,7 +50,7 @@ struct ConfigurationSaveItems: View {
         Button("Save “\(model.document.name)”") { model.saveConfiguration() }
             .keyboardShortcut("s", modifiers: .command)
             .disabled(model.configurationStatus == .saved)
-        Button("Save As New…") { model.isNamingNewConfiguration = true }
+        Button("Save As New…") { model.newConfigurationNaming.request() }
             .keyboardShortcut("s", modifiers: [.command, .shift])
         Button("Revert to Saved") { ConfigurationPanels.confirmRevert(model) }
             .disabled(model.configurationStatus != .edited || model.isCapturing)
@@ -118,14 +118,16 @@ enum ConfigurationPanels {
 }
 
 /// The unsaved-changes prompt before a load, and the Save As New name sheet.
-/// Both the main and Configurations windows carry it; only the active one
-/// presents, so a prompt never appears twice.
+/// Both the main and Configurations windows carry it; only the one active when
+/// a prompt is due presents it, so a prompt never appears twice.
 struct ConfigurationDialogs: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.appearsActive) private var appearsActive
     /// Chosen when the load is asked for, not on every redraw: the open alert
     /// makes this window stop appearing active, which would close it again.
     @State private var loadPrompt = WindowPrompt()
+    /// Tells this window from the others when the name sheet picks one.
+    @State private var windowID = UUID()
 
     func body(content: Content) -> some View {
         content
@@ -150,12 +152,18 @@ struct ConfigurationDialogs: ViewModifier {
             .onChange(of: model.configurationPendingLoad) { _, pending in
                 loadPrompt.requestChanged(isRequested: pending != nil, appearsActive: appearsActive)
             }
+            .onChange(of: model.newConfigurationNaming.isRequested) { offerNaming() }
+            .onChange(of: appearsActive) { offerNaming() }
             .sheet(isPresented: Binding(
-                get: { appearsActive && model.isNamingNewConfiguration },
-                set: { model.isNamingNewConfiguration = $0 }
+                get: { model.newConfigurationNaming.isPresented(in: windowID) },
+                set: { if !$0 { model.newConfigurationNaming.dismissed(in: windowID) } }
             )) {
                 SaveAsNewSheet()
             }
+    }
+
+    private func offerNaming() {
+        model.newConfigurationNaming.offer(to: windowID, appearsActive: appearsActive)
     }
 
     private var pendingLoadTitle: String {

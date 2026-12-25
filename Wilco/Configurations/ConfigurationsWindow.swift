@@ -8,6 +8,9 @@ struct ConfigurationsWindow: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.appearsActive) private var appearsActive
+    /// Decided when a message arrives, not on every redraw: the open alert makes
+    /// this window stop appearing active, which would close and reopen it.
+    @State private var messagePrompt = WindowPrompt()
     @State private var selection: UUID?
     @State private var renaming: ConfigurationSummary?
     @State private var deleting: ConfigurationSummary?
@@ -61,15 +64,28 @@ struct ConfigurationsWindow: View {
             Text("This can't be undone.")
         }
         // Problems from this window's actions (a name already taken, an
-        // unreadable import) show here while it's the active window.
+        // unreadable import) show here if it's the active window.
+        // A failed rename reports while its sheet still covers the window, so
+        // look again when the window becomes active.
+        .onChange(of: model.lastMessage) { offerMessage() }
+        .onChange(of: appearsActive) { offerMessage() }
         .alert("Wilco", isPresented: Binding(
-            get: { appearsActive && model.lastMessage != nil },
-            set: { if !$0 { model.lastMessage = nil } }
+            get: { messagePrompt.isPresented },
+            set: {
+                if !$0 {
+                    messagePrompt.dismissed()
+                    model.lastMessage = nil
+                }
+            }
         )) {
             Button("OK") {}
         } message: {
             Text(model.lastMessage ?? "")
         }
+    }
+
+    private func offerMessage() {
+        messagePrompt.requestChanged(isRequested: model.lastMessage != nil, appearsActive: appearsActive)
     }
 
     private var selected: ConfigurationSummary? {

@@ -84,7 +84,7 @@ final class AppModel {
     /// A load waiting on the user's Save / Don't Save / Cancel.
     var configurationPendingLoad: UUID?
     /// Set to ask for a name for Save As New.
-    var isNamingNewConfiguration = false
+    var newConfigurationNaming = SharedPrompt()
 
     /// The connected device a channel captures from, if it is connected.
     func device(forChannel id: ChannelConfig.ID) -> AudioDeviceInfo? {
