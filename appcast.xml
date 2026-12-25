@@ -1,0 +1,29 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Wilco</title>
+        <sparkle:bundleIdentifier>io.github.ic3burg.wilco</sparkle:bundleIdentifier>
+        <item>
+            <title>0.5.0</title>
+            <pubDate>Fri, 25 Dec 2026 12:44:58 -0500</pubDate>
+            <link>https://github.com/Ic3burG/Wilco/releases</link>
+            <sparkle:version>8</sparkle:version>
+            <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[### New in 0.5.0
+- **Automatic updates.** The second time you open Wilco, it asks whether it may check for new versions. If you say yes, it checks once a day and you choose when to install. It never checks, shows an update or restarts while you're capturing. Change your answer in Settings › General › Updates, or choose Wilco › Check for Updates… to check now. **This is the last version you need to install by hand.**
+- **Better Whisper transcription.** Wilco now uses WhisperKit 1.2.0. In our tests the Base model got fewer words wrong and far fewer lines came back empty.
+- **Show names in the Show Report.** The session list now gives each session's show name.
+
+### Before your next show
+- Do a short capture with this version first. The new Whisper engine has been tested on saved clips, but not yet on a live show.
+
+]]></description>
+            <enclosure url="https://github.com/Ic3burG/Wilco/releases/download/v0.5.0/Wilco-0.5.0.dmg" length="28311079" type="application/octet-stream" sparkle:edSignature="Dci2M3VXGaJgGCHEo4eHGvY3PMetm/b5TlytibzgfRmdnuPzPYSnqym7c2WutFvCBio8WGvpO5vg9GtzKCAgAg=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: s/zb345mKvxxuGkR5FJwAO+bxNUf95qfExK+mWbKq6mZfEnaAz9LYF4B1TXHzCAR0Wxdcu/MA1d+lSGw9bC+Cw==
+length: 2093
+-->
