@@ -2896,3 +2896,63 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   it: the app should offer it.
 - Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
   the session list's show names; then fix-ups and Check Clips.
+
+## 2026-12-25: release 0.5.1, updater fixes from a review
+
+0.5.0 went out without the security review the project rules ask for. An
+independent review was done afterwards, and a second one before this release.
+Neither found a way to install a fake update through GitHub alone.
+
+### Fixes
+
+- **A download is stopped when capture starts.** Where Wilco can't write to its
+  own folder (a standard account, say), Sparkle's installer asks for a password
+  on the main thread. In 0.5.0 that could appear mid-show and hold up cues.
+- **Nothing restarts Wilco during capture.** Cancelling a quit, starting capture
+  and clicking Install and Relaunch again could ask it to quit.
+- **No new update window opens during capture.** Errors and stopped downloads go
+  to Activity. A window that was already open stays.
+- **`.pkg` updates are refused.** The setting was missing and the guardrail test
+  accepted that.
+- `ShowSafeUserDriver` does this in place of Sparkle's stock controller. A
+  guardrail test checks its guards stay in the source, not how they behave.
+
+### Tooling
+
+- The feed step signs the local image after comparing it with GitHub's, finds
+  Sparkle's tools by commit, and stops at its first failure.
+- GitHub blocks deleting or force-pushing `gh-pages`.
+- The security model now says that the feed's host plus one stolen secret (the
+  update key, or after 20 days the Developer ID certificate) is enough to ship an
+  update. The 20-day route is kept so a lost key can be replaced.
+
+### Testing
+
+- 1,124 package tests and the app build pass on this Mac.
+- **Trial with throwaway copies:** capture starting mid-check and mid-download,
+  Install and restart clicked during capture, install at quit, normal install,
+  "up to date", altered feed, and the first-open question. Capture was simulated.
+- **Not tested:** an update during a real capture, and the password prompt
+  itself. The second reviewer didn't see the last small fix (no leftover window
+  after a stopped download); the trial covered an ordinary stop, not that timing.
+- **Known gaps, lasting moments:** a download that ends just as capture starts,
+  and a restart clicked just before it.
+- GitHub's run for 0.5.0 shows as failed because no Mac was free; no test ran.
+
+### Release 0.5.1
+
+- **Published** [Wilco 0.5.1](https://github.com/Ic3burG/Wilco/releases/tag/v0.5.1)
+  as a pre-release, built from `a7c7727` (version 0.5.1, build 9). Signed,
+  notarized and stapled; the download matches the image built here
+  (`8a18314afc8a7ed3f6c66205ec7f0ce288e77d335b42aef0a10b4da36d25d051`).
+- **The feed offers it** to 0.5.0. The disk image's window came out the wrong
+  size on the first run again; the second run worked.
+- The 0.4.5 release page is deleted; its tag stays.
+
+### Next steps / where we left off
+
+- **Update a real 0.5.0 to 0.5.1** with Check for Updates…, while not capturing.
+  This is the first real update.
+- Find out why the disk image's first run gets the window size wrong.
+- Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
+  the session list's show names; then fix-ups and Check Clips.
