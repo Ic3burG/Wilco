@@ -2823,3 +2823,59 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   short capture on a Whisper channel in it, including "go" on its own.
 - Still open from the entry above: check the session list's show names in a new
   build, then fix-ups and Check Clips.
+
+## 2026-12-25: automatic updates
+
+### Features
+
+- **Wilco can update itself**, with Sparkle 2.11.1. It asks on the second open,
+  then checks once a day if allowed. **Settings › General › Updates** changes the
+  answer, and **Wilco › Check for Updates…** checks now. You choose when to
+  install.
+- **Shows come first.** Nothing is checked or offered while capturing or for
+  10 minutes after Stop. Install and Relaunch during capture installs at quit,
+  not at Stop, because Stop can be an intermission. A Mac that starts capture
+  when Wilco opens is never asked. The rules are in `UpdateRules`.
+- **Signed twice over.** The feed and the download must both carry our key's
+  signature. Development builds never update, so the switch and the menu item
+  are greyed out in them.
+- **Decided:** the MCP server, MOS and the Vor preset are "maybe later".
+
+### Fixes found by the trial
+
+- Sparkle's question at launch stopped the main window opening. The updater now
+  starts once the window is on screen.
+- Sparkle shows a found update the next time Wilco comes to the front, even
+  mid-show. Wilco now holds the offer until after.
+
+### Tooling
+
+- `scripts/make-appcast.sh` makes and signs the feed. `docs/RELEASING.md` has the
+  new publishing step, which comes last.
+- The signing key is in the maintainer's login keychain (account `wilco`),
+  backed up in the Passwords app. GitHub Pages serves the `gh-pages` branch,
+  which holds only the feed; there is no feed yet.
+
+### Testing
+
+- 1,124 package tests and both builds pass. One run missed the time limit for
+  the longest real session (4.8 s against 4.6 s) while a build was running; four
+  runs since passed.
+- **Trial with throwaway copies** (9.0.0 to 9.0.1, own key and data folder): asked
+  on the second open, nothing online before the answer, normal install and
+  relaunch, install held during capture and done at quit, altered feed and
+  altered download both refused.
+- **Not tested:** an update during a real capture (it was simulated), the
+  10-minute wait outside the package tests, and the live feed.
+- Security checklist: answered in the design (`docs/superpowers/specs`).
+  `/security-review` was not run.
+- **Check `pmset -g assertions` for "Capturing comms" before building or opening
+  windows.** Trial builds ran over a live capture on 24 December. No audio was
+  dropped.
+
+### Next steps / where we left off
+
+- Release this version. It is the last one people install by hand.
+- The first real test is the release after it: the app should offer it.
+- Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
+  the session list's show names; then fix-ups and Check Clips.

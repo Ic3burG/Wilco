@@ -20,7 +20,7 @@ for macOS 26 or later, are on the
 
 | Working | Next |
 |---|---|
-| Show editor; import and export of `.wilco` shows | Automatic updates (Sparkle) |
+| Show editor; import and export of `.wilco` shows | Fix-ups for names still misheard; Check Clips |
 | Multichannel, multi-device capture with meters and auto-recovery | |
 | On-device transcription (Apple speech, Whisper, Parakeet with vocabulary and live preview) | |
 | Automation: OSC, MIDI, webhooks, notifications, cue markers | |
@@ -37,6 +37,7 @@ for macOS 26 or later, are on the
 | Post-show Review: findings, one-click fixes, vocabulary suggestions and trends across shows; per-minute session diagnostics (levels, dropouts, music/singing) behind its quiet, music, level and lost-audio checks (new) | |
 | Learning from shows (opt-in): keeps unclear lines and exchanges as clips, labels them on the Mac after the show by model agreement, and scores the hardest lines in the Review and `wilco-bench --real-show`, and offers names misheard on 2 or more clips for the vocabulary (new; tested, not yet tried in the app) | |
 | Security model (`docs/SECURITY-MODEL.md`) with guardrail and hostile-file tests in CI: imported shows can't send or share on their own, damaged files can't crash the app (new; tested, not yet tried in the app) | |
+| Automatic updates: asks once, checks daily, never during a show; signed feed and downloads (new; tested with trial copies, not yet from a real release) | |
 
 Maybe later, if someone needs them: an MCP server, MOS and a Vor preset. The
 reference app had all three.
