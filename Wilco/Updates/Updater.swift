@@ -14,6 +14,7 @@ import WilcoCore
 final class Updater: NSObject {
     @ObservationIgnored private weak var model: AppModel?
     private var updater: SPUUpdater?
+    @ObservationIgnored private var driver: ShowSafeUserDriver?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var offerWaiting = false
@@ -44,11 +45,17 @@ final class Updater: NSObject {
         guard let key, !key.isEmpty else { return }
         let driver = ShowSafeUserDriver(hostBundle: .main, delegate: self)
         driver.isCapturing = { [weak self] in self?.model?.isCapturing ?? true }
-        driver.onHeld = { [weak self] clicked in self?.model?.updateHeldForQuit(clicked: clicked) }
+        driver.onNotice = { [weak self] in self?.tell($0) }
         let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
-        // Fails only if the app is misconfigured; updates then stay off.
-        guard (try? updater.start()) != nil else { return }
+        do {
+            try updater.start()
+        } catch {
+            // The app is misconfigured. Updates stay off.
+            model?.updateNotice("Updates are off: \(error.localizedDescription)", kind: .error)
+            return
+        }
         self.updater = updater
+        self.driver = driver
         NotificationCenter.default.addObserver(
             self, selector: #selector(showWaitingOffer), name: NSApplication.didBecomeActiveNotification, object: nil)
         // Sparkle changes both on the main thread.
@@ -71,6 +78,30 @@ final class Updater: NSObject {
     }
 
     // MARK: Staying out of a show
+
+    /// A download must not reach the installer mid-show (`ShowSafeUserDriver`).
+    func captureStarted() {
+        driver?.stopDownloadIfCapturing()
+    }
+
+    private func tell(_ notice: ShowSafeUserDriver.Notice) {
+        switch notice {
+        case .heldForQuit:
+            model?.updateNotice(
+                "Wilco is capturing, so it won't restart now. The update will be installed when you quit Wilco.",
+                onScreen: true)
+        case .readyForQuit:
+            model?.updateNotice("An update will be installed when you quit Wilco")
+        case .installRefused:
+            model?.updateNotice(
+                "Wilco doesn't install updates while capturing. After the show, choose Wilco › Check for Updates…",
+                onScreen: true)
+        case .downloadStopped:
+            model?.updateNotice("The update download was stopped because capture started")
+        case .failed(let reason):
+            model?.updateNotice("The update failed: \(reason)", kind: .error)
+        }
+    }
 
     private func mayCheck(byUser: Bool) -> Bool {
         UpdateRules.mayCheck(

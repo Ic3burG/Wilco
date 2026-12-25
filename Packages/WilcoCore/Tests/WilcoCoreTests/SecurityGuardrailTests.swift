@@ -172,27 +172,34 @@ struct SecurityGuardrailTests {
     }
 
     /// Sparkle's stock windows open, and its restart button works, during a
-    /// show. Each way in has to go through `ShowSafeUserDriver` and look at
-    /// whether Wilco is capturing (model §4.12).
-    @Test func updateWindowsStayOutOfAShow() throws {
-        func source(_ name: String) throws -> String {
-            try String(contentsOf: Self.root.appending(path: "Wilco/Updates/\(name).swift"), encoding: .utf8)
+    /// show (model §4.12). This only checks that each guard is still in the
+    /// source; the behaviour needs a trial update.
+    @Test func updateGuardsForAShowAreInPlace() throws {
+        func source(_ path: String) throws -> String {
+            try String(contentsOf: Self.root.appending(path: path), encoding: .utf8)
         }
-        let updater = try source("Updater")
+        let updater = try source("Wilco/Updates/Updater.swift")
         #expect(updater.contains("ShowSafeUserDriver("))
         #expect(!updater.contains("SPUStandardUpdaterController"), "It brings Sparkle's stock windows back.")
+        #expect(try source("Wilco/WilcoApp.swift").contains("updater.captureStarted()"))
 
-        let methods = try source("ShowSafeUserDriver").components(separatedBy: "override func ").dropFirst()
+        let driver = try source("Wilco/Updates/ShowSafeUserDriver.swift")
         let guards = [
             "showUpdateNotFoundWithError": "isCapturing()",
             "showUpdaterError": "isCapturing()",
-            "showUpdateFound": "holding(reply)",
+            "showUpdateFound": "holding(reply",
+            "showDownloadInitiated": "stopDownloadIfCapturing()",
+            "showDownloadDidReceiveData": "stopDownloadIfCapturing()",
+            "stopDownloadIfCapturing": "isCapturing()",
             "showReady": "isCapturing()",
             "showInstallingUpdate": "isCapturing()",
+            "holding": "isCapturing()",
         ]
         for (name, check) in guards {
-            let method = methods.first { $0.hasPrefix(name + "(") }
-            #expect(method?.contains(check) == true, "\(name) must check for a running capture.")
+            // From the method's name to its closing brace.
+            let parts = driver.components(separatedBy: "func \(name)(")
+            let method = parts.count == 2 ? parts[1].components(separatedBy: "\n    }\n")[0] : ""
+            #expect(method.contains(check), "\(name) must check for a running capture.")
         }
     }
 

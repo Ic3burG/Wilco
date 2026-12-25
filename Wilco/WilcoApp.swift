@@ -39,6 +39,9 @@ struct WilcoApp: App {
                         updater.start()
                     }
                 }
+                .onChange(of: model.isCapturing) { _, capturing in
+                    if capturing { updater.captureStarted() }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.stopCapture()
                     model.sharing.shutDown()

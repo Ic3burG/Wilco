@@ -216,7 +216,9 @@ An update replaces the app, so it is the most powerful thing Wilco reads.
 - A show file can't switch checks on or change the feed's address.
 - During capture nothing is checked, no update window opens and nothing
   restarts Wilco (`UpdateRules`, `ShowSafeUserDriver`). A window already open
-  stays.
+  stays. A download is stopped, because Sparkle's installer may ask for a
+  password inside Wilco and hold up cues. Two gaps last moments: a download
+  that ends just as capture starts, and a restart clicked just before it.
 - The private key lives in the maintainer's login keychain with a backup
   in their password manager; never in the repository or CI.
 - Keep Sparkle current: its advisories are about the code that installs.
@@ -344,4 +346,5 @@ it) and `/security-review` on the change.
 | 2026-12-25 | Updates: Sparkle allows `.pkg` updates unless told not to, and the guardrail accepted the missing key | `SUAllowsPackageUpdates` off; the test requires it |
 | 2026-12-25 | Updates: cancelling a quit, then starting capture, let a second click restart Wilco with only the quit prompt in the way | `ShowSafeUserDriver` holds every restart |
 | 2026-12-25 | Updates: a check or download begun before Start could open a window mid-show | `ShowSafeUserDriver` |
+| 2026-12-25 | Updates: where Wilco can't write to its own folder, a download ending mid-show could ask for a password and hold up cues until answered | Capture stops a download, and Install is refused while capturing |
 | 2026-12-25 | Releases: the feed step signed the image downloaded from GitHub, and picked Sparkle's tools by tag | Signs the local image after comparing; tools matched by commit |

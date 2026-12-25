@@ -552,13 +552,11 @@ final class AppModel {
         if activity.count > 1_000 { activity.removeFirst(activity.count - 1_000) }
     }
 
-    /// An update is waiting for Wilco to quit. A click gets an answer on
-    /// screen; a download that finishes during a show is only logged.
-    func updateHeldForQuit(clicked: Bool) {
-        log(ActivityEntry(kind: .info, ruleName: "Updates", detail: "An update will be installed when you quit Wilco"))
-        if clicked {
-            lastMessage = "Wilco is capturing, so it won't restart now. The update will be installed when you quit Wilco."
-        }
+    /// `onScreen` is for answering a click. Anything else is only logged, so
+    /// it can't interrupt a show.
+    func updateNotice(_ text: String, kind: ActivityEntry.Kind = .info, onScreen: Bool = false) {
+        log(ActivityEntry(kind: kind, ruleName: "Updates", detail: text))
+        if onScreen { lastMessage = text }
     }
 
     func refreshDevices() {

@@ -156,17 +156,19 @@ R=~/wilco-release-<version> && mkdir -p $R
    "downloaded from the internet" prompt, then ask for the microphone.
 6. **Tell installed copies.** Do this last: once the feed is up, Wilco
    offers the update to everyone. Make the feed from the image you
-   built, not the downloaded copy: signing it vouches for it. The compare
-   stops if GitHub's copy differs. Then put the feed on the `gh-pages` branch:
+   built, not the downloaded copy: signing it vouches for it. Paste this as
+   one block. It stops at the first failure, such as GitHub's copy being
+   different, and then nothing is published:
    ```
+   rm -f $R/appcast.xml &&
    cmp $R/check/Wilco-<version>.dmg $R/Wilco-<version>.dmg &&
-   scripts/make-appcast.sh $R/Wilco-<version>.dmg <version> notes.md $R
-   git fetch origin gh-pages
-   git worktree add $R/pages origin/gh-pages --detach
-   cp $R/appcast.xml $R/pages/
-   git -C $R/pages add appcast.xml
-   git -C $R/pages commit -m "Feed: Wilco <version>"
-   git -C $R/pages push origin HEAD:gh-pages
+   scripts/make-appcast.sh $R/Wilco-<version>.dmg <version> notes.md $R &&
+   git fetch origin gh-pages &&
+   git worktree add $R/pages origin/gh-pages --detach &&
+   cp $R/appcast.xml $R/pages/ &&
+   git -C $R/pages add appcast.xml &&
+   git -C $R/pages commit -m "Feed: Wilco <version>" &&
+   git -C $R/pages push origin HEAD:gh-pages &&
    git worktree remove $R/pages
    ```
    After a minute or two, check what GitHub serves is the same file, then
