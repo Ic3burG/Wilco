@@ -208,13 +208,15 @@ Patterns come from show files and run on every line, on the main thread.
 An update replaces the app, so it is the most powerful thing Wilco reads.
 
 - The feed and the download must both carry our Ed25519 signature, and the
-  download is checked before it is opened. The feed names the app it is for.
+  download is checked before it is opened. An installer package is refused. The feed names the app it is for.
   (Guardrail: *updatesAreSignedAndChosenByTheOperator*.)
 - Nothing is checked until the operator agrees, and nothing installs without
   their click. No system profile is sent. GitHub sees the IP address and
-  Wilco's version.
+  the versions of Wilco and Sparkle.
 - A show file can't switch checks on or change the feed's address.
-- Nothing is checked, shown or restarted during capture (`UpdateRules`).
+- During capture nothing is checked, no update window opens and nothing
+  restarts Wilco (`UpdateRules`, `ShowSafeUserDriver`). A window already open
+  stays.
 - The private key lives in the maintainer's login keychain with a backup
   in their password manager; never in the repository or CI.
 - Keep Sparkle current: its advisories are about the code that installs.
@@ -300,6 +302,15 @@ it) and `/security-review` on the change.
   in time can no longer save over the waiting Removes (the file is closed
   to it first); only its own last "last seen" update may be lost.
 
+- **Updates: one secret and the feed's host are enough.** Someone who can
+  change the feed (Pages, or the GitHub account) *and* has the update key can
+  ship an update at once. With the Developer ID certificate instead, it takes
+  20 days: Sparkle then accepts an unsigned feed, so that a lost update key can
+  be replaced. Kept on purpose. Control of GitHub alone isn't enough.
+- **Updates: an old feed can be replayed.** Whoever controls the feed's host
+  can keep serving an earlier signed one, and Wilco then says it is up to
+  date. It can't move anyone back a version.
+
 ## 8. Findings so far
 
 | Date | Finding | Fix |
@@ -330,3 +341,7 @@ it) and `/security-review` on the change.
 | 2026-12-06 | Huge or infinite samples from a driver crashed the channel meter, or left a channel deaf for the rest of the session | Levels capped; rates outside 1 kHz–1 MHz read as stopped |
 | 2026-12-06 | A crafted transcript crashed Show Review ("times an hour" over an instant); a NaN font size in preferences crashed Settings; a huge `deviceChannel` overflowed the inspector | `Int(safely:)`, NaN-proof clamps, `deviceChannel` bounded on decode |
 | 2026-12-06 | Diagnostics levels (`rms`, `peak`, `floor`, sound shares) weren't repaired | `FileRepair` |
+| 2026-12-25 | Updates: Sparkle allows `.pkg` updates unless told not to, and the guardrail accepted the missing key | `SUAllowsPackageUpdates` off; the test requires it |
+| 2026-12-25 | Updates: cancelling a quit, then starting capture, let a second click restart Wilco with only the quit prompt in the way | `ShowSafeUserDriver` holds every restart |
+| 2026-12-25 | Updates: a check or download begun before Start could open a window mid-show | `ShowSafeUserDriver` |
+| 2026-12-25 | Releases: the feed step signed the image downloaded from GitHub, and picked Sparkle's tools by tag | Signs the local image after comparing; tools matched by commit |

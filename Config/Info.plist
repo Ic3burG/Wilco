@@ -20,6 +20,8 @@
 	<string>QplylUT+OwXT7pgHC1YF8bNPGjCnyXhWZD8KCCgn79k=</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<false/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 	<key>SURequireSignedFeed</key>

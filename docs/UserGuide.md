@@ -594,8 +594,10 @@ Updates stay out of your show:
 
 - Wilco never checks or shows an update while capturing. After you stop, it
   waits 10 minutes before checking by itself.
-- If capture is running when you click **Install and Relaunch**, Wilco keeps
-  running and installs the update when you quit.
+- An update window that was already open when you pressed Start stays open. Finish
+  the update or close the window before the show.
+- If capture is running when you click **Install and Relaunch**, or when a
+  download finishes, Wilco keeps running and installs the update when you quit.
 - If **Start capture when Wilco opens** is on, Wilco doesn't ask about
   updates. Turn them on in Settings if you want them.
 

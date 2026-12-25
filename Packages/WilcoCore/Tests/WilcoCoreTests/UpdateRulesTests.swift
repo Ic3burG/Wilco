@@ -38,11 +38,4 @@ struct UpdateRulesTests {
         #expect(!UpdateRules.mayAsk(openedBefore: true, capturing: true, startsCaptureOnLaunch: false))
         #expect(!UpdateRules.mayAsk(openedBefore: true, capturing: false, startsCaptureOnLaunch: true))
     }
-
-    @Test func aShowIsNeverRestarted() {
-        #expect(UpdateRules.restart(capturing: false, alreadyHeld: false) == .now)
-        #expect(UpdateRules.restart(capturing: false, alreadyHeld: true) == .now)
-        #expect(UpdateRules.restart(capturing: true, alreadyHeld: false) == .whenQuitting)
-        #expect(UpdateRules.restart(capturing: true, alreadyHeld: true) == .refuse)
-    }
 }

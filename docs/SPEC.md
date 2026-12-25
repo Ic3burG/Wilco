@@ -885,7 +885,8 @@ notifications (→ `202 Accepted`). Errors: parse error, invalid request,
   capture off), and a check refused for that reason runs once it is quiet.
   Install and Relaunch during capture installs at quit instead. Never asks on
   a Mac that starts capture when Wilco opens. Debug builds never update. The
-  feed and the download must both be signed. Rules: `UpdateRules`. Design:
+  feed and the download must both be signed; `.pkg` updates are refused.
+  Rules: `UpdateRules`, and `ShowSafeUserDriver` for Sparkle's windows. Design:
   `docs/superpowers/specs/2026-12-24-automatic-updates-design.md`.
 - Ship a universal (arm64 + x86_64) build only if needed; the reference app was arm64-only.
 - Ship updates as a signed `.zip` or `.dmg`, not a `.pkg` installer. Sparkle

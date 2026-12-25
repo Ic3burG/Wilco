@@ -36,18 +36,19 @@ if [[ ! -d "$out" ]]; then
   exit 66
 fi
 
-# The tools from the same Sparkle version the app is built with.
+# The tools from the exact Sparkle commit the app is built with. A tag isn't
+# enough: a fork can carry the same one, and these tools read the key.
 root=${0:A:h:h}
 wanted=$(plutil -extract pins json -o - "$root/Wilco.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" \
-  | python3 -Ic 'import json,sys; print(next(p["state"]["version"] for p in json.load(sys.stdin) if p["identity"] == "sparkle"))')
+  | python3 -Ic 'import json,sys; print(next(p["state"]["revision"] for p in json.load(sys.stdin) if p["identity"] == "sparkle"))')
 tools=
 for packages in ~/Library/Developer/Xcode/DerivedData/Wilco-*/SourcePackages(N/); do
   [[ -x "$packages/artifacts/sparkle/Sparkle/bin/generate_appcast" ]] || continue
-  found=$(git -C "$packages/checkouts/Sparkle" describe --tags --exact-match 2>/dev/null || true)
+  found=$(git -C "$packages/checkouts/Sparkle" rev-parse HEAD 2>/dev/null || true)
   if [[ "$found" == "$wanted" ]]; then tools="$packages/artifacts/sparkle/Sparkle/bin"; break; fi
 done
 if [[ -z "$tools" ]]; then
-  echo "Sparkle $wanted's tools aren't here yet. Open Wilco.xcodeproj in Xcode once, then try again." >&2
+  echo "The tools for Sparkle $wanted aren't here yet. Open Wilco.xcodeproj in Xcode once, then try again." >&2
   exit 69
 fi
 

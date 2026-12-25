@@ -13,17 +13,16 @@ import WilcoCore
 @Observable
 final class Updater: NSObject {
     @ObservationIgnored private weak var model: AppModel?
-    private var controller: SPUStandardUpdaterController?
+    private var updater: SPUUpdater?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var retry: Task<Void, Never>?
-    @ObservationIgnored private var heldForQuit = false
     @ObservationIgnored private var offerWaiting = false
 
     private(set) var canCheckForUpdates = false
     private(set) var checksAutomatically = false
 
     /// Whether this build updates itself at all.
-    var isAvailable: Bool { controller != nil }
+    var isAvailable: Bool { updater != nil }
 
     init(model: AppModel) {
         self.model = model
@@ -40,34 +39,35 @@ final class Updater: NSObject {
     }
 
     private func startSparkle() {
-        guard controller == nil else { return }
+        guard updater == nil else { return }
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
         guard let key, !key.isEmpty else { return }
-        let controller = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: self,
-            userDriverDelegate: self
-        )
-        self.controller = controller
+        let driver = ShowSafeUserDriver(hostBundle: .main, delegate: self)
+        driver.isCapturing = { [weak self] in self?.model?.isCapturing ?? true }
+        driver.onHeld = { [weak self] clicked in self?.model?.updateHeldForQuit(clicked: clicked) }
+        let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
+        // Fails only if the app is misconfigured; updates then stay off.
+        guard (try? updater.start()) != nil else { return }
+        self.updater = updater
         NotificationCenter.default.addObserver(
             self, selector: #selector(showWaitingOffer), name: NSApplication.didBecomeActiveNotification, object: nil)
         // Sparkle changes both on the main thread.
         observations = [
-            controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
+            updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
                 MainActor.assumeIsolated { self?.canCheckForUpdates = updater.canCheckForUpdates }
             },
-            controller.updater.observe(\.automaticallyChecksForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
+            updater.observe(\.automaticallyChecksForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
                 MainActor.assumeIsolated { self?.checksAutomatically = updater.automaticallyChecksForUpdates }
             },
         ]
     }
 
     func checkForUpdates() {
-        controller?.checkForUpdates(nil)
+        updater?.checkForUpdates()
     }
 
     func setChecksAutomatically(_ on: Bool) {
-        controller?.updater.automaticallyChecksForUpdates = on
+        updater?.automaticallyChecksForUpdates = on
     }
 
     // MARK: Staying out of a show
@@ -94,7 +94,7 @@ final class Updater: NSObject {
         guard offerWaiting, mayCheck(byUser: false) else { return }
         offerWaiting = false
         // With an offer already waiting, this brings it to the front.
-        controller?.updater.checkForUpdates()
+        updater?.checkForUpdates()
     }
 
     private func checkWhenQuiet() {
@@ -105,7 +105,7 @@ final class Updater: NSObject {
                 guard let self else { return }
                 guard self.mayCheck(byUser: false) else { continue }
                 self.retry = nil
-                if self.checksAutomatically { self.controller?.updater.checkForUpdatesInBackground() }
+                if self.checksAutomatically { self.updater?.checkForUpdatesInBackground() }
                 return
             }
         }
@@ -130,22 +130,9 @@ extension Updater: SPUUpdaterDelegate {
         try refuseDuringShow(updateCheck)
     }
 
-    /// Asked on every click of Install and Relaunch, before the method below.
+    /// A second guard: `ShowSafeUserDriver` should already have held it.
     func updaterShouldRelaunchApplication(_ updater: SPUUpdater) -> Bool {
-        UpdateRules.restart(capturing: model?.isCapturing ?? true, alreadyHeld: heldForQuit) != .refuse
-    }
-
-    /// Sparkle asks this once per update. The handler is dropped on purpose:
-    /// the installer is already waiting for Wilco to quit, and finishes then.
-    func updater(
-        _ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
-        untilInvokingBlock installHandler: @escaping () -> Void
-    ) -> Bool {
-        guard UpdateRules.restart(capturing: model?.isCapturing ?? true, alreadyHeld: heldForQuit) == .whenQuitting
-        else { return false }
-        heldForQuit = true
-        model?.lastMessage = "Wilco is capturing, so it won't restart now. The update will be installed when you quit Wilco."
-        return true
+        !(model?.isCapturing ?? true)
     }
 }
 

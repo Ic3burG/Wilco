@@ -23,18 +23,4 @@ public enum UpdateRules {
     public static func mayAsk(openedBefore: Bool, capturing: Bool, startsCaptureOnLaunch: Bool) -> Bool {
         openedBefore && !capturing && !startsCaptureOnLaunch
     }
-
-    public enum Restart: Equatable, Sendable {
-        case now
-        /// Keep running; the update goes in when the operator quits.
-        case whenQuitting
-        /// The update is already waiting for a quit and capture is running.
-        case refuse
-    }
-
-    /// What to do when the operator clicks Install and Relaunch.
-    public static func restart(capturing: Bool, alreadyHeld: Bool) -> Restart {
-        guard capturing else { return .now }
-        return alreadyHeld ? .refuse : .whenQuitting
-    }
 }

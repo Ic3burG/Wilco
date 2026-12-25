@@ -84,7 +84,8 @@ release has no fixed address, because GitHub's "latest" skips pre-releases.
 8. **Info.plist keys:** six for Sparkle, pinned by a guardrail test.
 9. **Writes to disk:** Sparkle's preferences and its download cache.
 
-**What's left:** someone with the private key *and* the Developer ID
-certificate could ship an update. Losing the key is recoverable: Sparkle
+**What's left** (corrected 2026-12-25 after review): someone who can change
+the feed and has *either* the private key *or* the Developer ID certificate
+(after 20 days) could ship an update. Losing the key is recoverable: Sparkle
 accepts a new one in an update signed with the same Developer ID, after its
 20-day wait for a signed feed.

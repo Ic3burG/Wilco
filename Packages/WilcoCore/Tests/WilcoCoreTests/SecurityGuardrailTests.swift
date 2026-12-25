@@ -165,9 +165,34 @@ struct SecurityGuardrailTests {
         #expect(info["SUAllowsAutomaticUpdates"] as? Bool == false, "Nothing installs by itself.")
         #expect(info["SUEnableAutomaticChecks"] == nil, "Unset, so Sparkle asks before it ever checks.")
         #expect(info["SUEnableSystemProfiling"] == nil)
-        #expect(info["SUAllowsPackageUpdates"] as? Bool != true, "A .pkg runs scripts as root.")
+        #expect(info["SUAllowsPackageUpdates"] as? Bool == false, "A .pkg runs scripts as root, and Sparkle allows them unless told not to.")
         if let key = info["SUPublicEDKey"] as? String {
             #expect(Data(base64Encoded: key)?.count == 32, "An Ed25519 public key is 32 bytes.")
+        }
+    }
+
+    /// Sparkle's stock windows open, and its restart button works, during a
+    /// show. Each way in has to go through `ShowSafeUserDriver` and look at
+    /// whether Wilco is capturing (model §4.12).
+    @Test func updateWindowsStayOutOfAShow() throws {
+        func source(_ name: String) throws -> String {
+            try String(contentsOf: Self.root.appending(path: "Wilco/Updates/\(name).swift"), encoding: .utf8)
+        }
+        let updater = try source("Updater")
+        #expect(updater.contains("ShowSafeUserDriver("))
+        #expect(!updater.contains("SPUStandardUpdaterController"), "It brings Sparkle's stock windows back.")
+
+        let methods = try source("ShowSafeUserDriver").components(separatedBy: "override func ").dropFirst()
+        let guards = [
+            "showUpdateNotFoundWithError": "isCapturing()",
+            "showUpdaterError": "isCapturing()",
+            "showUpdateFound": "holding(reply)",
+            "showReady": "isCapturing()",
+            "showInstallingUpdate": "isCapturing()",
+        ]
+        for (name, check) in guards {
+            let method = methods.first { $0.hasPrefix(name + "(") }
+            #expect(method?.contains(check) == true, "\(name) must check for a running capture.")
         }
     }
 
