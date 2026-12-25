@@ -2854,7 +2854,7 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   new publishing step, which comes last.
 - The signing key is in the maintainer's login keychain (account `wilco`),
   backed up in the Passwords app. GitHub Pages serves the `gh-pages` branch,
-  which holds only the feed; there is no feed yet.
+  which holds only the feed.
 
 ### Testing
 
@@ -2866,16 +2866,33 @@ changing the clock during capture and pairing a viewer (2026-12-07).
   relaunch, install held during capture and done at quit, altered feed and
   altered download both refused.
 - **Not tested:** an update during a real capture (it was simulated), the
-  10-minute wait outside the package tests, and the live feed.
+  10-minute wait outside the package tests, and an update from a real release.
 - Security checklist: answered in the design (`docs/superpowers/specs`).
   `/security-review` was not run.
 - **Check `pmset -g assertions` for "Capturing comms" before building or opening
   windows.** Trial builds ran over a live capture on 24 December. No audio was
   dropped.
 
+### Release 0.5.0
+
+- **Published** [Wilco 0.5.0](https://github.com/Ic3burG/Wilco/releases/tag/v0.5.0)
+  as a pre-release, built from `d233010` (version 0.5.0, build 8). It has the
+  updater, WhisperKit 1.2.0 and show names in the session list. It is the last
+  version people install by hand.
+- **Checks.** The app and image are signed, notarized and stapled, and the
+  download has the SHA-256 of the one built
+  (`2330b1d510b9cf14a24d38c182a87f37f65779d9efe1c7d477844073f0344b09`). It opens
+  and closes cleanly here. The package tests and builds passed on this Mac;
+  GitHub had no free Mac to run them. The sanitizers were not run for it.
+- **The feed is live.** 0.5.0 read it from GitHub, accepted the signature and
+  said it is up to date.
+- The disk image's window came out the wrong size on the first run again;
+  running the script again worked.
+- The 0.4.4 release page is deleted; its tag stays.
+
 ### Next steps / where we left off
 
-- Release this version. It is the last one people install by hand.
-- The first real test is the release after it: the app should offer it.
+- Install 0.5.0 by hand. The first real test of an update is the release after
+  it: the app should offer it.
 - Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
   the session list's show names; then fix-ups and Check Clips.
