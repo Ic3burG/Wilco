@@ -23,6 +23,7 @@ final class ShowSafeUserDriver: SPUStandardUserDriver {
     var onNotice: (Notice) -> Void = { _ in }
 
     private var cancelDownload: (() -> Void)?
+    private var downloadStopped = false
 
     // MARK: Results
 
@@ -52,8 +53,10 @@ final class ShowSafeUserDriver: SPUStandardUserDriver {
 
     override func showDownloadInitiated(cancellation: @escaping () -> Void) {
         cancelDownload = cancellation
-        super.showDownloadInitiated(cancellation: cancellation)
+        downloadStopped = false
         stopDownloadIfCapturing()
+        guard !downloadStopped else { return }
+        super.showDownloadInitiated(cancellation: cancellation)
     }
 
     override func showDownloadDidReceiveData(ofLength length: UInt64) {
@@ -63,6 +66,9 @@ final class ShowSafeUserDriver: SPUStandardUserDriver {
 
     override func showDownloadDidStartExtractingUpdate() {
         cancelDownload = nil
+        // Can still arrive if the download ended just as it was stopped. The
+        // window it opens would have nothing to close it.
+        guard !downloadStopped else { return }
         super.showDownloadDidStartExtractingUpdate()
     }
 
@@ -75,6 +81,7 @@ final class ShowSafeUserDriver: SPUStandardUserDriver {
     func stopDownloadIfCapturing() {
         guard isCapturing(), let cancel = cancelDownload else { return }
         cancelDownload = nil
+        downloadStopped = true
         onNotice(.downloadStopped)
         cancel()
     }

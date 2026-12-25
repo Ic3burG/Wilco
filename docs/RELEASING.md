@@ -171,6 +171,9 @@ R=~/wilco-release-<version> && mkdir -p $R
    git -C $R/pages push origin HEAD:gh-pages &&
    git worktree remove $R/pages
    ```
+   To try again after a failure, first run
+   `git worktree remove --force $R/pages` if that folder exists.
+
    After a minute or two, check what GitHub serves is the same file, then
    choose **Check for Updates…** in the previous version:
    ```
