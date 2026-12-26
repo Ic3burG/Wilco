@@ -2999,3 +2999,19 @@ Neither found a way to install a fake update through GitHub alone.
 - Find out why the disk image's first run gets the window size wrong.
 - Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
   the session list's show names; then fix-ups and Check Clips.
+
+## 2026-12-26: older releases are deleted without asking
+
+### Tooling
+
+- **Standing rule:** each release keeps the newest two release pages and deletes
+  older ones without asking; git tags stay. `docs/RELEASING.md` step 8 now says
+  so, and says to check first that the new release is published, its download
+  matches and the feed is live.
+- Only 0.5.2 and 0.5.1 are left, so nothing needs deleting now. No guide needed
+  a change.
+
+### Next steps / where we left off
+
+- Unchanged from the 0.5.2 entry above. First: **update a real 0.5.1 to 0.5.2**
+  with Check for Updates…, while not capturing.
