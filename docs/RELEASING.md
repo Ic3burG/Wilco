@@ -186,8 +186,10 @@ R=~/wilco-release-<version> && mkdir -p $R
 8. Tidy up older releases: keep the new one and the one before it, in case
    the new one fails on a show. Delete the others' release pages and
    downloads but **keep their git tags**, so the code can still be found:
-   `gh release delete v<version>` (never with `--cleanup-tag`). A deleted
-   page can't be restored, so confirm with the maintainer first.
+   `gh release delete v<version>` (never with `--cleanup-tag`). This is
+   a standing rule (2026-12-26): do it with every release, without asking.
+   A deleted page can't be restored, so first check that the new release is
+   published, its download matches and the feed is live.
 
 ## Which macOS versions
 
