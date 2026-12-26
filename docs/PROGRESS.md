@@ -2990,11 +2990,11 @@ Neither found a way to install a fake update through GitHub alone.
 - **The feed offers it** to 0.5.0 and 0.5.1.
 - The disk image's window came out 920x436 instead of 660x452 on the first run
   again; the second run worked.
+- The 0.5.0 release page is deleted; its tag stays.
 
 ### Next steps / where we left off
 
 - **Update a real 0.5.1 to 0.5.2** with Check for Updates…, while not capturing.
-- Delete the 0.5.0 release page if the maintainer agrees; its tag stays.
 - Try Save As New… from the quit prompt with a show that is Not Saved.
 - Find out why the disk image's first run gets the window size wrong.
 - Still open: a short capture with WhisperKit 1.2.0, including "go" on its own;
