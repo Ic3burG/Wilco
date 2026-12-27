@@ -268,6 +268,113 @@ struct FixUpSuggestionTests {
         #expect(!KeywordMatcher.stalledPatterns.contains(slow))
     }
 
+    // MARK: The open show, which may have changed since the session
+
+    /// The pair a review offers from the session's own copy of the show.
+    private func offered() throws -> FixUp { try #require(offers(times(3, wrong)).first).fixUp }
+
+    @Test func anOfferIsAllowedWhenTheOpenShowStillAgrees() async throws {
+        let fixUp = try offered()
+        #expect(show.obstacle(toAdding: fixUp) == nil)
+        var open = show
+        open.rules = [AutomationRule(name: "A", phrases: ["Tea Time go"]), AutomationRule(name: "B", isEnabled: false, phrases: ["T Time"])]
+        open.globalVocabulary = [" tea  time "]
+        #expect(open.obstacle(toAdding: fixUp) == nil)
+        // Known only through a rule some channel listens for.
+        open.globalVocabulary = []
+        open.rules[0].phrases = ["Tea Time"]
+        #expect(open.obstacle(toAdding: fixUp) == nil)
+        // The same pair turned off can be turned back on.
+        open.fixUps = [FixUp(find: "t-time", replacement: "Tea Time", isEnabled: false)]
+        #expect(open.obstacle(toAdding: fixUp) == nil)
+    }
+
+    @Test func anOfferIsRefusedWhenItWouldSilenceTheOpenShow() throws {
+        let fixUp = try offered()
+        for phrase in ["T Time", "T Time go", "TTime"] {
+            var open = show
+            open.rules = [AutomationRule(name: "A", phrases: [phrase])]
+            #expect(open.obstacle(toAdding: fixUp) == .silences(phrase))
+            open.rules = []
+            open.highlights = [HighlightRule(name: "A", phrases: [phrase])]
+            #expect(open.obstacle(toAdding: fixUp) == .silences(phrase))
+        }
+        var open = show
+        open.rules = [AutomationRule(name: "A", phrases: [#"\bT\s+Time"#], matchMode: .regularExpression)]
+        #expect(open.obstacle(toAdding: fixUp) == .silences(#"\bT\s+Time"#))
+    }
+
+    @Test func anOfferIsRefusedWhenAPatternCannotBeChecked() {
+        let slow = "(.|..|...)+!\(UUID().uuidString)"
+        let fixUp = FixUp(find: "Tea" + String(repeating: "e", count: 35), replacement: "Tea Time")
+        var open = show
+        open.rules = [AutomationRule(name: "A", phrases: [slow], matchMode: .regularExpression)]
+        #expect(open.obstacle(toAdding: fixUp, patternTimeLimit: 0) == .cannotCheck)
+        #expect(!KeywordMatcher.stalledPatterns.contains(slow))
+    }
+
+    @Test func anOfferIsRefusedWhenTheOpenShowForgotTheName() throws {
+        var open = show
+        open.globalVocabulary = ["Marlon"]
+        #expect(try open.obstacle(toAdding: offered()) == .nameNotKnown("Tea Time"))
+        // A rule no channel of the show listens for doesn't teach it.
+        open.rules = [AutomationRule(name: "A", phrases: ["Tea Time"], channelIDs: [UUID()])]
+        #expect(try open.obstacle(toAdding: offered()) == .nameNotKnown("Tea Time"))
+    }
+
+    @Test func anOfferIsRefusedWhenTheOpenShowUsesTheWrongForm() throws {
+        var open = show
+        open.globalVocabulary.append("t time")
+        #expect(try open.obstacle(toAdding: offered()) == .formIsUsed("T Time"))
+        open = show
+        open.channels.append(ChannelConfig(name: "T Time"))
+        #expect(try open.obstacle(toAdding: offered()) == .formIsUsed("T Time"))
+    }
+
+    @Test func anOfferIsRefusedWhenTheListHasNoRoom() throws {
+        let fixUp = try offered()
+        var open = show
+        let other = FixUp(find: "t-time", replacement: "Tee Time")
+        open.fixUps = [other]
+        #expect(open.obstacle(toAdding: fixUp) == .refused(.taken(by: other)))
+        open.fixUps = (0..<FixUp.maximumCount).map { FixUp(find: "Wrong \($0)", replacement: "Right \($0)") }
+        #expect(open.obstacle(toAdding: fixUp) == .refused(.full))
+    }
+
+    /// An answer worked out before the show changed must not be used after.
+    @Test func aCheckIsOnlyGoodForTheShowItRead() async throws {
+        let fixUp = try offered()
+        let check = await show.checkAdding(fixUp)
+        #expect(check.allows(fixUp, in: show))
+        #expect(!check.allows(FixUp(find: "Curby", replacement: "Kirby"), in: show))
+        var renamed = show
+        renamed.name = "Other"
+        #expect(check.allows(fixUp, in: renamed))
+        let changes: [(inout ShowDocument) -> Void] = [
+            { $0.rules = [AutomationRule(name: "A", phrases: ["lasers"])] },
+            { $0.highlights = [HighlightRule(name: "A", phrases: ["lasers"])] },
+            { $0.globalVocabulary = [] },
+            { $0.fixUps = [FixUp(find: "a", replacement: "b")] },
+            { $0.channels.append(ChannelConfig(name: "LX")) },
+            { $0.groups.append(ChannelGroup(name: "LX", symbol: "circle")) },
+        ]
+        for change in changes {
+            var changed = show
+            change(&changed)
+            #expect(!check.allows(fixUp, in: changed))
+        }
+        var silenced = show
+        silenced.rules = [AutomationRule(name: "A", phrases: ["T Time"])]
+        #expect(await !silenced.checkAdding(fixUp).allows(fixUp, in: silenced))
+    }
+
+    @Test func everyObstacleSaysWhy() {
+        for obstacle in [FixUpObstacle.refused(.full), .silences("T Time"), .cannotCheck, .nameNotKnown("Tea Time"), .formIsUsed("T Time")] {
+            #expect(obstacle.message.contains("Settings › Speech"))
+        }
+        #expect(FixUpObstacle.silences(String(repeating: "a", count: 10_000)).message.count < 250)
+    }
+
     /// "standby T" isn't in "T Time", but this session has a line where it
     /// matched and no longer would.
     @Test func notOfferedWhenALineWouldStopFiringARule() {

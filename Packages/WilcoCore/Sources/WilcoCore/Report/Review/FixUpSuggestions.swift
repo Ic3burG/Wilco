@@ -63,8 +63,7 @@ public enum FixUpSuggestions {
         let listeners = show.listeners
         let firstWords = Set(candidates.compactMap(\.words.first))
         // Texts a fix-up must leave alone: the show's names, and what its rules listen for.
-        let kept = withFirstWord(firstWords, in: show.globalVocabulary + show.channels.map(\.name) + show.groups.map(\.name)
-            + listeners.flatMap(\.matcher.phrases)) { $0 }
+        let kept = withFirstWord(firstWords, in: show.textsInUse(listeners)) { $0 }
         let lines = withFirstWord(firstWords, in: segments.filter(\.isFinal), text: \.engineText)
 
         var offered: [FixUpSuggestion] = []
@@ -301,6 +300,12 @@ extension ShowDocument {
         }
     }
 
+    /// What a fix-up must leave alone: the vocabulary, the names of channels
+    /// and groups, and what rules and highlights listen for.
+    fileprivate func textsInUse(_ listeners: [Listener]) -> [String] {
+        globalVocabulary + channels.map(\.name) + groups.map(\.name) + listeners.flatMap(\.matcher.phrases)
+    }
+
     fileprivate var listeners: [Listener] {
         rules.filter(\.isEnabled).map { Listener(matcher: .init($0.phrases, mode: $0.matchMode), channelIDs: $0.channelIDs) }
             + highlights.filter(\.isEnabled).map { Listener(matcher: .init($0.phrases, mode: $0.matchMode), channelIDs: $0.channelIDs) }
@@ -347,5 +352,102 @@ extension ShowDocument {
                 .map(\.element)
         }
         .filter { seen.insert($0).inserted }
+    }
+}
+
+// MARK: The open show
+
+/// Why a fix-up the Review offers shouldn't go into the open show with one
+/// click. It can still be added by hand, where Settings warns.
+public enum FixUpObstacle: Equatable, Sendable {
+    case refused(FixUp.Refusal)
+    /// A rule or highlight that is on listens for this phrase.
+    case silences(String)
+    /// A pattern took too long, so it may be silenced.
+    case cannotCheck
+    /// The vocabulary doesn't have the name.
+    case nameNotKnown(String)
+    /// The vocabulary, or a channel or group name, has the wrong form.
+    case formIsUsed(String)
+
+    public var message: String {
+        switch self {
+        case .refused(let refusal):
+            (refusal.message ?? "This fix-up can’t be added.") + " See Settings › Speech."
+        case .silences(let phrase):
+            "A rule or highlight in the open show listens for \(FixUp.quoted(phrase)) and wouldn’t hear it any more." + Self.byHand
+        case .cannotCheck:
+            "A rule or highlight in the open show took too long to check, so this might stop it." + Self.byHand
+        case .nameNotKnown(let name):
+            "\(FixUp.quoted(name)) isn’t in the open show’s vocabulary." + Self.byHand
+        case .formIsUsed(let form):
+            "The open show uses \(FixUp.quoted(form)) in its vocabulary or names." + Self.byHand
+        }
+    }
+
+    private static let byHand = " You can still add it in Settings › Speech."
+}
+
+/// The parts of a show that decide whether a fix-up can be offered.
+public struct FixUpContext: Equatable, Sendable {
+    private let rules: [AutomationRule]
+    private let highlights: [HighlightRule]
+    private let vocabulary: [String]
+    private let fixUps: [FixUp]
+    private let channels: [UUID]
+    private let names: [String]
+
+    public init(_ show: ShowDocument) {
+        rules = show.rules
+        highlights = show.highlights
+        vocabulary = show.globalVocabulary
+        fixUps = show.fixUps
+        channels = show.channels.map(\.id)
+        names = show.channels.map(\.name) + show.groups.map(\.name)
+    }
+}
+
+/// Whether a show can take a fix-up, and which state of the show that is for.
+public struct FixUpCheck: Sendable {
+    let fixUp: FixUp
+    let context: FixUpContext
+    public let obstacle: FixUpObstacle?
+
+    /// Whether this is about this fix-up and the show as it is now.
+    public func isCurrent(for fixUp: FixUp, in show: ShowDocument) -> Bool {
+        self.fixUp == fixUp && context == FixUpContext(show)
+    }
+
+    public func allows(_ fixUp: FixUp, in show: ShowDocument) -> Bool {
+        obstacle == nil && isCurrent(for: fixUp, in: show)
+    }
+}
+
+extension ShowDocument {
+    /// ``obstacle(toAdding:patternTimeLimit:)`` off the main thread, since
+    /// many rules take a while.
+    @concurrent public func checkAdding(_ fixUp: FixUp) async -> FixUpCheck {
+        FixUpCheck(fixUp: fixUp, context: FixUpContext(self), obstacle: obstacle(toAdding: fixUp))
+    }
+
+    /// Why this show shouldn't take a fix-up offered for a session, or `nil`
+    /// when it can. An offer is judged by the show saved with the session, and
+    /// this one may have changed since.
+    func obstacle(toAdding fixUp: FixUp, patternTimeLimit: Double = KeywordMatcher.regexTimeLimit) -> FixUpObstacle? {
+        guard canApply(.addFixUp(fixUp)) else {
+            return .refused(FixUp.refusal(find: fixUp.find, replacement: fixUp.replacement, in: fixUps) ?? .full)
+        }
+        var fixUp = fixUp
+        fixUp.isEnabled = true
+        let listeners = listeners
+        var patterns = KeywordMatcher.PatternCheck(timeLimit: patternTimeLimit)
+        if let phrase = Self.phrasesSilenced(by: fixUp, among: listeners, patterns: &patterns).first { return .silences(phrase) }
+        if patterns.hasUnknown { return .cannotCheck }
+        // Tidied as the offer's own text was.
+        func tidy(_ term: String) -> String { (FixUp.cleaned(term) ?? term).lowercased() }
+        let name = tidy(fixUp.replacement)
+        guard vocabularyOfAllChannels.contains(where: { tidy($0) == name }) else { return .nameNotKnown(fixUp.replacement) }
+        let matcher = FixUpText.Matcher([fixUp])
+        return textsInUse(listeners).contains(where: matcher.changes) ? .formIsUsed(fixUp.find) : nil
     }
 }

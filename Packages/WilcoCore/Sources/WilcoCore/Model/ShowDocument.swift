@@ -131,9 +131,7 @@ public struct ShowDocument: Codable, Equatable, Sendable {
         highlights = try c.decodeIfPresent([HighlightRule].self, forKey: .highlights) ?? d.highlights
         destinations = try c.decodeIfPresent([OSCDestination].self, forKey: .destinations) ?? d.destinations
         globalVocabulary = try c.decodeIfPresent([String].self, forKey: .globalVocabulary) ?? d.globalVocabulary
-        // One at a time, so a fix-up this build can't read is skipped, and a
-        // value that isn't a list counts as none, rather than failing the show.
-        fixUps = (try? c.decodeIfPresent([LossyFixUp].self, forKey: .fixUps))?.compactMap(\.fixUp) ?? d.fixUps
+        fixUps = Self.fixUps(in: c)
         whisperModel = try c.decodeIfPresent(String.self, forKey: .whisperModel) ?? d.whisperModel
         // An engine this build does not know falls back to the platform default.
         defaultEngine = try c.decodeIfPresent(String.self, forKey: .defaultEngine).flatMap(SpeechEngine.init(rawValue:))
@@ -153,6 +151,23 @@ public struct ShowDocument: Codable, Equatable, Sendable {
             .flatMap { $0.vocabulary ?? [] } ?? []
         globalVocabulary = Self.adding(channelTerms, to: globalVocabulary)
         repair()
+    }
+
+    /// One at a time, so a fix-up this build can't read is skipped, and a
+    /// value that isn't a list counts as none, rather than failing the show.
+    /// Stops at a fixed number of entries, read or skipped.
+    private static func fixUps(in container: KeyedDecodingContainer<CodingKeys>) -> [FixUp] {
+        guard var list = try? container.nestedUnkeyedContainer(forKey: .fixUps) else { return [] }
+        var found: [FixUp] = []
+        for _ in 0..<FixUp.maximumRead where !list.isAtEnd {
+            if let entry = try? list.decode(LossyFixUp.self) {
+                if let fixUp = entry.fixUp { found.append(fixUp) }
+            } else {
+                // A failed read stays where it is, so step over the entry.
+                _ = try? list.superDecoder()
+            }
+        }
+        return found
     }
 
     private struct LossyFixUp: Decodable {

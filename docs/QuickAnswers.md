@@ -59,7 +59,8 @@ More: [Settings: Speech](UserGuide.md#settings-speech)
 2. Between calls, add names to **Vocabulary** in Settings › **Speech**. This
    can cut the line being spoken.
 3. Is a fix-up changing the wrong thing? Turn it off in Settings › **Speech**.
-   This is safe during a show.
+   This doesn't interrupt transcription, but rules stop hearing the corrected
+   name.
 
 More: [Review](UserGuide.md#review)
 

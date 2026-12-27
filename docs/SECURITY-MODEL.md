@@ -354,3 +354,4 @@ it) and `/security-review` on the change.
 | 2026-12-25 | Updates: where Wilco can't write to its own folder, a download ending mid-show could ask for a password and hold up cues until answered | Capture stops a download, and Install is refused while capturing |
 | 2026-12-25 | Releases: the feed step signed the image downloaded from GitHub, and picked Sparkle's tools by tag | Signs the local image after comparing; tools matched by commit |
 | 2026-12-26 | Fix-ups in a show file weren't cleaned or limited, so a crafted one could hold any number of any length, checked against every final line | `FileRepair` cleans them, drops damaged ones and any over 80 characters, and keeps at most 200 |
+| 2026-12-26 | Every fix-up entry in a show file was read before the list was cut to 200, so an 18 MB file of empty ones froze the app on import (8.6 s) | Reading stops after 1,000 entries |

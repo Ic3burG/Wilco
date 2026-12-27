@@ -482,7 +482,11 @@ name cut in two by a split stays as heard on screen and in the file.
 **Limits.** 80 characters a side and 200 fix-ups a show. Two finds with the
 same words are the same find, and a show has one of each. As a show is read,
 texts are tidied to one line, and an entry that is damaged, blank, too long,
-repeated or past the limit is skipped; the show still opens.
+repeated or past the limit is skipped; the show still opens. Only the first
+1,000 entries in a file are looked at.
+
+**Older versions.** A Wilco from before fix-ups opens a show that has them, but
+saving the show there removes them.
 
 **What was heard is kept.** A line that was changed carries the original in
 `heard`. Clip accuracy and the misheard-name checks read it, so they go on
@@ -675,6 +679,21 @@ It is never offered when the wrong form:
   time or the live show has switched that pattern off;
 - already has a fix-up that is on or writes something else, or the list is full.
 
+The offer is judged by the show saved with the session, and the open show may
+have changed since. So the button also checks the open show, away from the main
+thread and again whenever its rules, highlights, vocabulary, names or fix-ups
+change (`ShowDocument.checkAdding`). It is disabled until that is known, and
+its tooltip gives the reason when, in the open show:
+
+- a rule or highlight that is on has a phrase the fix-up would silence, or a
+  regular expression that can't be checked;
+- no channel's vocabulary has the name;
+- the vocabulary, or a channel or group name, has the wrong form;
+- the find has a fix-up that writes something else, or the list is full.
+
+It can still be added by hand in Settings, which warns about silenced phrases.
+A pair the show has and that is on shows Done.
+
 At most 5 are offered, most clips first. The card says how many of this
 session's lines it would have changed, with up to two before and after. Nothing
 is added without a click. The wrong form isn't then suggested as a word for the
@@ -683,7 +702,9 @@ vocabulary.
 Known limits: looking for silenced rules is best effort. A regular expression
 that needs words around the wrong form can't be spotted, nor can a rule whose
 surrounding words don't come up in that session. While the wrong form is itself
-in the vocabulary, nothing is offered; remove it there first.
+in the vocabulary, nothing is offered; remove it there first. The session's show
+copy is saved again when capture stops, so a name added during the show can
+count clips from before it was added as wrong despite the vocabulary.
 
 A fix (`ShowFix`) names the channels, highlights or rules it changes and
 applies to the open show only when it has all of them; otherwise its

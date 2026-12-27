@@ -133,6 +133,24 @@ struct HostileInputTests {
         #expect(show.fixUps.map(\.isEnabled) == [true, false])
     }
 
+    /// A file can hold millions of entries, so reading stops at a fixed
+    /// number whatever they are.
+    @Test(arguments: ["{}", "null", "7", "[]", #"{"find":"kew","replacement":"cue"}"#])
+    func onlyTheFirstFixUpsAreRead(_ filler: String) throws {
+        let last = #"{"find":"lex","replacement":"LX"}"#
+        func finds(after count: Int) throws -> [String] {
+            let entries = Array(repeating: filler, count: count) + [last]
+            let json = #"{"name":"Many","fixUps":[\#(entries.joined(separator: ","))],"globalVocabulary":["LX"]}"#
+            let show = try WilcoJSON.decoder().decode(ShowDocument.self, from: Data(json.utf8))
+            #expect(show.globalVocabulary == ["LX"])
+            return show.fixUps.map(\.find)
+        }
+        let kept = filler.contains("kew") ? ["kew"] : []
+        #expect(try finds(after: FixUp.maximumRead - 1) == kept + ["lex"])
+        #expect(try finds(after: FixUp.maximumRead) == kept)
+        #expect(try finds(after: 50_000) == kept)
+    }
+
     @Test(arguments: [#""text""#, "7", "true", "null", #"{"find":"a","replacement":"b"}"#])
     func fixUpsThatAreNotAListAreEmpty(_ value: String) throws {
         let json = #"{"name":"Odd","fixUps":\#(value),"globalVocabulary":["LX"]}"#

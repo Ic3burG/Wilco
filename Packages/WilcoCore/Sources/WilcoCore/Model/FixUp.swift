@@ -7,6 +7,9 @@ public struct FixUp: Codable, Hashable, Identifiable, Sendable {
     public static let maximumLength = 80
     /// Most fix-ups one show keeps.
     public static let maximumCount = 200
+    /// Most entries read from a show file. The rest are never looked at, so a
+    /// file can't hold up opening with millions of them.
+    static let maximumRead = 1_000
 
     public var id: UUID
     public var find: String
@@ -104,11 +107,13 @@ extension FixUp {
     /// The warning for phrases a fix-up stops rules hearing, or `nil` for none.
     public static func silencedWarning(_ phrases: [String]) -> String? {
         guard !phrases.isEmpty else { return nil }
-        // Phrases come from the show, so can be any length.
-        var named = phrases.prefix(3).map { "“\($0.count > 40 ? $0.prefix(40) + "…" : $0[...])”" }
+        var named = phrases.prefix(3).map(quoted)
         if named.count == 1 { return "A rule or highlight listens for \(named[0]) and won’t hear it any more." }
         if phrases.count > named.count { named.append("\(phrases.count - named.count) more") }
         let list = named.dropLast().joined(separator: ", ") + " and " + named[named.count - 1]
         return "Rules or highlights listen for \(list) and won’t hear them any more."
     }
+
+    /// Phrases come from the show, so can be any length.
+    static func quoted(_ phrase: String) -> String { "“\(phrase.count > 40 ? phrase.prefix(40) + "…" : phrase[...])”" }
 }

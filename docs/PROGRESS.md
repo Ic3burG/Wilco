@@ -3037,8 +3037,10 @@ the app.
   form might mean something else or where it would silence a rule. At most 5.
 - **Imported fix-ups arrive turned off,** and the import message says how many.
   They change what rules hear.
-- A fix-up offer that can't be added now says why: that wrong form already has a
-  fix-up, or the list is full.
+- **The offer's button checks the open show too,** which may have changed since
+  the session. It is off, and says why, when the fix-up would stop a rule or
+  highlight there, a rule can't be checked, the name isn't in that show's
+  vocabulary, the wrong form is, or the list has no room for it.
 
 ### Fixes
 
@@ -3052,6 +3054,9 @@ the app.
   regular expressions with the live time limit, so on a busy Mac a good one
   could be switched off until restart. They now have their own search. When it
   runs out of time, Settings gives no warning and the Review makes no offer.
+- **A made-up show can't freeze the app with fix-ups.** Every entry was read
+  before the list was cut to 200. Reading now stops after 1,000: an 18 MB file
+  that took 16 seconds in a debug build takes 0.2, nearly all of it reading JSON.
 
 ### Docs
 
@@ -3061,7 +3066,11 @@ the app.
 
 ### Testing
 
-- 1,218 package tests and the app build pass on this Mac.
+- 1,227 package tests and the app build pass on this Mac.
+- **Sanitizers:** thread and address both clean on the 201 affected tests, before
+  the last two fixes (the open-show check and the 1,000 limit).
+- **Security review by hand,** from the §5 checklist in the security model, because
+  `/security-review` can't run in a worktree here.
 - **Seen in a trial copy:** the Settings list, in light mode. **Not tested:** dark
   mode and a real capture.
 - **Real sessions:** no fix-ups offered, at a limit of 2 clips or 3, on the three

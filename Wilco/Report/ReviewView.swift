@@ -147,8 +147,31 @@ private struct FixButton: View {
     let label: String
     let review: ShowReview
     @Bindable var model: ReportModel
+    /// For a fix-up: whether the open show can take it. Its rules may have
+    /// changed since the session.
+    @State private var check: FixUpCheck?
 
     var body: some View {
+        button
+            .task(id: CheckInput(fix, show: app.document)) {
+                guard case .addFixUp(let fixUp) = fix else { return }
+                let checked = await app.document.checkAdding(fixUp)
+                if !Task.isCancelled { check = checked }
+            }
+    }
+
+    /// What the check reads, so it runs again only when that changes.
+    private struct CheckInput: Equatable {
+        let fix: ShowFix
+        let context: FixUpContext?
+
+        init(_ fix: ShowFix, show: ShowDocument) {
+            self.fix = fix
+            if case .addFixUp = fix { context = FixUpContext(show) } else { context = nil }
+        }
+    }
+
+    @ViewBuilder private var button: some View {
         if app.document.isApplied(fix) && review.applies(to: app.document) {
             Label("Done", systemImage: "checkmark")
                 .font(.callout)
@@ -158,12 +181,14 @@ private struct FixButton: View {
             Button(label) {}
                 .disabled(true)
                 .help("Stop capture to apply fixes")
-        } else if !app.document.canApply(fix) || !review.applies(to: app.document) {
+        } else if let whyUnavailable {
             Button(label) {}
                 .disabled(true)
                 .help(whyUnavailable)
         } else {
             Button(label) {
+                // The show may have changed since this was drawn.
+                guard whyUnavailable == nil else { return }
                 app.document = app.document.applying(fix)
                 model.show = app.document
             }
@@ -171,12 +196,14 @@ private struct FixButton: View {
         }
     }
 
-    private var whyUnavailable: String {
-        if case .addFixUp(let fixUp) = fix, review.applies(to: app.document),
-           let reason = FixUp.refusal(find: fixUp.find, replacement: fixUp.replacement, in: app.document.fixUps)?.message {
-            return reason + " See Settings › Speech."
+    private var whyUnavailable: String? {
+        let otherShow = "Open the show this session was recorded with"
+        guard review.applies(to: app.document) else { return otherShow }
+        if case .addFixUp(let fixUp) = fix {
+            guard let check, check.isCurrent(for: fixUp, in: app.document) else { return "Checking the open show’s rules…" }
+            return check.obstacle?.message
         }
-        return "Open the show this session was recorded with"
+        return app.document.canApply(fix) ? nil : otherShow
     }
 }
 

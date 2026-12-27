@@ -180,6 +180,9 @@ public enum KeywordMatcher {
 
         init(timeLimit: Double = regexTimeLimit) { self.timeLimit = timeLimit }
 
+        /// Whether some pattern couldn't be told.
+        var hasUnknown: Bool { !unknown.isEmpty }
+
         /// `nil` when it can't be told: the pattern took too long, or the live
         /// show has switched it off.
         mutating func hears(_ pattern: String, in text: String) -> Bool? {

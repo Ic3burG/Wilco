@@ -545,8 +545,9 @@ updates by itself when they are done.
 With Learning on, Review can also offer a [fix-up](#settings-speech): a name
 that is in your vocabulary and was still misheard the same way in at least three
 checked clips. The card shows lines from this session before and after. Click
-**Write "…" instead** to add it. Nothing is added unless you click. Check your
-rules afterwards, because they hear the corrected line.
+**Write "…" instead** to add it. Nothing is added unless you click. If the button
+is off, point at it to see why: for example, a rule in the open show listens for
+the wrong words. Check your rules afterwards, because they hear the corrected line.
 
 **This show over time** compares the session with up to four earlier ones.
 
