@@ -259,6 +259,10 @@ struct ClipCheckTests {
             #expect(await reason(answer, folder) == unreadable)
             #expect(try Data(contentsOf: file) == Data(damaged.utf8))
         }
+        for newer in [#"{"version":2,"answers":[]}"#, #"{"version":2,"answers":[{"clip":"nope"}]}"#, #"{"version":2,"people":{}}"#] {
+            try Data(newer.utf8).write(to: folder.appendingPathComponent("answers.json"))
+            #expect(await reason(answer, folder) == "a newer Wilco saved this session's answers, and saving here could lose some.")
+        }
         try FileManager.default.removeItem(at: folder)
         #expect(await reason(answer, folder) == "this session's clips have been deleted.")
         #expect(!FileManager.default.fileExists(atPath: folder.path))

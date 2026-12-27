@@ -174,9 +174,9 @@ public enum ClipsFolder {
     }
 
     /// Adds one answer to the file. Throws, changing nothing, when the text
-    /// can't be used, any of the file can't be read, a newer Wilco wrote it or the folder is gone: a
-    /// person's answers can't be worked out again, and a deleted session's
-    /// folder must not come back.
+    /// can't be used, any of the file can't be read, a newer Wilco wrote it or
+    /// the folder is gone: a person's answers can't be worked out again, and a
+    /// deleted session's folder must not come back.
     ///
     /// Reads the file and writes it back without a lock, so a session needs
     /// one writer at a time.
@@ -185,7 +185,9 @@ public enum ClipsFolder {
         var answers = try loadAnswers(in: folder)
         answers.set(answer)
         // One past the limit would be saved but never read.
-        guard !answers.isPartial, answers.answers.count <= ClipAnswers.maximumRead else { throw ClipAnswers.NotAllRead() }
+        guard !answers.isPartial, answers.answers.count <= ClipAnswers.maximumRead else {
+            throw ClipAnswers.NotAllRead(isNewer: answers.isNewer)
+        }
         try writeFile(answers, named: answersName, in: folder)
     }
 

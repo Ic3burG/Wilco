@@ -51,6 +51,9 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
     /// of being equal. Repeats of a clip don't count.
     private(set) var isPartial = false
 
+    /// Whether a newer Wilco wrote the file.
+    var isNewer: Bool { version > Self.currentVersion }
+
     private enum CodingKeys: String, CodingKey { case version, answers }
 
     public static func == (a: ClipAnswers, b: ClipAnswers) -> Bool {
@@ -64,8 +67,15 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
-        isPartial = version > Self.currentVersion
-        var list = try container.nestedUnkeyedContainer(forKey: .answers)
+        isPartial = isNewer
+        var list: any UnkeyedDecodingContainer
+        do {
+            list = try container.nestedUnkeyedContainer(forKey: .answers)
+        } catch {
+            // A newer Wilco may keep its answers some other way.
+            if isNewer { return }
+            throw error
+        }
         for _ in 0..<Self.maximumRead where !list.isAtEnd {
             if let answer = try? list.decode(ClipAnswer.self) {
                 if let tidy = try? answer.tidied() { set(tidy) } else { isPartial = true }
@@ -78,9 +88,11 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
         if !list.isAtEnd { isPartial = true }
     }
 
-    /// The file holds entries this build can't read or has no room for, so
-    /// writing it back would lose some.
-    public struct NotAllRead: Error {}
+    /// The file holds entries this build can't read or has no room for, or a
+    /// newer Wilco wrote it, so writing it back would lose some.
+    public struct NotAllRead: Error {
+        var isNewer = false
+    }
 
     /// Adds an answer, in place of any earlier one for the same clip.
     public mutating func set(_ answer: ClipAnswer) {

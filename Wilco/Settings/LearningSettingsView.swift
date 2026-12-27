@@ -11,6 +11,7 @@ struct LearningSettingsView: View {
     @State private var size: Int64 = 0
     @State private var confirmingDelete = false
     @State private var deleteFailed = false
+    @State private var deleteRefused = false
     @State private var ultraSize: Int64?
     @State private var appleStatus: SpeechAssetStatus?
     @State private var whisperLargeSize: Int64?
@@ -54,7 +55,13 @@ struct LearningSettingsView: View {
         .confirmationDialog("Delete all clips?", isPresented: $confirmingDelete) {
             Button("Delete All Clips", role: .destructive) {
                 Task {
-                    do { try await model.learning.deleteAllClips() } catch { deleteFailed = true }
+                    do {
+                        try await model.learning.deleteAllClips()
+                    } catch is LearningController.CaptureIsRunning {
+                        deleteRefused = true
+                    } catch {
+                        deleteFailed = true
+                    }
                     refreshSize()
                 }
             }
@@ -63,6 +70,9 @@ struct LearningSettingsView: View {
             Text("Labels made from them, and your answers in Check Clips, go too.")
         }
         .alert("Some clips couldn't be deleted", isPresented: $deleteFailed) {
+            Button("OK") {}
+        }
+        .alert("Stop capture to delete clips", isPresented: $deleteRefused) {
             Button("OK") {}
         }
     }

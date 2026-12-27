@@ -306,7 +306,8 @@ reads the labels again. No badge and no notification.
 Learning, with the size used) removes every `.clips` folder, labels and answers included,
 and leaves transcripts and diagnostics. A folder that can't be deleted doesn't
 stop the rest; an alert says some couldn't be. Labelling can't start until it is
-done, and an open Review reads its clips again. Wilco has no in-app session delete; one
+done, and an open Review reads its clips again. It is refused while capturing,
+even if capture started after the question was asked. Wilco has no in-app session delete; one
 would have to remove the `.clips` folder too.
 
 `.wilco` is also a document type (`ShowFile: FileDocument`) for
@@ -804,8 +805,9 @@ answers can still be saved. Moving to another clip or closing also stops it.
 
 *Failures.* "This clip can't be played." shows beside **Play**. "Couldn't save:"
 and the reason shows above the buttons, and the sheet stays on that clip. The
-reasons are that the clips were deleted, that earlier answers can't be read, or
-the system's own. **Done** is off while saving. If the window closes or the
+reasons are that the clips were deleted, that earlier answers can't be read,
+that a newer Wilco saved them, or the system's own. Unsaved typing gets the focus
+back, so the next Escape can't lose it. **Done** is off while saving. If the window closes or the
 session changes during a save that then fails, the main window's alert says
 "Check Clips couldn't save your last answer:" and why.
 

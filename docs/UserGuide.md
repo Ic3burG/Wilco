@@ -583,7 +583,7 @@ so that there are clips.
 | Space | Play or stop, unless you are typing or have moved to a button or the list |
 | ⌘P | Play or stop at any time |
 | Return | Save |
-| Escape | Done. If you have typed something and not saved it, the first press only leaves the box |
+| Escape | Done. While you are in the box with typing you haven't saved, the first press only leaves the box |
 
 Your answer beats the models', and Review's names, fix-ups and accuracy count it
 straight away. It changes nothing in your show. Answers stay on this Mac with the

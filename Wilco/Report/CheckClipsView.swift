@@ -192,6 +192,9 @@ struct CheckClipsView: View {
                 .lineLimit(1...6)
                 .focused($focus, equals: .field)
                 .onSubmit { save(check.answer()) }
+                // Escape in the field becomes a cancel that the sheet would
+                // close on, and never reaches the button below.
+                .onExitCommand(perform: escape)
             Text("Write what was said. Keep capitals on names.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -224,7 +227,8 @@ struct CheckClipsView: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .disabled(isSaving)
-                    // Escape isn't quite Done, so it has a button of its own.
+                    // Escape outside the field. It isn't quite Done, so it
+                    // has a button of its own.
                     .background {
                         Button("Leave", action: escape)
                             .keyboardShortcut(.cancelAction)
@@ -246,6 +250,7 @@ struct CheckClipsView: View {
     /// The first Escape while typing only leaves the field, so a stray press
     /// can't lose what was typed.
     private func escape() {
+        guard !isSaving else { return }
         if focus == .field, check.hasUnsavedTyping {
             focus = .clip
         } else {
@@ -262,11 +267,12 @@ struct CheckClipsView: View {
         Task {
             do {
                 try await model.record(answer, for: checking.transcript)
+                isSaving = false
                 move { check.saved(answer) }
             } catch {
+                isSaving = false
                 failed(error.localizedDescription)
             }
-            isSaving = false
         }
     }
 
@@ -278,6 +284,9 @@ struct CheckClipsView: View {
         }
         let message = "Couldn't save: \(reason)"
         problem = message
+        // Saving turned the field off, which took the focus. Escape looks
+        // after typing only from there.
+        focus = check.hasUnsavedTyping ? .field : .clip
         AccessibilityNotification.Announcement(message).post()
     }
 

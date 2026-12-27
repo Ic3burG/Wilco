@@ -136,8 +136,10 @@ final class LearningController {
     }
 
     /// Deletes every clip. Labelling stops first: it saves what it has as it
-    /// stops, which would put a deleted session's words back.
+    /// stops, which would put a deleted session's words back. Refuses while
+    /// capturing, which may have started since the question was asked.
     func deleteAllClips() async throws {
+        guard !isCapturing() else { throw CaptureIsRunning() }
         isDeleting = true
         defer {
             isDeleting = false
@@ -148,8 +150,11 @@ final class LearningController {
             task.cancel()
             await task.value
         }
+        guard !isCapturing() else { throw CaptureIsRunning() }
         try await ClipAnswerWriter.shared.deleteAll(in: DataLocations.transcripts)
     }
+
+    struct CaptureIsRunning: Error {}
 
     /// Reads the clips folders again: clips were deleted, or a capture added some.
     func refresh() {

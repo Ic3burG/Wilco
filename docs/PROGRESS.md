@@ -3133,8 +3133,11 @@ still waiting for the user's trial. Tested, not yet verified in the app.
   - Deleting takes its turn with saves, carries on past a folder it can't
     delete, and keeps labelling from starting meanwhile. An open Review reads its
     clips again afterwards.
-  - Answers saved by a newer Wilco are used but never written over.
-  - The first Escape after typing only leaves the box.
+  - Answers saved by a newer Wilco are used but never written over, and the
+    message says why.
+  - The first Escape after typing only leaves the box. A failed save puts you
+    back in it.
+  - Deleting is refused if capture started while the question was open.
   - Going back to a clip marked Not Speech says so.
   - The guardrail for playing sound also covers spoken text and direct output.
   - In the user guide, the advice for sharing a Mac with an older Wilco works:
@@ -3155,13 +3158,13 @@ still waiting for the user's trial. Tested, not yet verified in the app.
 - **Security review by hand,** from the §5 checklist in the security model,
   because `/security-review` can't run in a worktree here. No vulnerability found.
 - **Seen in a trial copy with made-up clips,** light and dark: the card, the
-  sheet, a 350-character line, picking, typing, Return, Back, Skip, Not Speech
-  and Escape.
+  sheet, a 350-character line, picking, typing, Return, Back, Skip, Not Speech,
+  Escape, "Answered: Not Speech" and "All done."
 - **Not tested in the app:** audible playback, Space and ⌘P, Tab through the
-  buttons, capture starting during a clip, and VoiceOver speaking. Nor were the
-  final review's fixes.
-- **Sanitizers:** thread and address both clean on 295 clip and Review tests, run
-  before this entry's docs and the final review's fixes.
+  buttons, capture starting during a clip, and VoiceOver speaking. Nor were
+  deleting clips, or the Review reading again after it.
+- **Sanitizers:** thread and address both clean on 300 clip and Review tests, the
+  delete change included.
 - **Real sessions,** numbers only: 16 of the 24 with clips had finished
   labelling, and 12 had something to check: 76 clips, about 1 to 5 minutes a
   session. Three reached the limit of 15. In one, a channel's name, which may be

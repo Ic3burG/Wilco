@@ -103,6 +103,8 @@ public actor ClipAnswerWriter {
         switch error {
         case is ClipAnswer.Unusable:
             "the text is blank or too long."
+        case let error as ClipAnswers.NotAllRead where error.isNewer:
+            "a newer Wilco saved this session's answers, and saving here could lose some."
         case is ClipAnswers.NotAllRead, is DecodingError:
             "some of this session's earlier answers can't be read, and saving would lose them."
         case _ where !FileManager.default.fileExists(atPath: folder.path):
