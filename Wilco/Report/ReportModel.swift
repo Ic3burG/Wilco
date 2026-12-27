@@ -51,13 +51,15 @@ final class ReportModel {
     /// tab first needs it.
     private(set) var history: [SessionSummary]?
     /// The selected session's lines and the show it was recorded with.
-    /// `showIsKnown` is false when the open show stood in for one nobody saved.
+    /// `showIsKnown` is false when the open show stood in for one nobody saved;
+    /// `showIsSessionCopy` is true only for the copy saved with the session.
     /// What the review is built from, kept until the selection changes.
     private struct ReviewInput {
         var url: URL
         var segments: [TranscriptSegment]
         var show: ShowDocument
         var showIsKnown: Bool
+        var showIsSessionCopy: Bool
         var diagnostics: SessionDiagnostics?
         var clips: SessionClips?
     }
@@ -271,7 +273,8 @@ final class ReportModel {
             .filter { $0.started < started }
         reviewTask = Task {
             let built = await Task.detached(priority: .userInitiated) {
-                ShowReview.make(segments: input.segments, show: input.show, history: earlier, showIsKnown: input.showIsKnown, diagnostics: input.diagnostics,
+                ShowReview.make(segments: input.segments, show: input.show, history: earlier, showIsKnown: input.showIsKnown,
+                                showIsSessionCopy: input.showIsSessionCopy, diagnostics: input.diagnostics,
                                   clips: input.clips)
             }.value
             // A review finished after the selection moved on belongs to another session.
@@ -295,12 +298,13 @@ final class ReportModel {
                 () -> Result<LoadedSession, Error> in
                 Result {
                     let segments = TranscriptFile.segments(in: try Data(contentsOf: url))
-                    let found = SessionShow.load(forTranscript: url)
-                        ?? SessionShow.bestMatch(for: segments, among: [show] + Self.savedShows())
+                    let copy = SessionShow.load(forTranscript: url)
+                    let found = copy ?? SessionShow.bestMatch(for: segments, among: [show] + Self.savedShows())
                     let recordedWith = found ?? show
                     let report = ShowReportBuilder.build(segments: segments, show: recordedWith, sourceName: url.lastPathComponent, generated: .now, transcript: url)
                     return LoadedSession(report: report, reviewInput: ReviewInput(
                         url: url, segments: segments, show: recordedWith, showIsKnown: found != nil,
+                        showIsSessionCopy: copy != nil,
                         diagnostics: SessionDiagnostics.load(forTranscript: url),
                         clips: SessionClips.load(forTranscript: url)))
                 }

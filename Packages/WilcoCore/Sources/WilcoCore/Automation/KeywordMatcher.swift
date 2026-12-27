@@ -10,9 +10,22 @@ import Synchronization
 public enum KeywordMatcher {
     /// The phrases that matched, or empty when the rule does not match.
     public static func matches(_ phrases: [String], in text: String, mode: KeywordMatchMode) -> [String] {
-        let prepared = Phrases(phrases, mode: mode)
-        guard !prepared.phrases.isEmpty else { return [] }
-        return prepared.matches(in: text, words: mode == .regularExpression ? [] : tokens(text))
+        let phrases = phrases.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !phrases.isEmpty else { return [] }
+        if mode == .regularExpression { return phrases.compactMap { firstMatch(of: $0, in: text) } }
+        let words = tokens(text)
+        // Each phrase is split only when it is reached.
+        return heard(phrases.count, mode: mode) {
+            contains(words, target: tokens(phrases[$0]).joined(), anchored: mode == .startsWith)
+        }
+        .map { phrases[$0] }
+    }
+
+    /// Which of a rule's phrases count as heard: every one that is, or with
+    /// `containsAll` all of them or none, stopping at the first that isn't.
+    static func heard(_ count: Int, mode: KeywordMatchMode, isHeard: (Int) -> Bool) -> [Int] {
+        if mode == .containsAll { return (0..<count).allSatisfy(isHeard) ? Array(0..<count) : [] }
+        return (0..<count).filter(isHeard)
     }
 
     /// A rule's phrases, split into words once for reading many lines.
@@ -31,14 +44,8 @@ public enum KeywordMatcher {
         /// The phrases that matched, or empty when the rule does not match.
         /// `words` is `text` through ``tokens(_:)``; patterns don't use it.
         func matches(in text: String, words: [String]) -> [String] {
-            switch mode {
-            case .regularExpression:
-                return phrases.compactMap { firstMatch(of: $0, in: text) }
-            case .containsAny, .startsWith:
-                return phrases.indices.filter { isHeard($0, in: text, words: words) }.map { phrases[$0] }
-            case .containsAll:
-                return phrases.indices.allSatisfy { isHeard($0, in: text, words: words) } ? phrases : []
-            }
+            if mode == .regularExpression { return phrases.compactMap { firstMatch(of: $0, in: text) } }
+            return KeywordMatcher.heard(phrases.count, mode: mode) { isHeard($0, in: text, words: words) }.map { phrases[$0] }
         }
 
         /// Whether one phrase, by itself, is in the text.

@@ -85,13 +85,15 @@ public struct ShowReview: Sendable {
     /// towards vocabulary suggestions. `showIsKnown` is false when `show` is
     /// only a stand-in (no copy beside the session and no saved show shares
     /// its channels): checks that judge the show itself are skipped.
+    /// `showIsSessionCopy` is false when `show` isn't the copy saved with the
+    /// session but one matched to it, which may have changed since.
     public static func make(segments: [TranscriptSegment], show: ShowDocument, history: [SessionSummary] = [],
-                            showIsKnown: Bool = true, diagnostics: SessionDiagnostics? = nil,
+                            showIsKnown: Bool = true, showIsSessionCopy: Bool = true, diagnostics: SessionDiagnostics? = nil,
                             clips: SessionClips? = nil) -> ShowReview {
         let stats = SessionStats.make(segments)
         var names = NameCounts.make(segments)
         for summary in history { names.add(summary.names) }
-        var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show, showIsKnown: showIsKnown) } ?? MisheardNames()
+        var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show, showIsSessionCopy: showIsSessionCopy) } ?? MisheardNames()
         // Only this session's own lines can be shown.
         let misheardLines = misheard.wrong.mapValues(\.lines)
         for summary in history { misheard.add(summary.misheard) }

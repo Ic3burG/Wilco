@@ -28,6 +28,25 @@ struct KeywordMatcherTests {
         #expect(KeywordMatcher.matches([#"q\s?\d+"#], in: "Standby lighting Q5.", mode: .regularExpression) == ["Q5"])
         #expect(KeywordMatcher.matches(["(unclosed"], in: "anything", mode: .regularExpression).isEmpty)
     }
+
+    /// This runs on every line heard, so a rule that can't match is left early.
+    @Test func containsAllStopsAtTheFirstPhraseNotHeard() {
+        var read: [Int] = []
+        let heard = KeywordMatcher.heard(5, mode: .containsAll) { read.append($0); return $0 != 1 }
+        #expect(heard.isEmpty)
+        #expect(read == [0, 1])
+        #expect(KeywordMatcher.heard(3, mode: .containsAll) { _ in true } == [0, 1, 2])
+        #expect(KeywordMatcher.heard(3, mode: .containsAny) { $0 != 1 } == [0, 2])
+    }
+
+    @Test func phrasesSplitOnceMatchTheSame() {
+        let lists = [["go"], ["standby", "lasers"], ["stand by", " ", "Q5"], ["!!", "go"], ["!!"], [""], ["T.Time", "it's"], [#"q\d"#, "("]]
+        let texts = ["", "Stand by lasers, go.", "Standby LASERS Q5", "T Time, its go", "Go!", "going", "it’s ttime"]
+        for mode in KeywordMatchMode.allCases { for list in lists { for text in texts {
+            #expect(KeywordMatcher.Phrases(list, mode: mode).matches(in: text, words: KeywordMatcher.tokens(text))
+                == KeywordMatcher.matches(list, in: text, mode: mode), "\(mode) \(list) \(text)")
+        } } }
+    }
 }
 
 @Suite("Regular expression safety")

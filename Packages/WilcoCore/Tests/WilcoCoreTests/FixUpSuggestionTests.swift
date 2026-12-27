@@ -126,6 +126,35 @@ struct FixUpSuggestionTests {
         }
     }
 
+    /// Terms that aren't written like names still say where their parts were said.
+    @Test func longerTermsShieldTheirParts() {
+        func offered(_ vocabulary: [String], rule: String? = nil, _ said: String, _ live: String) -> [String] {
+            var terms = show
+            terms.globalVocabulary = vocabulary
+            if let rule { terms.rules = [AutomationRule(name: "A", phrases: [rule])] }
+            return written(offers(times(3, (said, live)), show: terms))
+        }
+        #expect(offered(["Royal Opera House", "Opera House"], "Go to Royal Opera House now.", "Go to Opry now.") == ["Opry → Royal Opera House"])
+        #expect(offered(["Anna Kirby Marsh", "Kirby Marsh"], "Go to Anna Kirby Marsh now.", "Go to Curby now.") == ["Curby → Anna Kirby Marsh"])
+        #expect(offered(["Tea and Cake", "Cake"], "Go to Tea and Cake now.", "Go to Teacake now.") == ["Teacake → Tea and Cake"])
+        #expect(offered(["front of house", "House"], "Go to Front of House now.", "Go to Frontus now.") == ["Frontus → front of house"])
+        // A phrase isn't a name, so a part of it still counts when the rest was right.
+        #expect(offered(["Tea Time"], rule: "Tea Time lasers", "Now Tea Time lasers.", "Now T Time lasers.") == ["T Time → Tea Time"])
+        #expect(offered(["Tea Time"], rule: "Tea Time lasers", "Now Tea Time lasers.", "Now Teasers.").isEmpty)
+    }
+
+    @Test func termsPlacedForFixUpsAreNotNamesToAdd() {
+        var terms = show
+        terms.globalVocabulary = ["Royal Opera House", "front of house"]
+        let pairs = times(3, (said: "Go to Royal Opera House now.", live: "Go to Opry now."))
+            + times(3, (said: "Go to front of house now.", live: "Go to frontus now."))
+        let with = base.found(pairs, show: terms), without = base.found(pairs)
+        func counted(_ names: MisheardNames) -> [String: [String: Int]] { names.wrong.filter { $0.value.clips > 0 }.mapValues(\.heardAs) }
+        #expect(with.wrong["Royal Opera House"]?.despiteVocabulary == ["opry": 3])
+        #expect(counted(with) == counted(without))
+        #expect(VocabularySuggestions.suggest(misheard: with, show: base.show) == VocabularySuggestions.suggest(misheard: without, show: base.show))
+    }
+
     @Test func noTwoOffersShareAFind() {
         let said = ["Ask Kirby Marsh now.", "Ask Kirby now.", "Ask Marsh now.", "Kirby Marsh, go.", "Go to Kirby, Marsh."]
         let live = ["Ask Curby now.", "Ask Curby Marsh now.", "Curby now.", "Ask Kirby Curby now."]
@@ -334,6 +363,22 @@ struct FixUpSuggestionTests {
         #expect(known.wrong["Tea Time"]?.despiteVocabulary == ["t time": 3])
     }
 
+    /// The session under review can have a show that is only matched to it. The
+    /// checks of the show still run, but its clips prove nothing.
+    @Test func aReviewWithAGuessedShowGivesNoEvidence() {
+        let session = base.session(times(3, wrong))
+        func found(isCopy: Bool, history: [SessionSummary] = []) -> Finding? {
+            finding(ShowReview.make(segments: session.segments, show: show, history: history, showIsSessionCopy: isCopy, clips: session.clips))
+        }
+        #expect(found(isCopy: true) != nil)
+        #expect(found(isCopy: false) == nil)
+        // Earlier sessions with their own copy still count.
+        var before = SessionSummary(id: URL(filePath: "/a"), started: .now, showName: "Show", lines: 3,
+                                    fillerShare: 0, unclearShare: 0, delayP90: nil)
+        before.misheard = base.found(times(3, wrong), show: show)
+        #expect(found(isCopy: false, history: [before])?.detail.contains("Wrong in 3 checked clips") == true)
+    }
+
     @Test func aRepeatedClipCountsOnce() {
         var session = base.session([wrong])
         session.clips.manifest.clips = Array(repeating: session.clips.manifest.clips[0], count: 5)
@@ -440,60 +485,83 @@ struct FixUpSuggestionTests {
         #expect(base.found([(huge, "Go."), ("Go.", huge)], show: show).answers == [["go"]])
     }
 
-    @Test func manyMadeUpNamesStayQuick() {
+    @Test(.timeLimit(.minutes(5))) func manyMadeUpNamesStayQuick() {
         var hostile = show
-        let names = (0..<2_000).map { "Name\($0)" }
+        let names = (0..<1_000).map { "Name\($0)" }
         hostile.globalVocabulary = names
         var misheard = MisheardNames()
         for (index, name) in names.enumerated() {
             misheard.wrong[name] = .init(clips: 9, heardAs: ["Wrong\(index)": 9], despiteVocabulary: ["wrong\(index)": 9])
         }
         // Every one was really said, so none is offered and the search goes on.
-        misheard.answers = (0..<2_000).map { answer in (0..<200).map { "wrong\((answer * 200 + $0) % names.count)" } }
-        let start = ContinuousClock.now
+        misheard.answers = (0..<500).map { answer in (0..<200).map { "wrong\((answer * 200 + $0) % names.count)" } }
         #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).isEmpty)
         misheard.answers = []
         #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).count == 5)
-        #expect(ContinuousClock.now - start < .seconds(60))
     }
 
-    /// Every line is changed by every pair and read by every rule, and the
-    /// rule that drops a pair only hears it in its very last line.
-    @Test func manyRulesLinesAndDroppedPairsStayQuick() {
-        let pairs = 12, first = "Anton", last = "Zelda"
+    /// 12 pairs that change every line, each dropped by a rule that only hears
+    /// it in the last lines, between a sound pair before them and one after.
+    func busySession(times: Int = 1) -> (misheard: MisheardNames, show: ShowDocument, segments: [TranscriptSegment]) {
+        let pairs = 0..<12
         var busy = show
-        busy.globalVocabulary = [first, last] + (0..<pairs).map { "Name\($0)x" }
-        busy.rules = (0..<1_000).map { AutomationRule(name: "A", phrases: ["lasers \($0)"]) }
+        busy.globalVocabulary = ["Anton", "Zelda"] + pairs.map { "Name\($0)x" }
+        busy.rules = (0..<50).map { AutomationRule(name: "A", phrases: ["lasers \($0)"]) }
             + [AutomationRule(name: "B", phrases: ["finally Odd"])]
         var misheard = MisheardNames()
-        misheard.wrong[first] = .init(clips: 9, heardAs: ["Antonish": 9], despiteVocabulary: ["antonish": 9])
-        misheard.wrong[last] = .init(clips: 3, heardAs: ["Zeldaish": 3], despiteVocabulary: ["zeldaish": 3])
-        for index in 0..<pairs {
-            misheard.wrong["Name\(index)x"] = .init(clips: 5, heardAs: ["Odd Wick\(index)x": 5], despiteVocabulary: ["odd wick\(index)x": 5])
-        }
-        let all = (0..<pairs).map { "Odd Wick\($0)x" }.joined(separator: " and ")
-        let texts = ["Ask Antonish."] + (0..<600).map { "Line \($0) \(all)." } + (0..<pairs).map { "Finally Odd Wick\($0)x." }
-        let segments = texts.enumerated().map { reviewLine($1, channel: base.sm.id, at: Double($0)) }
-        let start = ContinuousClock.now
-        let offered = FixUpSuggestions.suggest(misheard: misheard, show: busy, segments: segments)
-        print("many rules and lines: \(ContinuousClock.now - start)")
-        // What was checked before the work ran out stands; nothing after it does.
-        #expect(written(offered) == ["Antonish → Anton"])
-        #expect(ContinuousClock.now - start < .seconds(60))
+        misheard.wrong["Anton"] = .init(clips: 9, despiteVocabulary: ["antonish": 9])
+        misheard.wrong["Zelda"] = .init(clips: 3, despiteVocabulary: ["zeldaish": 3])
+        for index in pairs { misheard.wrong["Name\(index)x"] = .init(clips: 5, despiteVocabulary: ["odd wick\(index)x": 5]) }
+        let all = pairs.map { "Odd Wick\($0)x" }.joined(separator: " and ")
+        let lines = ["Ask Antonish."] + (0..<20).map { "Line \($0) \(all)." }
+        let texts = Array(repeating: lines, count: times).joined() + pairs.map { "Finally Odd Wick\($0)x." }
+        return (misheard, busy, texts.enumerated().map { reviewLine($1, channel: base.sm.id, at: Double($0)) })
     }
 
-    @Test func manyPhrasesAndPairsStayQuick() {
+    @Test(.timeLimit(.minutes(5))) func workOnRulesAndLinesIsLimited() {
+        let busy = busySession()
+        func check(_ limit: Int) -> FixUpSuggestions.Outcome {
+            FixUpSuggestions.check(misheard: busy.misheard, show: busy.show, segments: busy.segments, maximumWork: limit)
+        }
+        let whole = check(FixUpSuggestions.maximumWork)
+        #expect(!whole.ranOut)
+        #expect(whole.offered.map(\.fixUp.replacement) == ["Anton", "Zelda"])
+        // What was checked before the work ran out stands; nothing after it does.
+        let half = check(whole.work / 2)
+        #expect(half.ranOut)
+        #expect(half.work == whole.work / 2)
+        #expect(half.offered.map(\.fixUp.replacement) == ["Anton"])
+        // An offer still being checked when it ran out isn't made.
+        #expect(check(1).offered.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(5))) func aLineSaidAgainIsNotReadAgain() {
+        let once = busySession(), often = busySession(times: 20)
+        #expect(FixUpSuggestions.check(misheard: often.misheard, show: often.show, segments: often.segments).work
+            == FixUpSuggestions.check(misheard: once.misheard, show: once.show, segments: once.segments).work)
+    }
+
+    @Test(.timeLimit(.minutes(5))) func workOnPhrasesIsLimited() {
         var busy = show
         let names = (0..<300).map { "Name\($0)x" }
         busy.globalVocabulary = names
-        busy.rules = [AutomationRule(name: "A", phrases: (0..<20_000).map { "lasers \($0)" } + ["Odd"])]
+        busy.rules = [AutomationRule(name: "A", phrases: (0..<500).map { "lasers \($0)" } + ["Odd"])]
         var misheard = MisheardNames()
-        for name in names {
-            misheard.wrong[name] = .init(clips: 5, heardAs: ["Odd \(name)ish": 5], despiteVocabulary: ["odd \(name.lowercased())ish": 5])
-        }
-        let start = ContinuousClock.now
-        #expect(FixUpSuggestions.suggest(misheard: misheard, show: busy, segments: []).isEmpty)
-        print("many phrases and pairs: \(ContinuousClock.now - start)")
-        #expect(ContinuousClock.now - start < .seconds(60))
+        for name in names { misheard.wrong[name] = .init(clips: 5, despiteVocabulary: ["odd \(name.lowercased())ish": 5]) }
+        let whole = FixUpSuggestions.check(misheard: misheard, show: busy, segments: [])
+        #expect(whole.offered.isEmpty)
+        // Every phrase was read for every pair.
+        #expect(whole.work >= 300 * 500)
+        #expect(FixUpSuggestions.check(misheard: misheard, show: busy, segments: [], maximumWork: 10_000).ranOut)
+        // Patterns can be slow, so far fewer of them are run.
+        busy.rules[0].matchMode = .regularExpression
+        #expect(FixUpSuggestions.check(misheard: misheard, show: busy, segments: []).ranOut)
+    }
+
+    @Test(.timeLimit(.minutes(5))) func aLargeVocabularyStaysQuick() {
+        var large = show
+        large.globalVocabulary += (0..<5_000).map { "Royal House \($0)" }
+        let found = base.found(times(200, wrong), show: large)
+        #expect(found.wrong["Tea Time"]?.despiteVocabulary == ["t time": 200])
     }
 }

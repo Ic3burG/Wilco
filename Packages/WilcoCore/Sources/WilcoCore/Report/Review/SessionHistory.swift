@@ -63,7 +63,7 @@ public enum SessionHistory {
                 summary.clipCounts[channel] = scored.clips
             }
             summary.misheard = MisheardNames.make(segments: segments, clips: clips, show: show ?? ShowDocument(),
-                                                  showIsKnown: copy != nil)
+                                                  showIsSessionCopy: copy != nil)
         }
         return summary
     }

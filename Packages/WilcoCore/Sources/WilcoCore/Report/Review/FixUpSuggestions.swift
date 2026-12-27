@@ -35,17 +35,30 @@ public enum FixUpSuggestions {
     /// Most work one review spends on checking offers, in words read (roughly).
     /// A real show uses a small part of it. When a made-up one runs out, what
     /// was already checked is offered and nothing more.
-    private static let maximumWork = 20_000_000
+    static let maximumWork = 20_000_000
+
+    /// What a review came to, and the work it took.
+    struct Outcome {
+        var offered: [FixUpSuggestion] = []
+        var work = 0
+        var ranOut = false
+    }
 
     private struct Budget {
-        private var left = maximumWork
-        var isSpent: Bool { left <= 0 }
-        mutating func spend(_ work: Int) { left -= min(work, max(left, 0)) }
+        let limit: Int
+        private(set) var spent = 0
+        var isSpent: Bool { spent >= limit }
+        mutating func spend(_ work: Int) { spent += min(work, max(limit - spent, 0)) }
     }
 
     public static func suggest(misheard: MisheardNames, show: ShowDocument, segments: [TranscriptSegment]) -> [FixUpSuggestion] {
+        check(misheard: misheard, show: show, segments: segments).offered
+    }
+
+    static func check(misheard: MisheardNames, show: ShowDocument, segments: [TranscriptSegment],
+                      maximumWork: Int = maximumWork) -> Outcome {
         let candidates = candidates(in: misheard, show: show)
-        guard !candidates.isEmpty else { return [] }
+        guard !candidates.isEmpty else { return Outcome() }
         let said = runs(candidates.map { spoken($0.fixUp.find) }, saidIn: misheard.answers)
         let listeners = show.listeners
         let firstWords = Set(candidates.compactMap(\.words.first))
@@ -55,7 +68,7 @@ public enum FixUpSuggestions {
         let lines = withFirstWord(firstWords, in: segments.filter(\.isFinal), text: \.engineText)
 
         var offered: [FixUpSuggestion] = []
-        var budget = Budget()
+        var budget = Budget(limit: maximumWork)
         for candidate in candidates where offered.count < ReviewThresholds.fixUpMaximumOffers && !budget.isSpent {
             let fix = ShowFix.addFixUp(candidate.fixUp), first = candidate.words.first ?? ""
             guard show.canApply(fix), !show.isApplied(fix),
@@ -70,7 +83,7 @@ public enum FixUpSuggestions {
             else { continue }
             offered.append(suggestion)
         }
-        return offered
+        return Outcome(offered: offered, work: budget.spent, ranOut: budget.isSpent)
     }
 
     private static func changesAny(of texts: [String], _ candidate: Candidate, budget: inout Budget) -> Bool {
@@ -107,22 +120,14 @@ public enum FixUpSuggestions {
         let terms = misheard.wrong.keys.filter { known.contains($0.lowercased()) }.sorted()
         for (name, terms) in Dictionary(grouping: terms, by: { $0.lowercased() }) {
             var forms: [String: Int] = [:]
-            var written: [String: Int] = [:]
-            for evidence in terms.compactMap({ misheard.wrong[$0] }) {
-                forms.merge(evidence.despiteVocabulary, uniquingKeysWith: +)
-                for (text, count) in evidence.heardAs { written[MisheardNames.withoutPossessive(text), default: 0] += count }
-            }
-            // As usually written: forms are lowercased, and the card isn't.
-            var usual: [String: (text: String, count: Int)] = [:]
-            for (text, count) in written {
-                let best = usual[text.lowercased()] ?? (text, 0)
-                if (count, best.text) > (best.count, text) { usual[text.lowercased()] = (text, count) }
-            }
+            for evidence in terms.compactMap({ misheard.wrong[$0] }) { forms.merge(evidence.despiteVocabulary, uniquingKeysWith: +) }
             guard let replacement = FixUp.cleaned(spelled[name] ?? terms[0]) else { continue }
             for (words, spellings) in Dictionary(grouping: forms.keys, by: { FixUpText.words(in: $0).map(\.key) }) {
                 guard let (form, clips) = widest(spellings, counts: forms), clips >= ReviewThresholds.fixUpMinimumClips,
-                      MisheardNames.cleaned(form) != nil, isDistinct(form),
-                      let find = FixUp.cleaned(usual[form]?.text ?? form) else { continue }
+                      MisheardNames.cleaned(form) != nil, isDistinct(form) else { continue }
+                // As usually written: forms are lowercased, and the card isn't.
+                let usual = misheard.spellings[form]?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+                guard let find = FixUp.cleaned(usual ?? form) else { continue }
                 result.append(Candidate(name: name, fixUp: FixUp(find: find, replacement: replacement), words: words, clips: clips))
             }
         }
