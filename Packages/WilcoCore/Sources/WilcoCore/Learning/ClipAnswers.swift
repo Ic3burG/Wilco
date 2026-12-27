@@ -36,15 +36,18 @@ public struct ClipAnswer: Codable, Equatable, Sendable {
 /// file of their own because `labels.json` is rewritten as clips are labelled.
 public struct ClipAnswers: Codable, Equatable, Sendable {
     /// Most entries read from a file, several times what a session's clips
-    /// need. The rest are never looked at, so a file can't hold up a review
-    /// with millions of them.
+    /// need. The rest aren't decoded or kept, which is the slow part, so a
+    /// file with millions of them can't hold up a review for long.
     static let maximumRead = 1_000
+    /// The newest version of the file this build knows.
+    static let currentVersion = 1
 
-    public var version = 1
+    public var version = currentVersion
     /// One per clip.
     public private(set) var answers: [ClipAnswer] = []
     /// Whether the file held entries that aren't in `answers`: ones that
-    /// couldn't be used, or past ``maximumRead``. Never written, and no part
+    /// couldn't be used, or past ``maximumRead``; or is from a newer Wilco,
+    /// which may keep things this build can't see. Never written, and no part
     /// of being equal. Repeats of a clip don't count.
     private(set) var isPartial = false
 
@@ -61,6 +64,7 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        isPartial = version > Self.currentVersion
         var list = try container.nestedUnkeyedContainer(forKey: .answers)
         for _ in 0..<Self.maximumRead where !list.isAtEnd {
             if let answer = try? list.decode(ClipAnswer.self) {

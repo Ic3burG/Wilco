@@ -74,8 +74,19 @@ final class ReportModel {
     private var reviewTask: Task<Void, Never>?
     private var historyTask: Task<Void, Never>?
     private var clipsTask: Task<Void, Never>?
-    /// How many sessions had finished labels when they were last read.
-    private var labelledSessions: Int?
+    /// What tells the Review that clips were labelled or deleted.
+    struct ClipsState: Equatable {
+        var finishedSessions: Int
+        var deletions: Int
+
+        @MainActor init(_ learning: LearningController) {
+            finishedSessions = learning.progress.finishedSessions
+            deletions = learning.deletions
+        }
+    }
+
+    /// As it was when the clips were last read.
+    private var clipsState: ClipsState?
 
     /// What the Check Clips sheet is working through: one session's clips as
     /// they were when it opened, whatever is selected or answered since.
@@ -249,10 +260,12 @@ final class ReportModel {
 
     /// A session's clips have been labelled (or deleted): reads the
     /// selected session's labels and the earlier sessions again.
-    func labelsChanged(finishedSessions: Int) {
-        guard finishedSessions != labelledSessions else { return }
-        labelledSessions = finishedSessions
-        if history != nil { loadHistory() }
+    func clipsChanged(to state: ClipsState) {
+        guard state != clipsState else { return }
+        // A first history read under way as the Review opens is new enough.
+        // After that, one under way may have read what has since changed.
+        if clipsState == nil ? history != nil : historyTask != nil { loadHistory() }
+        clipsState = state
         reloadClips()
     }
 

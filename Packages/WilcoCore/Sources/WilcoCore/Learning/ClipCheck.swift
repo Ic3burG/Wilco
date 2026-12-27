@@ -17,6 +17,16 @@ public struct ClipCheck: Sendable {
     public var canSave: Bool { answer() != nil }
     public var canGoBack: Bool { index > 0 }
 
+    /// This clip has been answered Not Speech, which leaves the field empty.
+    public var wasNotSpeech: Bool { current.flatMap { answers[$0.id] }.map { $0.text == nil } ?? false }
+
+    /// Something was typed that leaving would lose. A model's text picked and
+    /// left as it was doesn't count: picking it again is one click.
+    public var hasUnsavedTyping: Bool {
+        guard let current, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return draft != answers[current.id]?.text && !current.candidates.contains { $0.text == draft }
+    }
+
     /// The draft as this clip's answer; nil when it can't be saved.
     public func answer() -> ClipAnswer? {
         guard let current, let text = ClipAnswer.cleaned(draft) else { return nil }
@@ -83,6 +93,11 @@ public actor ClipAnswerWriter {
             throw NotSaved(reason: Self.reason(for: error, in: folder))
         }
     }
+
+    /// Deletes every session's clips, answers included, in turn with the
+    /// saves: one landing in a half-deleted folder would make this fail.
+    /// See ``ClipsFolder/deleteAll(in:)``.
+    public func deleteAll(in transcripts: URL) throws { try ClipsFolder.deleteAll(in: transcripts) }
 
     private static func reason(for error: any Error, in folder: URL) -> String {
         switch error {

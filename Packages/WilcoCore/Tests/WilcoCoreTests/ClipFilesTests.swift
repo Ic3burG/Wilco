@@ -123,6 +123,23 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: clips.path))
     }
 
+    @Test func deleteAllCarriesOnPastAFolderItCannotDelete() throws {
+        let dir = try folder()
+        let folders = (0..<8).map { dir.appendingPathComponent("Session \($0).clips") }
+        for folder in folders { try ClipsFolder.save(ClipManifest(clips: [clip()]), in: folder) }
+        let locked = Set([folders[2], folders[5]].map(\.lastPathComponent))
+        func setLocked(_ isLocked: Bool) throws {
+            for name in locked {
+                try FileManager.default.setAttributes([.posixPermissions: isLocked ? 0o500 : 0o700],
+                                                      ofItemAtPath: dir.appendingPathComponent(name).path)
+            }
+        }
+        try setLocked(true)
+        defer { try? setLocked(false) }
+        #expect(throws: (any Error).self) { try ClipsFolder.deleteAll(in: dir) }
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: dir.path)) == locked)
+    }
+
     @Test func sessionsListIgnoresClipsFolders() throws {
         let dir = try folder()
         let a = try transcript("2026-11-21 1000-00", in: dir)

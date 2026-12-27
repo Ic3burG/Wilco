@@ -159,9 +159,10 @@ Patterns come from show files and run on every line, on the main thread.
 - Nothing is sent that the operator didn't set up: no telemetry, no
   crash-report uploads, no update checks until the operator says yes (§4.12).
 - Kept audio plays only on a click or key press, and never during capture:
-  the Mac's output may feed comms, and a clip can hold a cue. All sound goes
-  through `ClipPlayer`, which won't play while capturing, and starting capture
-  stops it before anything is captured. (Guardrails: *Playing sound*, and
+  the Mac's output may feed comms, and a clip can hold a cue. Only `ClipPlayer`
+  plays audio. It won't play while capturing, and starting capture stops it
+  before anything is captured. A rule's notification still makes the system
+  sound, which holds nothing that was said. (Guardrails: *Playing sound*, and
   `clipsAreSilentDuringCapture`, which checks those guards are still in the
   source.)
 - Data lives under `~/Library/Application Support/Wilco`, which only the
@@ -362,3 +363,4 @@ it) and `/security-review` on the change.
 | 2026-12-25 | Releases: the feed step signed the image downloaded from GitHub, and picked Sparkle's tools by tag | Signs the local image after comparing; tools matched by commit |
 | 2026-12-26 | Fix-ups in a show file weren't cleaned or limited, so a crafted one could hold any number of any length, checked against every final line | `FileRepair` cleans them, drops damaged ones and any over 80 characters, and keeps at most 200 |
 | 2026-12-26 | Every fix-up entry in a show file was read before the list was cut to 200, so an 18 MB file of empty ones froze the app on import (8.6 s in an optimised build) | Reading stops after 1,000 entries |
+| 2026-12-27 | A made-up vocabulary in a show file could hold up choosing clips for 30 seconds (found before release) | Terms are read as a tree of words, so the time doesn't grow with how many there are |

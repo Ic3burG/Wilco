@@ -328,7 +328,14 @@ or highlight listens for the words being swapped. It can't spot every case.
 
 Wilco 0.5.2 and older don't know about fix-ups. An older copy on this Mac opens
 the same show, and any change made there saves it without them. If you need the
-older one, give it a copy of the show, and don't have both open.
+older one, first keep a copy it won't touch:
+
+1. Press ⌘S to save the show.
+2. In [Configurations](#configurations), select it and click **Duplicate**.
+3. Use the older version, but don't load the copy there.
+4. Back in the newer version, load the copy.
+
+Don't have both open.
 
 ## Settings: Destinations
 
@@ -416,7 +423,8 @@ affect old reports.
 |---|---|
 | **Keep the display awake while capturing** | Stops the screen sleeping. The Mac itself never falls asleep on its own while capturing |
 | **Open Wilco at login** (Open at Login) | Opens Wilco when you log in |
-| **Start capture when Wilco opens** | Starts listening straight away, so rules can fire with nobody at the Mac || **Ask before quitting while capturing** | Checks first, because quitting ends the session |
+| **Start capture when Wilco opens** | Starts listening straight away, so rules can fire with nobody at the Mac |
+| **Ask before quitting while capturing** | Checks first, because quitting ends the session |
 | **Ask to save configuration changes when quitting** (Ask to Save on Quit) | Offers to save when the title says **Edited** or **Not Saved** |
 | **Check for updates automatically** | Looks for a new version once a day. See [Updates](#updates) |
 | **Keep sessions** | Forever, or a set time. Older ones go to the Trash when Wilco opens |
@@ -556,7 +564,8 @@ the wrong words. Check your rules afterwards, because they hear the corrected li
 **Check Clips** is there when the models disagreed about clips with a name in
 them. It is optional: you listen, and say what was said. The card says how many
 clips there are, 15 at most, and about how long they take. It appears once all
-of the session's clips are checked, and needs Learning on for that show.
+of the session's clips are checked. Learning must have been on during the show,
+so that there are clips.
 
 1. Click **Check Clips**, then **Play**. Nothing plays by itself.
 2. Pick what a model heard, or type what was said. Keep capitals on names.
@@ -564,23 +573,24 @@ of the session's clips are checked, and needs Learning on for that show.
 
 - **Not Speech** is for a clip where nobody is talking.
 - **Skip** leaves a clip for another time.
-- **Back** returns to the clip before, so you can change its answer. Once you
-  close the window, a clip you answered isn't offered again.
+- **Back** returns to the clip before, so you can change its answer. A
+  clip you marked Not Speech says so. Once you close the window, a clip you
+  answered isn't offered again.
 - **Done** closes the window. What you saved is kept.
 
 | Keys | Action |
 |---|---|
-| Space | Play or stop, when you aren't typing |
+| Space | Play or stop, unless you are typing or have moved to a button or the list |
 | ⌘P | Play or stop at any time |
 | Return | Save |
-| Escape | Done |
+| Escape | Done. If you have typed something and not saved it, the first press only leaves the box |
 
 Your answer beats the models', and Review's names, fix-ups and accuracy count it
 straight away. It changes nothing in your show. Answers stay on this Mac with the
 clips, and go when the clips do.
 
-Clips never play during capture, because the Mac's sound may reach comms.
-Starting capture stops one that is playing.
+Clips never play during capture, because the Mac's sound may reach comms, so
+**Check Clips** and **Play** are off. Starting capture stops one that is playing.
 
 **This show over time** compares the session with up to four earlier ones.
 

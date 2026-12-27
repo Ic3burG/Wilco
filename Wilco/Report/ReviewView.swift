@@ -10,8 +10,8 @@ struct ReviewView: View {
     var body: some View {
         content
             // Labels arrive hours after the show, perhaps with this open.
-            .onChange(of: app.learning.progress.finishedSessions, initial: true) { _, finished in
-                model.labelsChanged(finishedSessions: finished)
+            .onChange(of: ReportModel.ClipsState(app.learning), initial: true) { _, state in
+                model.clipsChanged(to: state)
             }
             // Here rather than on the card, which goes once every clip is answered.
             .sheet(item: $model.clipsBeingChecked) { CheckClipsView(checking: $0, model: model) }

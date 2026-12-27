@@ -76,6 +76,39 @@ struct ClipCheckTests {
         #expect(check.draft == "")
     }
 
+    /// The field is empty on such a clip, so the sheet says it was answered.
+    @Test func backShowsNotSpeech() throws {
+        var check = ClipCheck(clips: [clip(), clip(), clip()])
+        #expect(!check.wasNotSpeech)
+        check.saved(ClipAnswer(clip: check.clips[0].id, text: nil))
+        #expect(!check.wasNotSpeech, "that was the clip before")
+        try save("standby Tea Time", in: &check)
+        check.back()
+        #expect(!check.wasNotSpeech)
+        check.back()
+        #expect(check.wasNotSpeech)
+        try save("standby", in: &check)
+        check.back()
+        #expect(!check.wasNotSpeech, "the later answer")
+    }
+
+    @Test func typingIsUnsavedUntilItIsSaved() throws {
+        var check = ClipCheck(clips: [clip(), clip()])
+        for (draft, unsaved) in [
+            ("", false), (" \n", false), ("standby T Time", false), ("standby T Time go", true), ("?", true),
+            (String(repeating: "x", count: ClipAnswer.maximumLength + 1), true),
+        ] {
+            check.draft = draft
+            #expect(check.hasUnsavedTyping == unsaved, "“\(draft.prefix(20))”")
+        }
+        try save("standby cue five", in: &check)
+        #expect(!check.hasUnsavedTyping)
+        check.back()
+        #expect(!check.hasUnsavedTyping, "it is what was saved")
+        check.draft += " go"
+        #expect(check.hasUnsavedTyping)
+    }
+
     @Test func skipMovesOn() {
         var check = ClipCheck(clips: [clip(), clip()])
         check.draft = "half typed"
@@ -188,6 +221,25 @@ struct ClipCheckTests {
             try await group.waitForAll()
         }
         #expect(Set(try ClipsFolder.loadAnswers(in: folder).answers.map(\.clip)) == Set(clips))
+    }
+
+    /// Deleting takes its turn with the saves, so none can land in a folder
+    /// that is half gone and make the delete fail.
+    @Test func deletingDuringSavesLeavesNothing() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("delete-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for _ in 0..<10 {
+            let folder = dir.appendingPathComponent("Session.clips")
+            try ClipsFolder.save(ClipManifest(), in: folder)
+            await withThrowingTaskGroup(of: Void.self) { group in
+                for _ in 0..<20 {
+                    group.addTask { try? await ClipAnswerWriter.shared.record(ClipAnswer(clip: UUID(), text: "standby"), in: folder) }
+                }
+                group.addTask { try await ClipAnswerWriter.shared.deleteAll(in: dir) }
+                await #expect(throws: Never.self) { try await group.waitForAll() }
+            }
+            #expect(!FileManager.default.fileExists(atPath: folder.path))
+        }
     }
 
     @Test func aFailedSaveSaysWhy() async throws {

@@ -174,7 +174,7 @@ public enum ClipsFolder {
     }
 
     /// Adds one answer to the file. Throws, changing nothing, when the text
-    /// can't be used, any of the file can't be read or the folder is gone: a
+    /// can't be used, any of the file can't be read, a newer Wilco wrote it or the folder is gone: a
     /// person's answers can't be worked out again, and a deleted session's
     /// folder must not come back.
     ///
@@ -204,11 +204,19 @@ public enum ClipsFolder {
         return total
     }
 
-    /// Removes every `.clips` folder; transcripts and diagnostics stay.
+    /// Removes every `.clips` folder; transcripts and diagnostics stay. One
+    /// that can't be removed doesn't save the rest: the first error is
+    /// thrown at the end. The app calls this through ``ClipAnswerWriter``.
     public static func deleteAll(in transcripts: URL) throws {
+        var firstError: (any Error)?
         for folder in clipsFolders(in: transcripts) {
-            try FileManager.default.removeItem(at: folder)
+            do {
+                try FileManager.default.removeItem(at: folder)
+            } catch {
+                firstError = firstError ?? error
+            }
         }
+        if let firstError { throw firstError }
     }
 
     /// Transcripts whose `.clips` folder has a manifest with clips and no

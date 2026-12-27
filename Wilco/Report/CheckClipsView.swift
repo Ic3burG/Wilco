@@ -69,11 +69,14 @@ struct CheckClipsView: View {
                     place(of: clip)
                     playback(of: clip)
                     candidates(of: clip)
+                    if check.wasNotSpeech {
+                        Text("Answered: Not Speech").font(.callout).foregroundStyle(.secondary)
+                    }
                     field
                 }
                 .disabled(isSaving)
             } else {
-                Text("All done. Names and accuracy are up to date.")
+                Text("All done.")
                     .padding(.vertical, 8)
             }
             buttons
@@ -220,8 +223,15 @@ struct CheckClipsView: View {
                 }
                 Spacer()
                 Button("Done") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
                     .disabled(isSaving)
+                    // Escape isn't quite Done, so it has a button of its own.
+                    .background {
+                        Button("Leave", action: escape)
+                            .keyboardShortcut(.cancelAction)
+                            .disabled(isSaving)
+                            .hidden()
+                            .accessibilityHidden(true)
+                    }
                     .focused($focus, equals: .control)
                 if check.current != nil {
                     Button("Save") { save(check.answer()) }
@@ -230,6 +240,16 @@ struct CheckClipsView: View {
                         .focused($focus, equals: .control)
                 }
             }
+        }
+    }
+
+    /// The first Escape while typing only leaves the field, so a stray press
+    /// can't lose what was typed.
+    private func escape() {
+        if focus == .field, check.hasUnsavedTyping {
+            focus = .clip
+        } else {
+            dismiss()
         }
     }
 

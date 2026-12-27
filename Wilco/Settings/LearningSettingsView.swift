@@ -60,7 +60,7 @@ struct LearningSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Delete all clips? Labels made from them go too.")
+            Text("Labels made from them, and your answers in Check Clips, go too.")
         }
         .alert("Some clips couldn't be deleted", isPresented: $deleteFailed) {
             Button("OK") {}

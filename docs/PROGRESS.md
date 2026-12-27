@@ -3119,8 +3119,8 @@ still waiting for the user's trial. Tested, not yet verified in the app.
   labelling rewrites `labels.json`. They go when the clips go. A file with
   entries Wilco can't read is never written over; that session takes no more
   answers.
-- **A failed save is always shown,** in the sheet, or in the main window's alert
-  if the report closed first.
+- **A failed save is shown,** in the sheet, or in the main window's alert if the
+  report closed first. Quitting during a save loses the message.
 
 ### Fixes
 
@@ -3128,6 +3128,17 @@ still waiting for the user's trial. Tested, not yet verified in the app.
   took whatever was left of it.
 - A made-up vocabulary could hold up the choosing for 30 seconds. Found in
   review, before release.
+- **From the final review:**
+  - The Delete All Clips question says that answers go too.
+  - Deleting takes its turn with saves, carries on past a folder it can't
+    delete, and keeps labelling from starting meanwhile. An open Review reads its
+    clips again afterwards.
+  - Answers saved by a newer Wilco are used but never written over.
+  - The first Escape after typing only leaves the box.
+  - Going back to a clip marked Not Speech says so.
+  - The guardrail for playing sound also covers spoken text and direct output.
+  - In the user guide, the advice for sharing a Mac with an older Wilco works:
+    keep a duplicate that the older one doesn't load.
 
 ### Docs
 
@@ -3140,20 +3151,22 @@ still waiting for the user's trial. Tested, not yet verified in the app.
 
 ### Testing
 
-- 1,277 package tests and the app build pass on this Mac.
+- 1,282 package tests and the app build pass on this Mac.
 - **Security review by hand,** from the §5 checklist in the security model,
-  because `/security-review` can't run in a worktree here. No problems found.
+  because `/security-review` can't run in a worktree here. No vulnerability found.
 - **Seen in a trial copy with made-up clips,** light and dark: the card, the
   sheet, a 350-character line, picking, typing, Return, Back, Skip, Not Speech
   and Escape.
-- **Not tested:** audible playback, capture starting during a clip, and VoiceOver
-  speaking.
+- **Not tested in the app:** audible playback, Space and ⌘P, Tab through the
+  buttons, capture starting during a clip, and VoiceOver speaking. Nor were the
+  final review's fixes.
 - **Sanitizers:** thread and address both clean on 295 clip and Review tests, run
-  before this entry's docs.
+  before this entry's docs and the final review's fixes.
 - **Real sessions,** numbers only: 16 of the 24 with clips had finished
   labelling, and 12 had something to check: 76 clips, about 1 to 5 minutes a
   session. Three reached the limit of 15. In one, a channel's name, which may be
-  an ordinary word, brought in 7 of the 15. Still no fix-ups offered.
+  an ordinary word, brought in 7 of the 15. Seven reviews offered names found
+  in clips, two each. Still no fix-ups offered.
 - **Known limits:** a channel name that is an ordinary word can fill the list. A
   channel name with a number or a lone dash isn't matched in lowercase. Quitting
   during a save loses its error message.

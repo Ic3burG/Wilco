@@ -16,6 +16,9 @@ final class LearningController {
     private(set) var current: URL?
     /// How many voters are installed; nil until they have been looked up.
     private(set) var installedVoters: Int?
+    /// Counts Delete All Clips, so an open Review knows to read again even
+    /// when no more or fewer sessions are finished.
+    private(set) var deletions = 0
     private var pace = LabellingPace()
 
     @ObservationIgnored private let isCapturing: @MainActor () -> Bool
@@ -25,6 +28,8 @@ final class LearningController {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Counts runs, so a finished run's updates can't touch the next one.
     @ObservationIgnored private var run = 0
+    /// Labelling must not start while clips are being deleted.
+    @ObservationIgnored private var isDeleting = false
     @ObservationIgnored private var tick: Timer?
     @ObservationIgnored private var afterStop: Timer?
     /// Sessions that failed to label since the app started, so a broken file
@@ -66,7 +71,7 @@ final class LearningController {
     /// Starts labelling if it is allowed, there is something to label and
     /// enough models are installed.
     func check() {
-        guard task == nil,
+        guard task == nil, !isDeleting,
               LearningSchedule.mayRun(now: .now, capturing: isCapturing(), lastCaptureStop: lastCaptureStop())
         else { return }
         let ultra = ultra, whisper = whisper, skipped = skipped
@@ -133,12 +138,17 @@ final class LearningController {
     /// Deletes every clip. Labelling stops first: it saves what it has as it
     /// stops, which would put a deleted session's words back.
     func deleteAllClips() async throws {
+        isDeleting = true
+        defer {
+            isDeleting = false
+            deletions += 1
+            refresh()
+        }
         while let task {
             task.cancel()
             await task.value
         }
-        defer { refresh() }
-        try ClipsFolder.deleteAll(in: DataLocations.transcripts)
+        try await ClipAnswerWriter.shared.deleteAll(in: DataLocations.transcripts)
     }
 
     /// Reads the clips folders again: clips were deleted, or a capture added some.

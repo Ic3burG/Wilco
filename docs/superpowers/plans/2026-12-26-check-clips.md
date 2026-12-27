@@ -185,7 +185,7 @@ The sheet, about 520 points wide:
 - One radio row per candidate with its text and the voter's name. Picking one fills the field.
 - The field, and under it: "Write what was said. Keep capitals on names."
 - **Back**, **Skip**, **Not Speech**, **Save** (Return, the default button), and **Done** (Escape).
-- After the last clip: "All done. Names and accuracy are up to date." and **Done**.
+- After the last clip: "All done." and **Done**.
 
 - [ ] **Step 1: Write the failing tests** for `ClipCheck` and the reader
 

@@ -211,4 +211,18 @@ struct ClipAnswersTests {
         #expect(loaded.labels == ClipsFolder.loadLabels(in: s.folder))
         #expect(loaded.answered.isEmpty)
     }
+
+    /// A newer Wilco may keep things here that this one would write away.
+    @Test func aNewerFileIsReadButNotWritten() throws {
+        let s = try session([.disputed, .disputed])
+        defer { remove(s.transcript) }
+        let file = s.folder.appendingPathComponent("answers.json")
+        let newer = Data(#"{"version":2,"answers":[{"clip":"\#(s.clips[0].id.uuidString)","text":"standby Tea Time","by":"A"}]}"#.utf8)
+        try newer.write(to: file)
+        #expect(throws: ClipAnswers.NotAllRead.self) {
+            try ClipsFolder.record(ClipAnswer(clip: s.clips[1].id, text: "standby"), in: s.folder)
+        }
+        #expect(try Data(contentsOf: file) == newer)
+        #expect(try load(s.transcript).labels.clips[0].answer == "standby Tea Time")
+    }
 }

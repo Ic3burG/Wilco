@@ -237,7 +237,7 @@ Disputed and `notEnoughVoters` clips have none and are left out of every score.
 
 | Field | Meaning |
 |---|---|
-| `version` | 1 |
+| `version` | 1. A higher one is read but never written over |
 | `answers[].clip` | Clip UUID; one entry per clip |
 | `answers[].text` | What was said. Omitted for **Not Speech** |
 
@@ -250,15 +250,16 @@ and rewrites it after every clip, so an answer saved meanwhile would be lost.
   models agree on it later. Answers for clips not in `clips.json` are ignored.
   Labelling doesn't read the file, so relabelling can't change an answer.
 - *Limits.* Text is tidied to one line and holds up to 500 characters, with at
-  least one letter or digit. Only the first 1,000 entries are read.
+  least one letter or digit. Only the first 1,000 entries are used.
 - *Damage.* An entry that can't be read or used is skipped, and the rest still
   count; it is never taken for Not Speech. While the file holds such an entry,
-  or more than 1,000, or can't be read at all, nothing more can be saved for
+  or more than 1,000, or has a `version` above 1, or can't be read at all, nothing more can be saved for
   that session: writing it back would lose what a person said. The file is left
   as it is.
 - *Saving.* One answer at a time across the app (`ClipAnswerWriter`), each
   reading the file and writing it back. It never creates the `.clips` folder,
-  so clips deleted meanwhile don't come back.
+  so clips deleted meanwhile don't come back. **Delete All Clips** takes its
+  turn in the same queue.
 
 **Voters.** The live engine is never a voter. Three are possible: Parakeet
 Ultra (`parakeet-ultra`, a download in Settings › Speech Models), Apple long-form
@@ -303,7 +304,9 @@ reads the labels again. No badge and no notification.
 
 **Deleting.** Clips go with their session. **Delete All Clips** (Settings ›
 Learning, with the size used) removes every `.clips` folder, labels and answers included,
-and leaves transcripts and diagnostics. Wilco has no in-app session delete; one
+and leaves transcripts and diagnostics. A folder that can't be deleted doesn't
+stop the rest; an alert says some couldn't be. Labelling can't start until it is
+done, and an open Review reads its clips again. Wilco has no in-app session delete; one
 would have to remove the `.clips` folder too.
 
 `.wilco` is also a document type (`ShowFile: FileDocument`) for
@@ -780,14 +783,17 @@ empty; picking a text fills it, and it can be edited.
 
 *Answering.* **Save** and **Not Speech** move on once the answer is on disk.
 **Skip** saves nothing. **Back** returns to the clip before with its answer, to
-be replaced; an answer can't be withdrawn. The sheet keeps the list it opened
-with, and closes when another session is chosen or the window closes. The
-Review counts each answer as it is saved, and the history is read again once
-the sheet closes. Nothing in the show changes.
+be replaced; an answer can't be withdrawn. One answered Not Speech shows
+"Answered: Not Speech". After the last clip the sheet says "All done." It keeps
+the list it opened with, and closes when another session is chosen or the window
+closes. The Review counts each answer as it is saved, and the history is read
+again once the sheet closes. Nothing in the show changes.
 
-*Keys.* Space plays or stops unless the field or a button has the focus; ⌘P does
-at any time; Return saves; Escape is **Done**. The sheet opens with the focus
-outside the field.
+*Keys.* Space plays or stops unless the field, a button or the list of texts has
+the focus; ⌘P does at any time; Return saves; Escape is **Done**, except that
+while the field has the focus and holds typing that isn't saved, the first
+Escape only leaves the field. A model's text picked and not edited doesn't count
+as typing. The sheet opens with the focus outside the field.
 
 *Playing.* Only on a click or key press, through `ClipPlayer`. The file must be
 a whole mono 16-bit WAV at 16 kHz, no bigger than 2 MB; the player is given a
@@ -805,7 +811,8 @@ session changes during a save that then fails, the main window's alert says
 
 Known limits: a channel name that is an ordinary word can fill the list. A
 channel name with a number or a lone dash in it isn't matched in lowercase.
-Quitting during a save loses its error message.
+Quitting during a save loses its error message. The capture check covers one copy
+of Wilco only, so a second copy could play clips while the first captures.
 
 A fix (`ShowFix`) names the channels, highlights or rules it changes and
 applies to the open show only when it has all of them; otherwise its
