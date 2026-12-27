@@ -297,6 +297,7 @@ interface back in and your channels return to the same inputs.
 | **Language for New Channels** | The **Language** menu under **New Channels** |
 | **Whisper Model** | The **Model** menu: Tiny, Base, Small or Large v3. Bigger is more accurate and slower. Every Whisper channel shares it |
 | **Vocabulary** | Words to listen harder for, on every channel. Click **Edit…** to add, search, sort or paste a list |
+| **Fix-ups** | Names to put right when Wilco keeps mishearing them. More below |
 | **Voice changes** | Settings for channels with **Mark voice changes** on. **Restore Defaults** resets them |
 | **Telling voices apart** | Move towards **Stricter** or **Looser** if the letters aren't right |
 | **New exchange gap** | Seconds of silence (**New exchange after**) before the letters start again at A |
@@ -305,7 +306,25 @@ On Parakeet, vocabulary works on English channels only, and words shorter than
 3 letters are ignored.
 
 Set these before the show. Changing vocabulary or the Whisper model during
-capture restarts every channel. See [Inspector](#inspector).
+capture restarts every channel. See [Inspector](#inspector). Fix-ups don't
+restart anything: a change starts with the next line.
+
+**Fix-ups** are for names that are in the vocabulary and still come out wrong.
+Each one swaps the words Wilco heard for the words you want.
+
+- To add one, type the wrong words under **Heard** and the right ones under
+  **Write**, then click **Add**. For example, heard "T Time", write "Tea Time".
+- The switch turns one off without losing it. **Remove** deletes it. To change
+  one, remove it and add it again.
+- Capitals don't matter in **Heard**, and only whole words are swapped:
+  "at timer" is left alone. "T Time's" becomes "Tea Time's".
+- The preview of a line still being spoken isn't corrected, so the wrong words
+  can show for a moment.
+- Each side can have up to 80 characters, and a show can have 200 fix-ups.
+
+Fix-ups change what rules and highlights hear, so a corrected line can fire a
+cue. Check your rules after adding one. An orange warning appears when a rule
+or highlight listens for the words being swapped. It can't spot every case.
 
 ## Settings: Destinations
 
@@ -523,6 +542,12 @@ can take some hours to appear, because the clips are checked after the show.
 Until then, Review says how many of the session's clips are checked, and it
 updates by itself when they are done.
 
+With Learning on, Review can also offer a [fix-up](#settings-speech): a name
+that is in your vocabulary and was still misheard the same way in at least three
+checked clips. The card shows lines from this session before and after. Click
+**Write "…" instead** to add it. Nothing is added unless you click. Check your
+rules afterwards, because they hear the corrected line.
+
 **This show over time** compares the session with up to four earlier ones.
 
 # Good to know
@@ -575,6 +600,8 @@ When you import one:
   arrive turned off. Wilco names them and where they send.
 - Rules that send OSC inside your local network, MIDI or notifications stay on.
   They can fire real cues.
+- Fix-ups arrive turned off, because they change what rules hear. Wilco says how
+  many. Turn on the ones you trust in [Settings: Speech](#settings-speech).
 - Sharing never turns itself on.
 
 Before using an imported show, read every rule. Turn off any you don't trust.

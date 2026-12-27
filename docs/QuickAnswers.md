@@ -54,11 +54,12 @@ More: [Settings: Speech](UserGuide.md#settings-speech)
 
 ## Wrong words
 
-1. Click the channel and check its **Language**. Changing it can cut the line
-   being spoken.
+1. Fix a very low or distorted level at the source. Then check the channel's
+   **Language**. Changing it can cut the line being spoken.
 2. Between calls, add names to **Vocabulary** in Settings › **Speech**. This
    can cut the line being spoken.
-3. If the level is very low or distorted, fix it at the source.
+3. Is a fix-up changing the wrong thing? Turn it off in Settings › **Speech**.
+   This is safe during a show.
 
 More: [Review](UserGuide.md#review)
 

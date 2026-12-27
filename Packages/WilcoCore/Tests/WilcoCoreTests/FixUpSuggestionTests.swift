@@ -199,6 +199,33 @@ struct FixUpSuggestionTests {
         #expect(listening.phrasesSilenced(by: fixUp) == ["T Time go", "t time"])
     }
 
+    /// Rules ignore capitals and how words are split, so these change nothing.
+    @Test func aFixUpForCapitalsOrSpacingSilencesNothing() {
+        var listening = show
+        for mode in [KeywordMatchMode.containsAny, .containsAll, .startsWith] {
+            listening.rules = [AutomationRule(name: "A", phrases: ["tea time go", "teatime"], matchMode: mode)]
+            for find in ["tea time", "tea-time", "teatime"] {
+                #expect(listening.phrasesSilenced(by: FixUp(find: find, replacement: "Tea Time")).isEmpty, "\(mode) \(find)")
+            }
+        }
+        // A pattern ignores capitals too, but is exact about the rest.
+        listening.rules = [AutomationRule(name: "A", phrases: [#"tea time (go|now)"#, #"teatime (go|now)"#], matchMode: .regularExpression)]
+        #expect(listening.phrasesSilenced(by: FixUp(find: "tea time", replacement: "Tea Time")).isEmpty)
+        #expect(listening.phrasesSilenced(by: FixUp(find: "teatime", replacement: "Tea Time")) == [#"teatime (go|now)"#])
+    }
+
+    /// Settings asks about the whole list at once.
+    @Test func phrasesSilencedByAListAreTheSameAsOneByOne() async {
+        var listening = show
+        listening.rules = [AutomationRule(name: "A", phrases: ["T Time go", "Curby", "lasers"])]
+        listening.highlights = [HighlightRule(name: "B", phrases: ["TTime"])]
+        let fixUps = [FixUp(find: "T Time", replacement: "Tea Time"), FixUp(find: "Curby", replacement: "Kirby"),
+                      FixUp(find: "lasers", replacement: "Lasers"), FixUp(find: "T", replacement: "Tee", isEnabled: false)]
+        let found = await listening.phrasesSilenced(byEach: fixUps)
+        #expect(found == [fixUps[0].id: ["T Time go", "TTime"], fixUps[1].id: ["Curby"]])
+        for fixUp in fixUps { #expect(found[fixUp.id] ?? [] == listening.phrasesSilenced(by: fixUp)) }
+    }
+
     /// Judged as the rule itself matches: "TTime" also hears "T Time".
     @Test func phrasesTheRuleFindsOnlyInTheWrongFormAreSilenced() {
         let fixUp = FixUp(find: "T Time", replacement: "Tea Time")

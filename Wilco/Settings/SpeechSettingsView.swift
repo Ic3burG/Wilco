@@ -2,8 +2,8 @@ import SwiftUI
 import WilcoCore
 import WilcoTranscription
 
-/// How this show's channels are transcribed: vocabulary, what new channels
-/// start on, which Whisper model the show uses, and voice-change tuning.
+/// How this show's channels are transcribed: vocabulary, fix-ups, what new
+/// channels start on, which Whisper model the show uses, and voice-change tuning.
 /// Everything here is saved in the show; downloads are in Speech Models.
 struct SpeechSettingsView: View {
     @Environment(AppModel.self) private var model
@@ -20,6 +20,7 @@ struct SpeechSettingsView: View {
                 SettingsFooter("Applied to every channel.", more: "Rule phrases are biased in automatically, so there is no need to repeat them here.")
             }
 
+            FixUpsSection()
             newChannelSection
             whisperSection
             voiceSection

@@ -293,6 +293,7 @@ struct ShowDocument {            // formatVersion == 1
   var highlights: [HighlightRule]
   var destinations: [OSCDestination]
   var globalVocabulary: [String]
+  var fixUps: [FixUp]            // new in the rebuild; default []; "heard this, write that" (§6 "Fix-ups")
   var whisperModel: String       // WhisperModel raw value
   var defaultEngine: SpeechEngine? // new in the rebuild; engine for added channels (Settings › Speech › New Channels); absent/unknown = platform default
   var defaultLocaleIdentifier: String? // new in the rebuild; language for added channels; absent = "en_US"; "" (detect) becomes "en_US" on Apple engines
@@ -301,6 +302,12 @@ struct ShowDocument {            // formatVersion == 1
   var mosEnabled: Bool;  var mosHost: String; var mosPort: UInt16 // default 10540
   var mosID: String /* default "wilco" */;  var mosNCSID: String /* default "NCS" */
   var voiceChanges: VoiceChangeSettings  // default .standard; tuning shared by channels with detectsVoiceChanges; changes reach running channels from their next line, without a restart
+}
+struct FixUp {                   // new in the rebuild
+  var id: UUID                   // missing = a new one
+  var find: String               // what is heard; 80 characters at most
+  var replacement: String        // what is written; 80 characters at most
+  var isEnabled: Bool            // missing = true; off after an import (§12.2)
 }
 struct VoiceChangeSettings {     // new in the rebuild
   var threshold: Double          // default 0.5; cosine distance above which two voices differ (placeholder until tuned)
@@ -374,6 +381,7 @@ struct TranscriptSegment {       // one line of Transcripts/*.jsonl
   var matchedKeywords: [String]; var highlights: [SegmentHighlight]
   var voice: String?             // new in the rebuild: speaker letter ("A", "B"...); omitted when nil
   var exchange: Int?             // new in the rebuild: per-channel exchange counter; omitted when nil
+  var heard: String?             // new in the rebuild: the line before fix-ups; omitted when they changed nothing
   var timeZone: String?          // new in the rebuild: capture zone identifier, "America/Phoenix"; omitted when nil
 }
 struct SegmentHighlight { var phrase: String; var tint: ChannelTint }
@@ -447,9 +455,54 @@ highlight phrase that listens to the channel (*"Rule phrases are biased in autom
 `SpeechAssetManager` installs per-locale assets with progress
 (`LocaleStatus: unknown | unsupported | needsDownload | downloading(Double) | ready`).
 
+### Fix-ups
+
+**New in the rebuild.** A fix-up is a pair saved in the show: when `find` is
+heard, write `replacement`. It is for names the speech model keeps getting
+wrong though the vocabulary has them. (`FixUp`, `FixUpText`)
+
+**When.** Each final line is corrected once, before anything reads it, so
+rules, highlights, the screen, the transcript, paired browsers and `{text}`
+all get the corrected line. Previews are not corrected and can show the
+wrong form for a moment. When voice changes split a line, rules hear the
+whole corrected line, and each stored piece is then corrected by itself, so a
+name cut in two by a split stays as heard on screen and in the file.
+
+**Matching.**
+- Whole words, in any case; `'` and `’` are the same.
+- Words of `find` may have spaces or hyphens between them in the line. Other
+  punctuation is allowed only where `find` itself has it: "D.J." matches
+  "D.J." and "D J", but "T Time" doesn't match "T. Time". Punctuation that
+  ends `find` is replaced too.
+- A possessive on the last word is kept: "T Time's" becomes "Tea Time's".
+- The longest match at each word wins. The line is read once and replaced text
+  isn't searched again, so fix-ups can't feed each other.
+- No regular expressions.
+
+**Limits.** 80 characters a side and 200 fix-ups a show. Two finds with the
+same words are the same find, and a show has one of each. As a show is read,
+texts are tidied to one line, and an entry that is damaged, blank, too long,
+repeated or past the limit is skipped; the show still opens.
+
+**What was heard is kept.** A line that was changed carries the original in
+`heard`. Clip accuracy and the misheard-name checks read it, so they go on
+measuring the speech model and don't improve when a fix-up is added. The
+"heard often" name counts read the corrected line, so a wrong form that is
+already put right isn't suggested as a name.
+
+**Settings › Speech › Fix-ups.** Each has a switch and **Remove**; the texts
+aren't edited in place. **Add** is off when a side is blank or too long, both
+sides are exactly the same, the find is taken or the list is full, and a
+caption says why unless it is plain to see. A pair that changes only capitals
+or punctuation is allowed. Changes work during capture from the next line and
+restart nothing. A fix-up that is on is marked when a rule or highlight that is
+on listens for the wrong form: the phrase has it in it, or matches `find` and
+not `replacement`. The same warning shows while typing a new one.
+
 ## 7. Automation
 
-`AutomationEngine.evaluate(segment:channelName:)` runs on each **final** segment:
+`AutomationEngine.evaluate(segment:channelName:)` runs on each **final** segment,
+after fix-ups (§6):
 
 1. For each enabled rule whose `channelIDs` is empty or contains the segment's
    channel, test phrases with `matchMode`.
@@ -557,6 +610,7 @@ session start being the minimum of `timestamp − sessionOffset`. Checks
 | Falling behind (info) | delay p90 of the last third ≥5 s above the first (≥50 lines each) | — |
 | Quiet (info, one finding) | session ≥2 h at ≥200 lines/hour; unmuted channels under 4 lines/hour | — |
 | Vocabulary (info) | see below | add the ticked words |
+| Fix-ups (info, one finding each) | see below; also under 50 lines, if the session has clips | add the fix-up, or turn it back on |
 | Accuracy on the hardest lines (info, one finding) | per channel with at least 10 clips that have an answer (see "Session clips folder"): the share of words the live text got wrong against the answers, with last show's figure when an earlier session of the show has one. Skipped for sessions with no `labels.json` | — |
 
 The accuracy figure is word error rate over the kept clips only, which lean
@@ -589,6 +643,36 @@ heard as is not offered as a name too. Clips with no live line, and answers
 too long to be a clip (over 200 words), are skipped. These names are offered
 even in sessions under 50 lines, if the session has clips. **Show lines**
 opens this session's lines.
+
+**Fix-up offers** (`FixUpSuggestions`) are for names the vocabulary alone
+doesn't put right. One is offered when:
+
+- the same wrong form was heard for the name on ≥3 clips, across this session
+  and earlier ones of the show, and the fix-up would have corrected them;
+- on each of those clips the channel's vocabulary (show vocabulary plus the
+  rule and highlight phrases it listens for) had the name. Only sessions
+  with their own saved show count, since a guessed show may have changed since;
+- the name is still in a channel's vocabulary now.
+
+It is never offered when the wrong form:
+
+- is in any clip's answer, so was really said;
+- was also heard for another name;
+- is only everyday words, cue words, numbers or single letters;
+- is in the show vocabulary or in a channel or group name;
+- is what a rule or highlight that is on listens for, or when a line of this
+  session would stop matching one;
+- already has a fix-up that is on or writes something else, or the list is full.
+
+At most 5 are offered, most clips first. The card says how many of this
+session's lines it would have changed, with up to two before and after. Nothing
+is added without a click. The wrong form isn't then suggested as a word for the
+vocabulary.
+
+Known limits: looking for silenced rules is best effort. A regular expression
+that needs words around the wrong form can't be spotted, nor can a rule whose
+surrounding words don't come up in that session. While the wrong form is itself
+in the vocabulary, nothing is offered; remove it there first.
 
 A fix (`ShowFix`) names the channels, highlights or rules it changes and
 applies to the open show only when it has all of them; otherwise its
@@ -634,7 +718,7 @@ Single main window (`MainWindowView`) — `NavigationSplitView`:
 missing or unknown → Audio). One window with a sidebar and a search field
 (`SettingsIndex`, a fixed list of setting names; never show text).
 *This Show*, in setup order: Audio (show device, capture health), Speech
-(global vocabulary, new-channel engine and language, Whisper model choice,
+(global vocabulary, fix-ups, new-channel engine and language, Whisper model choice,
 voice-change tuning), Destinations (OSC), Rules & Highlights (editors,
 test button), Markers. Every page has an icon; there are no step numbers
 or set-up ticks. *This Mac*: General, Appearance, Sharing (the browser
@@ -951,6 +1035,9 @@ A `.wilco` file can come from anyone, and its rules run on every line heard.
   192.168/16, 169.254/16, fe80::/10, fc00::/7, `.local` or a single-label
   name), arrives turned off. A message names the rules and hosts; the person
   turns on the ones they trust in Settings › Rules & Highlights. (`OutboundRules`)
+- **Import turns off every fix-up.** They change what rules hear, so someone
+  else's could make ordinary speech fire a cue. A message says how many; the
+  person turns on the ones they trust in Settings › Speech. (`OutboundRules`)
 - **Regular expressions are bounded.** Patterns over 500 characters, or with
   a repeated group that itself repeats (`(a+)+`, `(a*)*`, `(x{2,})+`), never
   match, and the rule editor says so. Only the first 2,000 characters of a

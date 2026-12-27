@@ -161,7 +161,7 @@ private struct FixButton: View {
         } else if !app.document.canApply(fix) || !review.applies(to: app.document) {
             Button(label) {}
                 .disabled(true)
-                .help("Open the show this session was recorded with")
+                .help(whyUnavailable)
         } else {
             Button(label) {
                 app.document = app.document.applying(fix)
@@ -169,6 +169,14 @@ private struct FixButton: View {
             }
             .buttonStyle(.borderedProminent)
         }
+    }
+
+    private var whyUnavailable: String {
+        if case .addFixUp(let fixUp) = fix, review.applies(to: app.document),
+           let reason = FixUp.refusal(find: fixUp.find, replacement: fixUp.replacement, in: app.document.fixUps)?.message {
+            return reason + " See Settings › Speech."
+        }
+        return "Open the show this session was recorded with"
     }
 }
 

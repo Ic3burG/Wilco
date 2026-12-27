@@ -39,7 +39,7 @@ user: Wilco can't defend against that and doesn't try.
 
 ```
  file on disk ──► WilcoJSON decode ──► FileRepair ──► the rest of the app
- show from someone else ──► import ──► OutboundRules (rules off, sharing off)
+ show from someone else ──► import ──► OutboundRules (rules, fix-ups and sharing off)
  speech ──► text ──► KeywordMatcher (bounded) ──► TemplateContext (escaped) ──► OSC / webhook / MIDI
  text ──► ShowReportHTML.escape + content security policy ──► exported page
 ```
@@ -82,6 +82,9 @@ index past the end, or a dictionary built from repeated keys. So:
 - On import, sharing switches (`mcpEnabled`, `networkEnabled`,
   `mosEnabled`) are turned off. Opening a listener or starting to send is
   this Mac's choice, never the file's.
+- On import, every fix-up arrives turned off, and the operator is told how
+  many. A fix-up changes what rules hear, so someone else's could make
+  ordinary speech fire a cue, or stop a rule from hearing its phrase.
 - A new kind of action that sends data, and a new setting that opens a
   port or contacts a host, must be added to `OutboundRules` with a test.
 - Hosts are judged the way the system resolver reads them (`inet_aton`),
@@ -348,3 +351,4 @@ it) and `/security-review` on the change.
 | 2026-12-25 | Updates: a check or download begun before Start could open a window mid-show | `ShowSafeUserDriver` |
 | 2026-12-25 | Updates: where Wilco can't write to its own folder, a download ending mid-show could ask for a password and hold up cues until answered | Capture stops a download, and Install is refused while capturing |
 | 2026-12-25 | Releases: the feed step signed the image downloaded from GitHub, and picked Sparkle's tools by tag | Signs the local image after comparing; tools matched by commit |
+| 2026-12-26 | Fix-ups in a show file weren't cleaned or limited, so a crafted one could hold any number of any length, checked against every final line | `FileRepair` cleans them, drops damaged ones and any over 80 characters, and keeps at most 200 |

@@ -51,3 +51,64 @@ public struct FixUp: Codable, Hashable, Identifiable, Sendable {
     /// Room for ``maximumLength`` characters of any ordinary script.
     private static let maximumInputBytes = 2_000
 }
+
+// MARK: Adding by hand
+
+extension FixUp {
+    /// Why a pair can't be added.
+    public enum Refusal: Equatable, Sendable {
+        /// A text has no letter or digit.
+        case blank
+        /// A text is over ``FixUp/maximumLength``.
+        case tooLong
+        /// Both texts are exactly the same.
+        case same
+        /// This fix-up already has the same `find`.
+        case taken(by: FixUp)
+        /// The list has ``FixUp/maximumCount``.
+        case full
+
+        /// What to tell the person, or `nil` when it's plain to see.
+        public var message: String? {
+            switch self {
+            case .blank, .same: nil
+            case .tooLong: "Each side can have up to \(FixUp.maximumLength) characters."
+            case .taken(let fixUp): "“\(fixUp.find)” already has a fix-up."
+            case .full: "This show has \(FixUp.maximumCount) fix-ups, the most it can keep."
+            }
+        }
+    }
+
+    /// Why this pair can't join `list`, or `nil` when it can.
+    public static func refusal(find: String, replacement: String, in list: [FixUp]) -> Refusal? {
+        guard let cleanFind = cleaned(find), let cleanReplacement = cleaned(replacement) else {
+            let isTooLong = [find, replacement].contains { text in
+                cleaned(text) == nil && text.contains { $0.isLetter || $0.isNumber }
+            }
+            return isTooLong ? .tooLong : .blank
+        }
+        guard cleanFind != cleanReplacement else { return .same }
+        let words = FixUp(find: cleanFind, replacement: cleanReplacement).words
+        if let taken = list.first(where: { $0.words == words }) { return .taken(by: taken) }
+        return list.count < maximumCount ? nil : .full
+    }
+
+    /// `list` with this pair at the end, tidied and on, or `nil` when it
+    /// can't be added.
+    public static func adding(find: String, replacement: String, to list: [FixUp]) -> [FixUp]? {
+        guard refusal(find: find, replacement: replacement, in: list) == nil,
+              let find = cleaned(find), let replacement = cleaned(replacement) else { return nil }
+        return list + [FixUp(find: find, replacement: replacement)]
+    }
+
+    /// The warning for phrases a fix-up stops rules hearing, or `nil` for none.
+    public static func silencedWarning(_ phrases: [String]) -> String? {
+        guard !phrases.isEmpty else { return nil }
+        // Phrases come from the show, so can be any length.
+        var named = phrases.prefix(3).map { "“\($0.count > 40 ? $0.prefix(40) + "…" : $0[...])”" }
+        if named.count == 1 { return "A rule or highlight listens for \(named[0]) and won’t hear it any more." }
+        if phrases.count > named.count { named.append("\(phrases.count - named.count) more") }
+        let list = named.dropLast().joined(separator: ", ") + " and " + named[named.count - 1]
+        return "Rules or highlights listen for \(list) and won’t hear them any more."
+    }
+}

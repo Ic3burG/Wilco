@@ -3015,3 +3015,62 @@ Neither found a way to install a fake update through GitHub alone.
 
 - Unchanged from the 0.5.2 entry above. First: **update a real 0.5.1 to 0.5.2**
   with Check for Updates…, while not capturing.
+
+## 2026-12-26: Fix-ups for names still misheard
+
+The other half of part 2 of learning from shows. Tested, not yet verified in
+the app.
+
+### Features
+
+- **A show can hold fix-ups:** heard this, write that. Each final line is
+  corrected before rules, highlights, the screen, the transcript and paired
+  browsers get it. Previews aren't. A corrected line can fire a cue.
+- **What was heard is kept** in the transcript as `heard`, only on lines that
+  changed. Accuracy and the misheard-name checks read it.
+- **Settings › Speech › Fix-ups** lists them, with a switch and **Remove** on
+  each, and two fields and **Add** below. A warning names any rule or highlight
+  phrase a fix-up would stop from being heard. Changes work during capture from
+  the next line and restart nothing.
+- **Review offers one** when a name was in the channel's vocabulary and was
+  still misheard the same way on 3 clips. It doesn't offer one where the wrong
+  form might mean something else or where it would silence a rule. At most 5.
+- **Imported fix-ups arrive turned off,** and the import message says how many.
+  They change what rules hear.
+- A fix-up offer that can't be added now says why: that wrong form already has a
+  fix-up, or the list is full.
+
+### Fixes
+
+- **Fix-ups in a show file are cleaned and limited** as it is read: 80 characters
+  a side, 200 a show, damaged ones skipped. Found before release; in the security
+  model's §8.
+- A fix-up that only changes capitals or spacing no longer counts as silencing a
+  rule, because rules ignore both.
+
+### Docs
+
+- User guide, Quick Answers and the OSC guide cover fix-ups. The spec has the
+  matching, limits, offer rules and known limits. Security model §4.2 has the
+  import rule.
+
+### Testing
+
+- 1,215 package tests and the app build pass on this Mac.
+- **Not tested:** anything in the app, and offers on real sessions.
+- **Known limits:** a regular expression that needs words around the wrong form,
+  or a rule whose surrounding words don't come up in the session, can't be
+  spotted. Nothing is offered while the wrong form is itself in the vocabulary.
+
+### Next steps / where we left off
+
+- **Try it in the app:** add a fix-up by hand, say the wrong form, and check the
+  screen, the `.jsonl` and a notification rule. Look at the list in light and
+  dark.
+- **Check it on real sessions** once the late December ones are labelled: count
+  the offers at limits of 2 and 3 clips, and judge each one. The limit is 3
+  for now.
+- Then **Check Clips** (part 3).
+- Still open from 0.5.2: update a real 0.5.1 to 0.5.2 while not capturing; Save
+  As New… from the quit prompt; the disk image's first-run window size; a short
+  capture with WhisperKit 1.2.0; the session list's show names.

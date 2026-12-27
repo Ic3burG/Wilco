@@ -286,6 +286,15 @@ extension ShowDocument {
             matcher.isHeard(index, in: change.before, words: change.wordsBefore)
                 && !matcher.isHeard(index, in: change.after, words: change.wordsAfter)
         }
+
+        /// Whether a phrase has the wrong form in it. Not when only capitals
+        /// change, or how words are split, which matching ignores anyway.
+        func isRewritten(_ phrase: String, by fixUp: FixUpText.Matcher) -> Bool {
+            let after = fixUp.applying(to: phrase)
+            guard after != phrase else { return false }
+            if matcher.mode == .regularExpression { return after.lowercased() != phrase.lowercased() }
+            return KeywordMatcher.tokens(after).joined() != KeywordMatcher.tokens(phrase).joined()
+        }
     }
 
     fileprivate var listeners: [Listener] {
@@ -298,13 +307,31 @@ extension ShowDocument {
     /// those that match its `find` and not its `replacement`. Each phrase is
     /// judged by itself, as its rule matches. None when the fix-up is off.
     public func phrasesSilenced(by fixUp: FixUp) -> [String] {
+        Self.phrasesSilenced(by: fixUp, among: listeners)
+    }
+
+    /// The same for many fix-ups, by ID, leaving out those that silence
+    /// nothing. Runs off the main thread, since a long list against many
+    /// rules takes a while, and stops early when its task is cancelled.
+    @concurrent public func phrasesSilenced(byEach fixUps: [FixUp]) async -> [FixUp.ID: [String]] {
+        let listeners = listeners
+        var silenced: [FixUp.ID: [String]] = [:]
+        for fixUp in fixUps {
+            guard !Task.isCancelled else { break }
+            let phrases = Self.phrasesSilenced(by: fixUp, among: listeners)
+            if !phrases.isEmpty { silenced[fixUp.id] = phrases }
+        }
+        return silenced
+    }
+
+    private static func phrasesSilenced(by fixUp: FixUp, among listeners: [Listener]) -> [String] {
         guard fixUp.isEnabled else { return [] }
         let matcher = FixUpText.Matcher([fixUp])
         let change = Change(before: fixUp.find, after: fixUp.replacement)
         var seen: Set<String> = []
         return listeners.flatMap { listener in
             listener.matcher.phrases.enumerated()
-                .filter { matcher.changes($0.element) || listener.loses(phrase: $0.offset, to: change) }
+                .filter { listener.isRewritten($0.element, by: matcher) || listener.loses(phrase: $0.offset, to: change) }
                 .map(\.element)
         }
         .filter { seen.insert($0).inserted }

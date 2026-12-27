@@ -130,7 +130,7 @@ default `{text}` argument.
 
 | Placeholder | Becomes | Example |
 |---|---|---|
-| `{text}` | The whole line that was heard | `Lights 12 go` |
+| `{text}` | The whole line that was heard, after any [fix-ups](UserGuide.md#settings-speech) | `Lights 12 go` |
 | `{channel}` | The channel's name | `SM` |
 | `{keyword}` | The first phrase that matched | `go` |
 | `{rule}` | The rule's name | `LX Go` |

@@ -11,6 +11,7 @@ struct GuideControlTests {
     static let pages: [String: SettingsPage] = [
         "SettingsView": .audio,
         "SpeechSettingsView": .speech,
+        "FixUpsSection": .speech,
         "DestinationSettingsView": .destinations,
         "AutomationSettingsView": .rules,
         "ActionEditor": .rules,

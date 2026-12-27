@@ -122,6 +122,55 @@ import Testing
         #expect(one.words == other.words)
     }
 
+    // MARK: Adding by hand
+
+    @Test func addingCleansBothTexts() throws {
+        let list = try #require(FixUp.adding(find: " T\nTime ", replacement: "Tea  Time", to: []))
+        #expect(list.map(\.find) == ["T Time"])
+        #expect(list.map(\.replacement) == ["Tea Time"])
+        #expect(list.map(\.isEnabled) == [true])
+        let two = try #require(FixUp.adding(find: "Curby", replacement: "Kirby", to: list))
+        #expect(two.map(\.find) == ["T Time", "Curby"])
+        #expect(two[0] == list[0])
+    }
+
+    @Test func addingRefusesRepeatsAndBlanks() {
+        func refusal(_ find: String, _ replacement: String, _ list: [FixUp] = []) -> FixUp.Refusal? {
+            let refusal = FixUp.refusal(find: find, replacement: replacement, in: list)
+            #expect((FixUp.adding(find: find, replacement: replacement, to: list) == nil) == (refusal != nil))
+            return refusal
+        }
+        #expect(refusal("", "Tea Time") == .blank)
+        #expect(refusal("T Time", " … ") == .blank)
+        #expect(refusal(String(repeating: "a", count: 81), "Tea Time") == .tooLong)
+        #expect(refusal("T Time", String(repeating: "a", count: 1_000_000)) == .tooLong)
+        #expect(refusal("Tea  Time", "Tea Time ") == .same)
+        // Only the capitals or the hyphen are wrong, which is worth putting right.
+        #expect(refusal("tea time", "Tea Time") == nil)
+        #expect(refusal("Tea-Time", "Tea Time") == nil)
+        // The same words are the same find, on or off.
+        for find in ["T Time", "t-time", "T. TIME"] {
+            #expect(refusal(find, "Tee Time", [tea]) == .taken(by: tea), "\(find)")
+        }
+        let off = FixUp(find: "T Time", replacement: "Tea Time", isEnabled: false)
+        #expect(refusal("T Time", "Tea Time", [off]) == .taken(by: off))
+
+        let full = (0..<FixUp.maximumCount).map { FixUp(find: "Wrong \($0)", replacement: "Right \($0)") }
+        #expect(refusal("T Time", "Tea Time", full) == .full)
+        #expect(refusal("wrong 7", "Tea Time", full) == .taken(by: full[7]))
+        #expect(refusal("T Time", "Tea Time", Array(full.dropLast())) == nil)
+    }
+
+    @Test func silencedWarningNamesThePhrases() {
+        #expect(FixUp.silencedWarning([]) == nil)
+        #expect(FixUp.silencedWarning(["T Time"]) == "A rule or highlight listens for “T Time” and won’t hear it any more.")
+        #expect(FixUp.silencedWarning(["T Time", "T"]) == "Rules or highlights listen for “T Time” and “T” and won’t hear them any more.")
+        #expect(FixUp.silencedWarning(["a", "b", "c", "d", "e"])
+            == "Rules or highlights listen for “a”, “b”, “c” and 2 more and won’t hear them any more.")
+        // A pattern from a file can be any length.
+        #expect((FixUp.silencedWarning([String(repeating: "a", count: 10_000)])?.count ?? 0) < 200)
+    }
+
     @Test func decodingFillsMissingIDAndSwitch() throws {
         let data = Data(#"{"find":"T Time","replacement":"Tea Time"}"#.utf8)
         let fixUp = try JSONDecoder().decode(FixUp.self, from: data)

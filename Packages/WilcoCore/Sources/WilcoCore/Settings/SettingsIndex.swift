@@ -27,6 +27,7 @@ public enum SettingsIndex {
         Entry("Language for New Channels", .speech, keywords: ["english", "locale", "default"]),
         Entry("Whisper Model", .speech, keywords: ["open", "model", "size"]),
         Entry("Vocabulary", .speech, keywords: ["global", "terms", "words", "names"]),
+        Entry("Fix-ups", .speech, keywords: ["replace", "misheard", "correct", "names"]),
         Entry("Voice Changes", .speech, keywords: ["speaker", "exchange", "threshold"]),
         Entry("Telling Voices Apart", .speech, keywords: ["stricter", "looser", "speaker"]),
         Entry("New Exchange Gap", .speech, keywords: ["seconds", "voice"]),
