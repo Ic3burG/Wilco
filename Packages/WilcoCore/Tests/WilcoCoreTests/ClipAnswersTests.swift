@@ -119,6 +119,62 @@ struct ClipAnswersTests {
         #expect(loaded.answered.isEmpty)
     }
 
+    private func entry(_ clip: UUID, _ text: String) -> String {
+        #"{"clip":"\#(clip.uuidString)","text":"\#(text)"}"#
+    }
+
+    private func write(_ entries: [String], in folder: URL) throws -> (url: URL, data: Data) {
+        let url = folder.appendingPathComponent("answers.json")
+        let data = Data(#"{"version":1,"answers":[\#(entries.joined(separator: ","))]}"#.utf8)
+        try data.write(to: url)
+        return (url, data)
+    }
+
+    /// Saving writes the whole file, so it would lose what wasn't read.
+    @Test(arguments: ["7", #"{"clip":"nope","text":"standby"}"#, #"{"clip":"6F1C1B52-7C1E-4C55-9D0B-0A4E5B9B3A10","text":" "}"#])
+    func anEntryThatCannotBeReadIsNotLost(_ bad: String) throws {
+        let s = try session([.disputed, .disputed])
+        defer { remove(s.transcript) }
+        let file = try write([entry(s.clips[0].id, "standby Tea Time"), bad], in: s.folder)
+
+        #expect(throws: ClipAnswers.NotAllRead.self) {
+            try ClipsFolder.record(ClipAnswer(clip: s.clips[1].id, text: "go"), in: s.folder)
+        }
+        #expect(try Data(contentsOf: file.url) == file.data)
+        let loaded = try load(s.transcript)
+        #expect(loaded.answered == [s.clips[0].id])
+        #expect(loaded.labels.clips[0].answer == "standby Tea Time")
+    }
+
+    @Test func entriesPastTheLimitAreNotLost() throws {
+        let s = try session([.disputed, .disputed])
+        defer { remove(s.transcript) }
+        let full = [entry(s.clips[0].id, "standby Tea Time")]
+            + (1..<ClipAnswers.maximumRead).map { _ in entry(UUID(), "go") }
+        for entries in [full, full + [entry(UUID(), "go")]] {
+            let file = try write(entries, in: s.folder)
+            #expect(throws: ClipAnswers.NotAllRead.self) {
+                try ClipsFolder.record(ClipAnswer(clip: s.clips[1].id, text: "go"), in: s.folder)
+            }
+            #expect(try Data(contentsOf: file.url) == file.data)
+            #expect(try load(s.transcript).labels.clips[0].answer == "standby Tea Time")
+        }
+        // A full list can still have an answer changed.
+        _ = try write(full, in: s.folder)
+        try ClipsFolder.record(ClipAnswer(clip: s.clips[0].id, text: "standby T Time"), in: s.folder)
+        #expect(try load(s.transcript).labels.clips[0].answer == "standby T Time")
+    }
+
+    @Test func repeatedClipsStillSave() throws {
+        let s = try session([.disputed, .disputed])
+        defer { remove(s.transcript) }
+        let clip = s.clips[0].id
+        _ = try write([entry(clip, "standby T Time"), entry(clip, "standby Tea Time")], in: s.folder)
+        try ClipsFolder.record(ClipAnswer(clip: s.clips[1].id, text: "go"), in: s.folder)
+        #expect(try ClipsFolder.loadAnswers(in: s.folder).answers
+            == [ClipAnswer(clip: clip, text: "standby Tea Time"), ClipAnswer(clip: s.clips[1].id, text: "go")])
+    }
+
     @Test func answersAreCleaned() throws {
         #expect(ClipAnswer.cleaned(" Standby\nTea\u{0}Time\r\n\t cue  five ") == "Standby Tea Time cue five")
         #expect(ClipAnswer.cleaned(" \n ") == nil)

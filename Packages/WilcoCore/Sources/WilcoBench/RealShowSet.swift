@@ -34,9 +34,10 @@ public struct RealShowSet: Sendable {
     /// What the live transcript said on the night, against the answers.
     public var live: WordErrors
     /// Sessions with labelled clips; usable clips agreed by the voters and
-    /// checked by hand; labels without an answer; clips the keeper dropped
-    /// because its queue was full, plus answered clips whose audio couldn't
-    /// be read. `agreed + checked` is `clips.count`.
+    /// checked by hand; labels without an answer, leaving out clips a person
+    /// said aren't speech; clips the keeper dropped because its queue was
+    /// full, plus answered clips whose audio couldn't be read.
+    /// `agreed + checked` is `clips.count`.
     public var counts: (sessions: Int, agreed: Int, checked: Int, disputed: Int, dropped: Int)
 
     /// Longest quiet kept between an exchange's clips. Longer pauses on the
@@ -106,7 +107,8 @@ public struct RealShowSet: Sendable {
             for record in session.manifest.clips {
                 guard let label = labels[record.id] else { continue }
                 guard let answer = label.answer else {
-                    counts.disputed += 1
+                    // Settled with no words: "Not speech".
+                    if !session.answered.contains(record.id) { counts.disputed += 1 }
                     continue
                 }
                 // An answered clip whose audio can't be read counts only as dropped.

@@ -43,6 +43,16 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
     public var version = 1
     /// One per clip.
     public private(set) var answers: [ClipAnswer] = []
+    /// Whether the file held entries that aren't in `answers`: ones that
+    /// couldn't be used, or past ``maximumRead``. Never written, and no part
+    /// of being equal. Repeats of a clip don't count.
+    private(set) var isPartial = false
+
+    private enum CodingKeys: String, CodingKey { case version, answers }
+
+    public static func == (a: ClipAnswers, b: ClipAnswers) -> Bool {
+        a.version == b.version && a.answers == b.answers
+    }
 
     public init() {}
 
@@ -54,13 +64,19 @@ public struct ClipAnswers: Codable, Equatable, Sendable {
         var list = try container.nestedUnkeyedContainer(forKey: .answers)
         for _ in 0..<Self.maximumRead where !list.isAtEnd {
             if let answer = try? list.decode(ClipAnswer.self) {
-                if let tidy = try? answer.tidied() { set(tidy) }
+                if let tidy = try? answer.tidied() { set(tidy) } else { isPartial = true }
             } else {
+                isPartial = true
                 // A failed read stays where it is, so step over the entry.
                 _ = try? list.superDecoder()
             }
         }
+        if !list.isAtEnd { isPartial = true }
     }
+
+    /// The file holds entries this build can't read or has no room for, so
+    /// writing it back would lose some.
+    public struct NotAllRead: Error {}
 
     /// Adds an answer, in place of any earlier one for the same clip.
     public mutating func set(_ answer: ClipAnswer) {

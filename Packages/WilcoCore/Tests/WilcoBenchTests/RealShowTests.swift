@@ -76,6 +76,24 @@ struct RealShowTests {
         #expect(set.agreeingVoters[1].isEmpty)
     }
 
+    /// "Not speech" settles a clip, so it is no longer one the voters disputed.
+    @Test func notSpeechIsNotDisputed() throws {
+        let show = try FakeShow()
+        let a = show.record(at: 10), b = show.record(at: 20), c = show.record(at: 30), d = show.record(at: 40)
+        try show.session(clips: [
+            (a, agreed(a, "Standby lighting cue five")),
+            (b, ClipLabel(clip: b.id, words: .disputed)),
+            (c, ClipLabel(clip: c.id, words: .disputed)),
+            (d, nil),
+        ], lines: [])
+        let folder = ClipsFolder.url(forTranscript: show.folder.appending(path: "Session 2026-11-20 1930-00.jsonl"))
+        for clip in [a, b, d] { try ClipsFolder.record(ClipAnswer(clip: clip.id, text: nil), in: folder) }
+
+        let counts = try RealShowSet.load(transcripts: show.folder, sampleRate: 16_000).counts
+        let found: [Int] = [counts.sessions, counts.agreed, counts.checked, counts.disputed, counts.dropped]
+        #expect(found == [1, 0, 0, 1, 0])
+    }
+
     @Test func anUnreadableAnsweredClipCountsOnlyAsDropped() throws {
         let show = try FakeShow()
         let a = show.record(at: 10), b = show.record(at: 20), c = show.record(at: 30)
