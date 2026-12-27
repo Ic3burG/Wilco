@@ -47,6 +47,36 @@ import Testing
         #expect(applied("  “T  Time”…\nnow ") == "  “Tea Time”…\nnow ")
     }
 
+    private func applied(_ find: String, _ replacement: String, to text: String) -> String {
+        FixUpText.applying([FixUp(find: find, replacement: replacement)], to: text)
+    }
+
+    @Test func matchesPunctuationTypedInTheFind() {
+        #expect(applied("St. Mark", "Saint Mark", to: "ask St. Mark now") == "ask Saint Mark now")
+        #expect(applied("St. Mark", "Saint Mark", to: "St Mark") == "Saint Mark")
+        #expect(applied("St. Mark", "Saint Mark", to: "St.Mark") == "Saint Mark")
+        #expect(applied("D.J.", "Deejay", to: "D.J.") == "Deejay")
+        #expect(applied("D.J.", "Deejay", to: "D J") == "Deejay")
+        #expect(applied("St. Mark", "Saint Mark", to: "St, Mark") == "St, Mark")
+        #expect(applied("T Time", "Tea Time", to: "T. Time to go") == "T. Time to go")
+    }
+
+    @Test func replacesTheFindsClosingPunctuation() {
+        #expect(applied("D.J.", "Deejay", to: "D.J. go") == "Deejay go")
+        #expect(applied("D.J.", "Deejay", to: "D.J, go") == "Deejay, go")
+        #expect(applied("D.J.", "Deejay", to: "D.J . go") == "Deejay . go")
+        #expect(applied("T Time", "Tea Time", to: "T Time. Go") == "Tea Time. Go")
+    }
+
+    @Test func punctuationIsAllowedOnlyForItsOwnFind() {
+        let fixUps = [
+            FixUp(find: "St. Mark", replacement: "Saint Mark"),
+            FixUp(find: "St Mark Two", replacement: "Mark 2"),
+        ]
+        #expect(FixUpText.applying(fixUps, to: "St. Mark Two") == "Saint Mark Two")
+        #expect(FixUpText.applying(fixUps, to: "St Mark Two") == "Mark 2")
+    }
+
     @Test func disabledDoesNothing() {
         let off = FixUp(find: "T Time", replacement: "Tea Time", isEnabled: false)
         #expect(FixUpText.applying([off], to: "T Time") == "T Time")
