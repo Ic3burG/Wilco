@@ -88,14 +88,34 @@ struct ClipsToCheckTests {
         #expect(list(session([("that's enzo's mic", "something else")]), show: known).isEmpty)
     }
 
-    @Test func vocabularyIsPerChannel() {
+    /// Rules and highlights listen for ordinary words. Only the vocabulary lists names.
+    @Test func rulePhrasesAreNotNames() {
+        var rule = show, highlight = show, vocabulary = show
+        rule.rules = [AutomationRule(name: "A", phrases: ["tea time"])]
+        highlight.highlights = [HighlightRule(name: "A", phrases: ["tea time"])]
+        vocabulary.globalVocabulary = ["tea time"]
+        let lowercase = session([("it is tea time now", "it is tea thyme now")])
+        let capitalised = session([("it is Tea Time now", "it is tea thyme now")])
+        for show in [rule, highlight] {
+            #expect(list(lowercase, show: show).isEmpty)
+            #expect(list(capitalised, show: show).count == 1)
+        }
+        #expect(list(lowercase, show: vocabulary).count == 1)
+    }
+
+    @Test(arguments: ["&", "A", "a &", "& a", "A's", "'"])
+    func termsTooShortToBeNamesAreSkipped(_ term: String) {
         var show = show
-        show.highlights = [HighlightRule(name: "Names", phrases: ["tea time"], channelIDs: [deck.id])]
-        var clips = session([])
-        add([ClipVoterID.parakeetUltra: "tea time now"], to: &clips, channel: fly)
-        #expect(list(clips, show: show).isEmpty)
-        add([ClipVoterID.parakeetUltra: "tea time now"], to: &clips, channel: deck)
-        #expect(offsets(clips, show: show) == [20])
+        show.globalVocabulary = [term]
+        #expect(list(session([("take a break and go", "take the brake and go")]), show: show).isEmpty)
+    }
+
+    @Test func shortWordsInsideATermStillCount() {
+        var show = show
+        show.globalVocabulary = [" T Time ", "R&D", "A1"]
+        for text in ["is it t time yet", "ask r and d", "ask r&d", "is a1 on"] {
+            #expect(list(session([(text, "something else")]), show: show).count == 1, "\(text)")
+        }
     }
 
     // MARK: Order and limit
@@ -141,6 +161,19 @@ struct ClipsToCheckTests {
             .clipsToCheck.map(\.sessionOffset) == [20])
     }
 
+    /// Names the models agreed on elsewhere in the session do count, and keep counting.
+    @Test func agreedClipsTeachNames() {
+        var clips = session([("Enzo, stand by", "end so stand by"), ("ask Kirby", "ask curby")])
+        add([ClipVoterID.parakeetUltra: "ask Enzo"], to: &clips, words: .agreed)
+        let segments = clips.manifest.clips.map { reviewLine("ask end so", channel: deck.id, at: $0.sessionOffset) }
+        func offsets() -> [Double] {
+            ShowReview.make(segments: segments, show: show, clips: clips).clipsToCheck.map(\.sessionOffset)
+        }
+        #expect(offsets() == [0, 20])
+        answer(clips.manifest.clips[1].id, "ask Kirby", in: &clips)
+        #expect(offsets() == [0])
+    }
+
     @Test func notSpeechLeavesTheList() {
         var clips = session([("ask Enzo", "ask end so"), ("ask Enzo", "ask end so")])
         answer(clips.manifest.clips[0].id, nil, in: &clips)
@@ -165,9 +198,30 @@ struct ClipsToCheckTests {
         ])
     }
 
-    /// The name counts even when the shown spelling is the one without a capital.
-    @Test func aCapitalInARepeatCounts() {
-        #expect(list(session([("go to tea time", "Go to Tea Time.")])).count == 1)
+    /// Of one text's spellings, the one to pick is the one with the name in it.
+    @Test func theSpellingWithTheNameIsShown() {
+        var clips = session([("ask enzo", "ask Enzo.")])
+        add([ClipVoterID.parakeetUltra: "ask enzo", ClipVoterID.appleLongForm: "ask end so", ClipVoterID.whisperLarge: "Ask Enzo"], to: &clips)
+        add([ClipVoterID.parakeetUltra: "ask Enzo", ClipVoterID.appleLongForm: "Ask Enzo."], to: &clips)
+        #expect(list(clips).map(\.candidates) == [
+            [.init(voter: "Apple Long-form", text: "ask Enzo.")],
+            [.init(voter: "Apple Long-form", text: "ask end so"), .init(voter: "Whisper large-v3", text: "Ask Enzo")],
+            [.init(voter: "Parakeet Ultra", text: "ask Enzo")],
+        ])
+    }
+
+    /// It couldn't be saved as an answer.
+    @Test func textTooLongForAnAnswerIsLeftOut() {
+        let fits = "ask Enzo " + String(repeating: "x", count: ClipAnswer.maximumLength - 9)
+        #expect(list(session([(fits, "ask end so")])).first?.candidates.map(\.text) == [fits, "ask end so"])
+        #expect(list(session([(fits + "x", "ask end so")])).isEmpty)
+    }
+
+    @Test func onlySoManyDisputedClipsAreRead() {
+        var clips = session(Array(repeating: ("go", "no"), count: ClipsToCheck.maximumRead - 1))
+        let last = add([ClipVoterID.parakeetUltra: "ask Enzo"], to: &clips)
+        add([ClipVoterID.parakeetUltra: "ask Enzo"], to: &clips)
+        #expect(list(clips).map(\.id) == [last])
     }
 
     @Test(.timeLimit(.minutes(2))) func madeUpFilesStayQuick() {
@@ -189,6 +243,23 @@ struct ClipsToCheckTests {
         var crowded = session([])
         add(Dictionary(uniqueKeysWithValues: (0..<10_000).map { ("model \($0)", "ask Enzo x\($0)") }), to: &crowded)
         #expect(list(crowded).first?.candidates.count == ClipsToCheck.maximumCandidates)
+    }
+
+    /// Terms of every length, whose words the clips have but not in that
+    /// order, or one word over and over until the last.
+    @Test(.timeLimit(.minutes(5)), arguments: [
+        ["b", "c", "d", "e"], ["a"],
+    ]) func madeUpVocabularyStaysQuick(_ letters: [String]) {
+        var show = show
+        show.globalVocabulary = (1...19).map { count in
+            ((0..<count).map { letters[$0 % letters.count] } + ["z"]).joined(separator: " ")
+        } + ["tea"]
+        let text = (0..<199).map { letters.reversed()[$0 % letters.count] }.joined(separator: " ")
+        let candidates = Dictionary(uniqueKeysWithValues: (0..<ClipsToCheck.maximumCandidates).map { ("model \($0)", text) })
+        var clips = session([])
+        for _ in 0..<100 { add(candidates, to: &clips) }
+        let named = add([ClipVoterID.parakeetUltra: "tea now"], to: &clips)
+        #expect(list(clips, show: show).map(\.id) == [named])
     }
 
     // MARK: In the review

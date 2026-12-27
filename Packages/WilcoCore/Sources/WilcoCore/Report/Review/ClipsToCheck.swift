@@ -41,6 +41,8 @@ public enum ClipsToCheck {
     static let maximumRead = 1_000
     /// Most models read per clip.
     static let maximumCandidates = 8
+    /// Longest term looked for, in words.
+    static let maximumTermWords = 10
 
     /// `names` are terms known to be names. They count only where a model
     /// wrote them with a capital; the show's own names and vocabulary count
@@ -54,27 +56,30 @@ public enum ClipsToCheck {
         ).filter { $1.words == .disputed || clips.answered.contains($0) }
         guard !disputed.isEmpty else { return [] }
 
-        let terms = ShowTerms(show)
+        // Not the phrases of rules and highlights: those are often ordinary words.
+        let terms = TermIndex(MisheardNames.showNames(in: show).map(\.term) + show.globalVocabulary)
         let names = Set(names.compactMap { nameKeys($0).first })
-        var ofChannel: [UUID: TermIndex] = [:]
         var seen: Set<UUID> = []
         var found: [(clip: ClipToCheck, names: Set<String>)] = []
         for clip in clips.manifest.clips {
             guard seen.count < maximumRead else { break }
             guard let label = disputed[clip.id], seen.insert(clip.id).inserted else { continue }
-            let own = ofChannel[clip.channel] ?? terms.only(on: clip.channel)
-            ofChannel[clip.channel] = own
             var candidates: [ClipToCheck.Candidate] = []
-            var shown: Set<[String]> = []
             var held: Set<String> = []
+            /// Which candidate to show for the same words: the first spelling
+            /// with a name in it, else the first.
+            var shown: [[String]: (index: Int, hasName: Bool)] = [:]
             for voter in voters(of: label) {
                 guard let heard = Heard(label.candidates[voter] ?? "") else { continue }
-                held.formUnion(heard.names(known: names, terms: [terms.shared, own]))
-                if shown.insert(heard.words).inserted {
-                    candidates.append(.init(voter: ClipVoterID.name(for: voter), text: heard.text))
+                let names = heard.names(known: names, terms: terms)
+                held.formUnion(names)
+                if shown[heard.words].map({ !$0.hasName && !names.isEmpty }) ?? true {
+                    shown[heard.words] = (candidates.count, !names.isEmpty)
                 }
+                candidates.append(.init(voter: ClipVoterID.name(for: voter), text: heard.text))
             }
             guard !held.isEmpty else { continue }
+            candidates = shown.values.map(\.index).sorted().map { candidates[$0] }
             found.append((ClipToCheck(id: clip.id, channel: clip.channel, sessionOffset: clip.sessionOffset,
                                       duration: clip.duration, candidates: candidates), held))
         }
@@ -104,7 +109,9 @@ public enum ClipsToCheck {
     private static func nameKeys(_ term: String) -> [String] {
         // Bytes first: counting a huge text's characters is itself slow.
         guard term.utf8.count <= MisheardNames.maximumWords * 20 else { return [] }
-        let term = withPlainApostrophes(term)
+        let term = MisheardNames.withoutPossessive(withPlainApostrophes(term).trimmingCharacters(in: .whitespacesAndNewlines))
+        // "A" or "&" would be found in any line.
+        guard term.filter({ $0.isLetter || $0.isNumber }).count >= 2 else { return [] }
         // "Tea & Cake" is said, and may be written, "Tea and Cake".
         let written = term.contains("&") ? [" and ", " "].map { term.replacingOccurrences(of: "&", with: $0) } : [term]
         return written.compactMap { MisheardNames.cleaned($0) }
@@ -128,70 +135,67 @@ public enum ClipsToCheck {
             self.words = words
         }
 
-        func names(known: Set<String>, terms: [TermIndex]) -> Set<String> {
+        func names(known: Set<String>, terms: TermIndex) -> Set<String> {
             var result: Set<String> = []
             for found in NameCounts.found(in: withPlainApostrophes(text)) {
                 // A sentence's first capital proves nothing by itself.
                 if let name = nameKeys(found.term).first, !found.startsSentence || known.contains(name) { result.insert(name) }
             }
-            for index in terms { result.formUnion(index.names(in: words)) }
-            return result
+            return result.union(terms.names(in: words))
         }
     }
 
-    /// Terms by all their words, so a large vocabulary costs no more to look
-    /// through than a small one.
+    /// Terms as a tree of words, so terms that begin alike are read together:
+    /// looking at one place in a text takes at most ``maximumTermWords``
+    /// steps, however many terms there are.
     private struct TermIndex {
-        /// A way of writing a term → the one that stands for it.
-        private var names: [String: String] = [:]
-        private var lengths: Set<Int> = []
+        private struct Node {
+            /// Where each possible next word leads, in `nodes`.
+            var next: [String: Int] = [:]
+            /// The term that ends here.
+            var name: String?
+        }
+
+        private var nodes = [Node()]
 
         init(_ terms: [String]) {
             for term in terms {
                 let keys = nameKeys(term)
-                for key in keys where names[key] == nil {
-                    names[key] = keys[0]
-                    lengths.insert(key.split(separator: " ").count)
+                for key in keys { add(key.split(separator: " ").map(String.init), name: keys[0]) }
+            }
+        }
+
+        private mutating func add(_ words: [String], name: String) {
+            guard words.count <= maximumTermWords else { return }
+            var at = 0
+            for word in words {
+                if let next = nodes[at].next[word] {
+                    at = next
+                } else {
+                    nodes.append(Node())
+                    nodes[at].next[word] = nodes.count - 1
+                    at = nodes.count - 1
                 }
             }
+            if nodes[at].name == nil { nodes[at].name = name }
         }
 
         func names(in words: [String]) -> Set<String> {
             var result: Set<String> = []
-            for length in lengths where length <= words.count {
-                for start in 0...(words.count - length) {
-                    // The last word may be a possessive: "marsh's".
-                    let last = MisheardNames.withoutPossessive(words[start + length - 1])
-                    let run = words[start..<(start + length - 1)] + [last]
-                    if let name = names[run.joined(separator: " ")] { result.insert(name) }
+            // A term's last word may be a possessive: "marsh's".
+            let plain = words.map(MisheardNames.withoutPossessive)
+            for start in words.indices {
+                var at = 0
+                for index in start..<words.count {
+                    if plain[index] != words[index], let end = nodes[at].next[plain[index]], let name = nodes[end].name {
+                        result.insert(name)
+                    }
+                    guard let next = nodes[at].next[words[index]] else { break }
+                    at = next
+                    if let name = nodes[at].name { result.insert(name) }
                 }
             }
             return result
-        }
-    }
-
-    /// The show's names and what its speech models listen for.
-    private struct ShowTerms {
-        /// Channel and group names, and the vocabulary every channel has.
-        let shared: TermIndex
-        private let show: ShowDocument
-        private let sharedVocabulary: Set<String>
-        /// Channels that a rule or highlight names, so they may have more.
-        private let named: Set<UUID>
-
-        init(_ show: ShowDocument) {
-            // No rule names a new channel, so this is what they all have.
-            let vocabulary = show.vocabulary(for: UUID())
-            shared = TermIndex(MisheardNames.showNames(in: show).map(\.term) + vocabulary)
-            sharedVocabulary = Set(vocabulary)
-            named = Set((show.rules.map(\.channelIDs) + show.highlights.map(\.channelIDs)).joined())
-            self.show = show
-        }
-
-        /// The vocabulary that this channel has and not every other.
-        func only(on channel: UUID) -> TermIndex {
-            guard named.contains(channel) else { return TermIndex([]) }
-            return TermIndex(show.vocabulary(for: channel).filter { !sharedVocabulary.contains($0) })
         }
     }
 }
