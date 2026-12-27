@@ -65,11 +65,17 @@ public enum ClipAccuracy {
 
     /// The lines `liveText` is made of.
     static func liveLines(for clip: ClipRecord, in segments: [TranscriptSegment]) -> [TranscriptSegment] {
-        let from = clip.sessionOffset - leadSeconds
-        let to = clip.sessionOffset + clip.duration - endSlackSeconds
-        return segments
-            .filter { $0.isFinal && $0.channelID == clip.channel && $0.sessionOffset >= from && $0.sessionOffset < to }
+        segments
+            .filter {
+                $0.isFinal && $0.channelID == clip.channel
+                    && line(at: $0.sessionOffset, startsInClipAt: clip.sessionOffset, lasting: clip.duration)
+            }
             .sorted { $0.sessionOffset < $1.sessionOffset }
+    }
+
+    /// Whether a line on the clip's channel that starts at `offset` was said in the clip.
+    static func line(at offset: Double, startsInClipAt start: Double, lasting duration: Double) -> Bool {
+        offset >= start - leadSeconds && offset < start + duration - endSlackSeconds
     }
 
     /// Per channel: clips with an answer, and the live text's word errors against the answers.

@@ -238,7 +238,10 @@ struct ClipsToCheckTests {
         add([ClipVoterID.parakeetUltra: "ask Enzo " + String(repeating: word, count: 1_000_000)], to: &clips)
         clips.manifest.clips[0].sessionOffset = .nan
         clips.manifest.clips[0].duration = -.infinity
-        #expect(list(clips, show: show).map(\.id) == [repeated])
+        let found = list(clips, show: show)
+        #expect(found.map(\.id) == [repeated])
+        #expect(found.first?.sessionOffset == 0)
+        #expect(found.first?.duration == 0)
 
         var crowded = session([])
         add(Dictionary(uniqueKeysWithValues: (0..<10_000).map { ("model \($0)", "ask Enzo x\($0)") }), to: &crowded)

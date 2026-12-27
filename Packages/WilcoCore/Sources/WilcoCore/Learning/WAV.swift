@@ -30,7 +30,8 @@ public enum WAV {
         return data
     }
 
-    /// Decodes a mono 16-bit PCM file; anything else throws.
+    /// Decodes a mono 16-bit PCM file; anything else throws, as does one
+    /// that has been cut off.
     public static func decode(_ data: Data) throws -> (samples: [Float], sampleRate: Int) {
         let bytes = [UInt8](data)
         guard bytes.count >= 12, tag(bytes, 0) == "RIFF", tag(bytes, 8) == "WAVE" else {
@@ -50,7 +51,8 @@ public enum WAV {
                 sampleRate = Int(u32(bytes, body + 4))
             } else if id == "data" {
                 guard let sampleRate else { throw DecodeError(reason: "data before fmt") }
-                let end = min(body + size, bytes.count)
+                let end = body + size
+                guard end <= bytes.count else { throw DecodeError(reason: "cut off") }
                 var samples: [Float] = []
                 samples.reserveCapacity((end - body) / 2)
                 var i = body

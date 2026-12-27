@@ -127,6 +127,24 @@ public enum ClipsFolder {
         folder.appendingPathComponent("\(id.uuidString).wav")
     }
 
+    /// The rate clips are kept at.
+    public static let sampleRate = 16_000
+    /// Largest clip read: about a minute, three times the longest kept.
+    static let maximumAudioBytes = 2_000_000
+
+    /// A clip's audio; nil when it is missing, unreadable, too big or not
+    /// mono 16-bit at ``sampleRate``.
+    public static func samples(for id: UUID, in folder: URL) -> [Float]? {
+        let url = audioURL(for: id, in: folder)
+        // Opening something that isn't a file could wait for ever.
+        guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: maximumAudioBytes + 1), data.count <= maximumAudioBytes,
+              let decoded = try? WAV.decode(data), decoded.sampleRate == sampleRate else { return nil }
+        return decoded.samples
+    }
+
     public static func loadManifest(in folder: URL) -> ClipManifest? {
         load(ClipManifest.self, named: manifestName, in: folder)
     }

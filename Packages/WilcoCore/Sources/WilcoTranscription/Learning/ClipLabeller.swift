@@ -11,7 +11,7 @@ public struct ClipLabeller: Sendable {
     private let voters: [any ClipVoter]
     private let diarizers: [any ClipDiarizer]
 
-    static let sampleRate = 16_000
+    static let sampleRate = ClipsFolder.sampleRate
     /// Clips a channel needs before its voices are grouped.
     static let minimumVoiceClips = 3
 
@@ -64,7 +64,7 @@ public struct ClipLabeller: Sendable {
         let channels = Dictionary((show?.channels ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for record in toLabel {
             try await stopIfCancelled(save)
-            if let samples = Self.samples(of: record, in: folder) {
+            if let samples = ClipsFolder.samples(for: record.id, in: folder) {
                 let channel = channels[record.channel]
                 let candidates = await transcribe(
                     samples,
@@ -155,7 +155,7 @@ public struct ClipLabeller: Sendable {
             var clips: [ClipRecord] = []
             var audio: [[Float]] = []
             for record in byChannel[channel] ?? [] {
-                guard let samples = Self.samples(of: record, in: folder) else { continue }
+                guard let samples = ClipsFolder.samples(for: record.id, in: folder) else { continue }
                 clips.append(record)
                 audio.append(samples)
             }
@@ -192,14 +192,5 @@ public struct ClipLabeller: Sendable {
             }
         }
         return voices
-    }
-
-    /// The clip's audio, or nil when it is missing, unreadable or not 16 kHz.
-    static func samples(of record: ClipRecord, in folder: URL) -> [Float]? {
-        guard let data = try? Data(contentsOf: ClipsFolder.audioURL(for: record.id, in: folder)),
-              let decoded = try? WAV.decode(data),
-              decoded.sampleRate == sampleRate
-        else { return nil }
-        return decoded.samples
     }
 }

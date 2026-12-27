@@ -13,6 +13,13 @@ struct ReviewView: View {
             .onChange(of: app.learning.progress.finishedSessions, initial: true) { _, finished in
                 model.labelsChanged(finishedSessions: finished)
             }
+            // Here rather than on the card, which goes once every clip is answered.
+            .sheet(item: $model.clipsBeingChecked) { CheckClipsView(checking: $0, model: model) }
+            // The window closed, or another session was chosen.
+            .onDisappear {
+                model.clipsBeingChecked = nil
+                app.clipPlayer.stop()
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -60,6 +67,9 @@ struct ReviewView: View {
                                 FindingCard(finding: finding, review: review, model: model).opacity(0.6)
                             }
                         }
+                    }
+                    if !review.clipsToCheck.isEmpty {
+                        CheckClipsCard(clips: review.clipsToCheck, model: model)
                     }
                     SectionTitle(text: "This show over time").padding(.top, 14)
                     TrendTable(review: review, loading: model.history == nil)

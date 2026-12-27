@@ -73,8 +73,25 @@ final class ReportModel {
     private var reviewInput: ReviewInput?
     private var reviewTask: Task<Void, Never>?
     private var historyTask: Task<Void, Never>?
+    private var clipsTask: Task<Void, Never>?
     /// How many sessions had finished labels when they were last read.
     private var labelledSessions: Int?
+
+    /// What the Check Clips sheet is working through: one session's clips as
+    /// they were when it opened, whatever is selected or answered since.
+    struct ClipsBeingChecked: Identifiable {
+        let id = UUID()
+        let transcript: URL
+        let report: ShowReport
+        let clips: [ClipToCheck]
+    }
+
+    /// Nil while the sheet is closed.
+    var clipsBeingChecked: ClipsBeingChecked? {
+        didSet { readAnsweredHistory() }
+    }
+    /// An answer was saved since the history was last asked for.
+    private var historyMissesAnswers = false
 
     /// Findings hidden with Dismiss, as `review.dismissed` keys.
     private(set) var dismissed: Set<String> = Set(UserDefaults.standard.stringArray(forKey: ReportModel.dismissedKey) ?? [])
@@ -236,13 +253,49 @@ final class ReportModel {
         guard finishedSessions != labelledSessions else { return }
         labelledSessions = finishedSessions
         if history != nil { loadHistory() }
-        guard let url = reviewInput?.url else { return }
-        Task {
+        reloadClips()
+    }
+
+    /// Reads the selected session's clips again and reviews it with them.
+    private func reloadClips() {
+        // A slower, older read must not replace a newer one.
+        clipsTask?.cancel()
+        let loading = loadTask
+        clipsTask = Task {
+            // A session still loading may have read its clips already.
+            await loading?.value
+            guard !Task.isCancelled, let url = reviewInput?.url else { return }
             let clips = await Task.detached(priority: .utility) { SessionClips.load(forTranscript: url) }.value
-            guard reviewInput?.url == url else { return }
+            guard !Task.isCancelled, reviewInput?.url == url else { return }
             reviewInput?.clips = clips
             rebuildReview()
         }
+    }
+
+    /// Opens the Check Clips sheet on the selected session.
+    func checkClips() {
+        guard let report, let url = reviewInput?.url, let clips = review?.clipsToCheck, !clips.isEmpty else { return }
+        clipsBeingChecked = ClipsBeingChecked(transcript: url, report: report, clips: clips)
+    }
+
+    /// Saves a person's answer beside the session it was given for, which may
+    /// not be the one selected by now. Returns once it is on disk; the Review
+    /// catches up after that.
+    func record(_ answer: ClipAnswer, for transcript: URL) async throws {
+        try await ClipAnswerWriter.shared.record(answer, in: ClipsFolder.url(forTranscript: transcript))
+        historyMissesAnswers = true
+        if selection == transcript { reloadClips() }
+        // The sheet may have closed while this was being saved.
+        readAnsweredHistory()
+    }
+
+    /// Once the sheet is closed, reads the history again if anything was
+    /// answered, so other sessions' reviews count it. A read already under
+    /// way may have missed the answer, so it starts over.
+    private func readAnsweredHistory() {
+        guard clipsBeingChecked == nil, historyMissesAnswers else { return }
+        historyMissesAnswers = false
+        loadHistory()
     }
 
     private func loadHistoryIfNeeded() {
@@ -286,6 +339,8 @@ final class ReportModel {
     private func load() {
         loadTask?.cancel()
         reviewTask?.cancel()
+        clipsTask?.cancel()
+        clipsBeingChecked = nil
         report = nil
         review = nil
         reviewInput = nil

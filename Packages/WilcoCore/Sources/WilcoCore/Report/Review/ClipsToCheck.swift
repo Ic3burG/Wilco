@@ -94,7 +94,7 @@ public enum ClipsToCheck {
             }
             .sorted { (-$0.common, $0.at, $0.clip.id.uuidString) < (-$1.common, $1.at, $1.clip.id.uuidString) }
             .prefix(maximum)
-            .map(\.clip)
+            .map(\.clip.repaired)
             .filter { !clips.answered.contains($0.id) }
     }
 

@@ -64,6 +64,16 @@ extension TranscriptSegment {
     }
 }
 
+extension ClipToCheck {
+    /// Clips are kept at under 20 seconds, so a minute is generous.
+    var repaired: ClipToCheck {
+        var copy = self
+        copy.sessionOffset = sessionOffset.repaired(in: 0...FileLimits.maximumSessionSeconds)
+        copy.duration = duration.repaired(in: 0...60)
+        return copy
+    }
+}
+
 extension ChannelMinute {
     public var repaired: ChannelMinute {
         var copy = self

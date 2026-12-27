@@ -129,6 +129,8 @@ final class AppModel {
     let installer: ModelInstaller
     /// Labels kept clips after shows, when nothing is capturing.
     @ObservationIgnored private(set) var learning: LearningController!
+    /// Plays saved clips in the Review, when nothing is capturing.
+    @ObservationIgnored private(set) var clipPlayer: ClipPlayer!
     /// The browser viewer (Settings › Sharing). Off at every launch.
     let sharing = SharingController()
 
@@ -189,6 +191,7 @@ final class AppModel {
             isCapturing: { [weak self] in self?.isCapturing ?? true },
             lastCaptureStop: { [weak self] in self?.lastCaptureStop }
         )
+        clipPlayer = ClipPlayer(isCapturing: { [weak self] in self?.isCapturing ?? true })
         // Before labelling or capture can open a session's files.
         moveOldSessionsToTrash()
         learning.start()
@@ -299,15 +302,17 @@ final class AppModel {
 
     func startCapture() async {
         learning.captureStarted()
+        clipPlayer.stop()
         guard await hasMicrophoneAccess() else {
             lastMessage = "Wilco can't use audio input. Allow it in System Settings › Privacy & Security › Microphone, then start capture again."
             return
         }
         // A second press while the access check was pending.
         guard !isCapturing else { return }
-        // The microphone prompt may have let labelling start meanwhile; stop it,
-        // with no await before capture state is set.
+        // The microphone prompt may have let labelling or a clip start meanwhile;
+        // stop them, with no await before capture state is set.
         learning.captureStarted()
+        clipPlayer.stop()
         let start = Date()
         sessionStart = start
         keepAwake()
