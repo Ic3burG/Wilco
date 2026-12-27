@@ -1,0 +1,294 @@
+import Foundation
+import Testing
+@testable import WilcoCore
+
+@Suite("Fix-up suggestions")
+struct FixUpSuggestionTests {
+    typealias Pairs = [(said: String, live: String)]
+
+    let base = MisheardNamesTests()
+    let wrong = (said: "Go to Tea Time now.", live: "Go to T Time now.")
+
+    /// Knows "Tea Time" already.
+    var show: ShowDocument { ShowDocument(name: "Show", channels: [base.sm], globalVocabulary: ["Tea Time"]) }
+
+    func times(_ count: Int, _ pair: (said: String, live: String)) -> Pairs { Array(repeating: pair, count: count) }
+
+    /// What a review of one session with these clips offers. `earlier` was
+    /// recorded with `earlierShow`.
+    func offers(_ pairs: Pairs, show: ShowDocument? = nil, earlier: Pairs = [], earlierShow: ShowDocument? = nil) -> [FixUpSuggestion] {
+        let show = show ?? self.show
+        let session = base.session(pairs)
+        var misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        misheard.add(base.found(earlier, show: earlierShow ?? show))
+        return FixUpSuggestions.suggest(misheard: misheard, show: show, segments: session.segments)
+    }
+
+    func written(_ offers: [FixUpSuggestion]) -> [String] { offers.map { "\($0.fixUp.find) → \($0.fixUp.replacement)" } }
+
+    // MARK: When one is offered
+
+    @Test func offeredAtThreeClipsAcrossSessions() throws {
+        let offer = try #require(offers(times(2, wrong), earlier: [wrong]).first)
+        #expect(offer.fixUp.find == "T Time")
+        #expect(offer.fixUp.replacement == "Tea Time")
+        #expect(offer.fixUp.isEnabled)
+        #expect(offer.clips == 3)
+        #expect(offer.changedLines == 2)
+    }
+
+    @Test func notOfferedAtTwo() {
+        #expect(offers([wrong], earlier: [wrong]).isEmpty)
+        #expect(offers(times(3, wrong)).count == 1)
+    }
+
+    @Test func clipsFromBeforeTheNameWasAddedDoNotCount() {
+        let before = ShowDocument(name: "Show", channels: [base.sm])
+        #expect(offers(times(2, wrong), earlier: times(5, wrong), earlierShow: before).isEmpty)
+        #expect(offers(times(2, wrong), earlier: times(5, wrong)).map(\.clips) == [7])
+    }
+
+    @Test func notOfferedForANameTheShowNoLongerKnows() {
+        var forgotten = show
+        forgotten.globalVocabulary = []
+        #expect(offers([], show: forgotten, earlier: times(3, wrong), earlierShow: show).isEmpty)
+        #expect(offers([], earlier: times(3, wrong)).count == 1)
+    }
+
+    @Test func notOfferedWhenAnAnswerContainsIt() {
+        for said in ["Meet at t time.", "It is T Time's turn.", "It is T Time’s turn."] {
+            #expect(offers(times(3, wrong) + [(said, said)]).isEmpty, "\(said)")
+            // Said on a clip with no live line, or in an earlier session.
+            #expect(offers(times(3, wrong) + [(said, "")]).isEmpty, "\(said)")
+            #expect(offers(times(3, wrong), earlier: [(said, said)]).isEmpty, "\(said)")
+        }
+        // Parts of words are something else.
+        #expect(offers(times(3, wrong) + [("Set the t timer.", "Set the t timer.")]).count == 1)
+    }
+
+    @Test func notOfferedForCallWords() {
+        for live in ["Go to standby now.", "Go to cue five now.", "Go to ten now."] {
+            #expect(offers(times(3, (wrong.said, live))).isEmpty, "\(live)")
+        }
+    }
+
+    /// Replacing these everywhere would wreck lines about something else.
+    @Test func notOfferedForSmallWordsOrALetter() {
+        var enzo = show
+        enzo.globalVocabulary = ["Enzo"]
+        for live in ["Ask and so now.", "Ask Q now."] {
+            #expect(offers(times(3, ("Ask Enzo now.", live)), show: enzo).isEmpty, "\(live)")
+        }
+        #expect(written(offers(times(3, ("Ask Enzo now.", "Ask end so now.")), show: enzo)) == ["end so → Enzo"])
+    }
+
+    @Test func notOfferedWhenTwoNamesClaimIt() {
+        var both = show
+        both.globalVocabulary.append("Tee Time")
+        let other = (said: "Go to Tee Time now.", live: "Go to T Time now.")
+        #expect(offers(times(4, wrong) + [other], show: both).isEmpty)
+        // It needn't be in the vocabulary to be who was meant.
+        #expect(offers(times(4, wrong) + [other]).isEmpty)
+        #expect(offers(times(4, wrong), show: both).count == 1)
+    }
+
+    /// The parts of a longer name are wrong on the same clips as the whole.
+    @Test func partsOfTheNameAreNotAnotherName() {
+        let joined = (said: "Go to Tea Time now.", live: "Go to Teatime now.")
+        #expect(written(offers(times(3, joined))) == ["Teatime → Tea Time"])
+        // Here the part was said by itself.
+        #expect(offers(times(3, joined) + [("Ask for Time now.", "Ask for Teatime now.")]).isEmpty)
+    }
+
+    @Test func notOfferedWhenARuleListensForIt() {
+        var listening = show
+        listening.rules = [AutomationRule(name: "Tea", phrases: ["stand by t-time"])]
+        #expect(offers(times(3, wrong), show: listening).isEmpty)
+        listening.rules[0].isEnabled = false
+        #expect(offers(times(3, wrong), show: listening).count == 1)
+        listening.highlights = [HighlightRule(name: "Tea", phrases: ["T Time"])]
+        #expect(offers(times(3, wrong), show: listening).isEmpty)
+    }
+
+    @Test func phrasesSilencedAreThoseTheFixUpChanges() {
+        let fixUp = FixUp(find: "T Time", replacement: "Tea Time")
+        var listening = show
+        listening.rules = [AutomationRule(name: "A", phrases: ["T Time go", "Tea Time", "t timer"]),
+                           AutomationRule(name: "B", isEnabled: false, phrases: ["T Time two"])]
+        listening.highlights = [HighlightRule(name: "C", phrases: ["t time", "T Time go"])]
+        #expect(listening.phrasesSilenced(by: fixUp) == ["T Time go", "t time"])
+    }
+
+    /// Someone else on the show is called that.
+    @Test func notOfferedWhenTheShowUsesItAsAName() {
+        var named = show
+        named.channels.append(ChannelConfig(name: "T Time"))
+        #expect(offers(times(3, wrong), show: named).isEmpty)
+        named = show
+        named.globalVocabulary.append("T Time")
+        #expect(offers(times(3, wrong), show: named).isEmpty)
+    }
+
+    @Test func notOfferedWhenTheShowHasThatFind() {
+        var has = show
+        has.fixUps = [FixUp(find: "t-time", replacement: "Tea Time")]
+        #expect(offers(times(3, wrong), show: has).isEmpty)
+        has.fixUps[0].isEnabled = false
+        #expect(offers(times(3, wrong), show: has).count == 1)
+        has.fixUps[0].replacement = "Tee Time"
+        #expect(offers(times(3, wrong), show: has).isEmpty)
+        has.fixUps = (0..<FixUp.maximumCount).map { FixUp(find: "Wrong \($0)", replacement: "Right \($0)") }
+        #expect(offers(times(3, wrong), show: has).isEmpty)
+    }
+
+    /// "10" reads as "ten" to the checks, and "T." ends a sentence to a
+    /// fix-up, so these clips wouldn't have come out right.
+    @Test func onlyMistakesAFixUpWouldCorrectCount() {
+        #expect(offers(times(2, wrong) + times(3, (wrong.said, "Go to T. Time now."))).isEmpty)
+        #expect(base.found([(wrong.said, "Go to T. Time now.")], show: show).wrong["Tea Time"]?.despiteVocabulary == [:])
+    }
+
+    /// A line is corrected by itself, so a name cut between two stays wrong.
+    @Test func aNameCutBetweenLinesDoesNotCount() {
+        var session = base.session(times(3, (wrong.said, "Go to T")))
+        for line in session.segments {
+            session.segments.append(reviewLine("Time now.", channel: base.sm.id, at: line.sessionOffset + 1))
+        }
+        let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        #expect(misheard.wrong["Tea Time"]?.heardAs == ["T Time": 3])
+        #expect(misheard.wrong["Tea Time"]?.despiteVocabulary == [:])
+    }
+
+    @Test func evidenceIsLowercasedWithoutAPossessive() {
+        let pairs: Pairs = [wrong, ("Use Tea Time's mic.", "Use t time's mic."), ("Use Tea Time’s mic.", "Use T TIME’s mic.")]
+        #expect(base.found(pairs, show: show).wrong["Tea Time"]?.despiteVocabulary == ["t time": 3])
+        #expect(offers(pairs).map { $0.fixUp.find.lowercased() } == ["t time"])
+    }
+
+    @Test func mostClipsFirstAndAtMostFive() {
+        var many = show
+        let names = ["Anton", "Bellamy", "Corwin", "Dashiell", "Everard", "Fenwick"]
+        many.globalVocabulary = names
+        var pairs: Pairs = []
+        for (index, name) in names.enumerated() {
+            pairs += times(3 + index, ("Go to \(name) now.", "Go to \(name)ish now."))
+        }
+        let found = offers(pairs, show: many)
+        #expect(found.map(\.fixUp.replacement) == Array(names.reversed().prefix(5)))
+        #expect(found.map(\.clips) == [8, 7, 6, 5, 4])
+    }
+
+    // MARK: What it would change
+
+    @Test func countsAndSamplesUseThisSession() throws {
+        var session = base.session(times(3, wrong))
+        for index in 0..<8 { session.segments.append(reviewLine("T Time \(index).", channel: base.sm.id, at: 500 + Double(index))) }
+        session.segments.append(reviewLine("At timer.", channel: base.sm.id, at: 600))
+        var misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        misheard.add(base.found([wrong], show: show))
+        let offer = try #require(FixUpSuggestions.suggest(misheard: misheard, show: show, segments: session.segments).first)
+        #expect(offer.clips == 4)
+        #expect(offer.changedLines == 11)
+        #expect(offer.lines == session.segments.prefix(3).map(\.id))
+        // Two different lines say more than the same one twice.
+        #expect(offer.samples.map(\.before) == ["Go to T Time now.", "T Time 0."])
+        #expect(offer.samples.map(\.after) == ["Go to Tea Time now.", "Tea Time 0."])
+    }
+
+    @Test func stillCountsLinesAlreadyFixed() throws {
+        var session = base.session(times(3, wrong))
+        for index in session.segments.indices {
+            session.segments[index].heard = session.segments[index].text
+            session.segments[index].text = "Go to Tea Time now."
+        }
+        let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        let offer = try #require(FixUpSuggestions.suggest(misheard: misheard, show: show, segments: session.segments).first)
+        #expect(offer.changedLines == 3)
+        #expect(offer.samples.map(\.before) == ["Go to T Time now."])
+    }
+
+    @Test func longLinesAreCutAroundTheChange() throws {
+        let long = String(repeating: "word ", count: 50) + "T Time\n" + String(repeating: "more ", count: 50_000)
+        var session = base.session(times(3, wrong))
+        session.segments.insert(reviewLine(long, channel: base.sm.id, at: 900), at: 0)
+        let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        let sample = try #require(FixUpSuggestions.suggest(misheard: misheard, show: show, segments: session.segments).first?.samples.first)
+        #expect(sample.before.count < 130 && sample.after.count < 130)
+        #expect(sample.before.hasPrefix("…word ") && sample.before.contains("word T Time more") && sample.before.hasSuffix("…"))
+        #expect(sample.after.contains("word Tea Time more"))
+    }
+
+    // MARK: The finding
+
+    func finding(_ review: ShowReview) -> Finding? { review.findings.first { $0.id.hasPrefix("fixup:") } }
+
+    @Test func findingOffersTheFix() throws {
+        let session = base.session(times(3, wrong))
+        let review = ShowReview.make(segments: session.segments, show: show, clips: session.clips)
+        let finding = try #require(finding(review))
+        #expect(finding.id == "fixup:t time:Tea Time")
+        #expect(finding.severity == .info)
+        #expect(finding.title == "“Tea Time” keeps being heard as “T Time”")
+        #expect(finding.detail == """
+            Wrong in 3 checked clips, though it’s in the vocabulary. A fix-up would have changed 3 lines in this session. \
+            Rules hear the corrected line, so it can fire cues.
+            Go to T Time now. → Go to Tea Time now.
+            """)
+        #expect(finding.evidence == session.segments.map(\.id))
+        let fix = try #require(finding.fixes.first)
+        #expect(finding.fixes.count == 1)
+        #expect(fix.label == "Write “Tea Time” instead")
+        #expect(!show.isApplied(fix.fix))
+        #expect(show.applying(fix.fix).isApplied(fix.fix))
+    }
+
+    @Test func findingCountsOneLineAndNone() throws {
+        var before = SessionSummary(id: URL(filePath: "/a"), started: .now, showName: "Show", lines: 3,
+                                    fillerShare: 0, unclearShare: 0, delayP90: nil)
+        before.misheard = base.found(times(3, wrong), show: show)
+        func detail(_ texts: [String]) -> String? {
+            let lines = texts.map { reviewLine($0, channel: base.sm.id, at: 1) }
+            return finding(ShowReview.make(segments: lines, show: show, history: [before]))?.detail
+        }
+        #expect(detail(["T Time."])?.contains("changed 1 line in") == true)
+        #expect(detail(["Hello."])?.contains("changed no lines in") == true)
+    }
+
+    @Test func aGuessedShowGetsNoFixUps() {
+        let session = base.session(times(3, wrong))
+        #expect(finding(ShowReview.make(segments: session.segments, show: show, showIsKnown: false, clips: session.clips)) == nil)
+    }
+
+    /// Adding the wrong form to the vocabulary would undo the fix-up.
+    @Test func theWrongFormIsNotAlsoAWordToAdd() {
+        var session = base.session(times(3, wrong))
+        for index in 0..<60 { session.segments.append(reviewLine("Go to T Time now.", channel: base.sm.id, at: 100 + Double(index))) }
+        let review = ShowReview.make(segments: session.segments, show: show, clips: session.clips)
+        #expect(finding(review) != nil)
+        #expect(!review.suggestions.contains { $0.term == "T Time" })
+    }
+
+    // MARK: Damaged or made-up files
+
+    @Test func oversizedAnswersAreLeftOut() {
+        let huge = Array(repeating: "Tea Time", count: 200_000).joined(separator: " ")
+        #expect(base.found([(huge, "Go."), ("Go.", huge)], show: show).answers == [["go"]])
+    }
+
+    @Test func manyMadeUpNamesStayQuick() {
+        var hostile = show
+        let names = (0..<2_000).map { "Name\($0)" }
+        hostile.globalVocabulary = names
+        var misheard = MisheardNames()
+        for (index, name) in names.enumerated() {
+            misheard.wrong[name] = .init(clips: 9, heardAs: ["Wrong\(index)": 9], despiteVocabulary: ["wrong\(index)": 9])
+        }
+        // Every one was really said, so none is offered and the search goes on.
+        misheard.answers = (0..<2_000).map { answer in (0..<200).map { "wrong\((answer * 200 + $0) % names.count)" } }
+        let start = ContinuousClock.now
+        #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).isEmpty)
+        misheard.answers = []
+        #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).count == 5)
+        #expect(ContinuousClock.now - start < .seconds(60))
+    }
+}

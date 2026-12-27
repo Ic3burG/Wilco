@@ -147,6 +147,41 @@ struct ShowFixTests {
         #expect(fixed.isApplied(fix))
     }
 
+    @Test func addFixUpAppliesOnce() throws {
+        let fix = ShowFix.addFixUp(FixUp(find: "T Time", replacement: "Tea Time"))
+        #expect(show.canApply(fix))
+        #expect(!show.isApplied(fix))
+        let fixed = show.applying(fix)
+        #expect(fixed.fixUps.map(\.find) == ["T Time"])
+        #expect(fixed.isApplied(fix))
+        #expect(fixed.applying(fix) == fixed)
+        // The same words written another way are the same find.
+        let again = ShowFix.addFixUp(FixUp(find: "t-time", replacement: "Tea Time"))
+        #expect(fixed.isApplied(again))
+
+        var off = fixed
+        try #require(off.fixUps.count == 1)
+        off.fixUps[0].isEnabled = false
+        #expect(!off.isApplied(again))
+        #expect(off.applying(again) == fixed)
+    }
+
+    @Test func addFixUpNeedsAFreeFindAndRoom() {
+        let fix = ShowFix.addFixUp(FixUp(find: "T Time", replacement: "Tea Time"))
+        var taken = show
+        taken.fixUps = [FixUp(find: "t-time", replacement: "Tee Time", isEnabled: false)]
+        #expect(!taken.canApply(fix))
+        #expect(taken.applying(fix) == taken)
+
+        var full = show
+        full.fixUps = (0..<FixUp.maximumCount).map { FixUp(find: "Wrong \($0)", replacement: "Right \($0)") }
+        #expect(!full.canApply(fix))
+        // A pair it already has can still read as done.
+        full.fixUps[7] = FixUp(find: "T Time", replacement: "Tea Time")
+        #expect(full.canApply(fix))
+        #expect(full.isApplied(fix))
+    }
+
     @Test func fixForMissingChannelCannotApplyAndChangesNothing() {
         let fix = ShowFix.muteChannel(UUID())
         #expect(!show.canApply(fix))
@@ -157,7 +192,8 @@ struct ShowFixTests {
 
     @Test func applyingTwiceIsUnchanged() {
         for fix in [ShowFix.muteChannel(band.id), .keepHighlight(highlight.id, offChannel: band.id),
-                    .removePhrase("hear", fromHighlight: highlight.id), .addVocabulary(["NPC"])] {
+                    .removePhrase("hear", fromHighlight: highlight.id), .addVocabulary(["NPC"]),
+                    .addFixUp(FixUp(find: "T Time", replacement: "Tea Time"))] {
             let once = show.applying(fix)
             #expect(once.applying(fix) == once, "\(fix)")
         }

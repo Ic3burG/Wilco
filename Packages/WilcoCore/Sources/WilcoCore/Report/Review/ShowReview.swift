@@ -8,6 +8,11 @@ public enum ReviewThresholds {
     public static let accuracyMinimumClips = 10
     /// A name wrong on this many checked clips of a show is offered for the vocabulary.
     public static let misheardMinimumClips = 2
+    /// A name wrong the same way on this many checked clips, though the
+    /// vocabulary had it, is offered a fix-up.
+    public static let fixUpMinimumClips = 3
+    /// Most fix-ups one review offers.
+    public static let fixUpMaximumOffers = 5
     public static let busyMinimumLines = 300
     public static let busyShare = 0.25
     /// A highlight this busy on a busy channel gets a "keep it off" fix.
@@ -92,9 +97,13 @@ public struct ShowReview: Sendable {
         for summary in history { misheard.add(summary.misheard) }
         // A short session says too little about which names come up often, but
         // its checked clips still count.
-        let suggestions = stats.lines >= ReviewThresholds.minimumLines
+        var suggestions = stats.lines >= ReviewThresholds.minimumLines
             ? VocabularySuggestions.suggest(counts: names, misheard: misheard, show: show)
             : clips == nil ? [] : Array(VocabularySuggestions.suggest(misheard: misheard, show: show).prefix(VocabularySuggestions.maximum))
+        let fixUps = showIsKnown ? FixUpSuggestions.suggest(misheard: misheard, show: show, segments: segments) : []
+        // Teaching the vocabulary the wrong form would work against the fix-up.
+        let wrongForms = Set(fixUps.map(\.fixUp.words))
+        suggestions.removeAll { wrongForms.contains(FixUpText.words(in: $0.term).map(\.key)) }
         var builder = Builder(segments: segments, show: show, stats: stats, diagnostics: diagnostics, showIsKnown: showIsKnown)
         if showIsKnown { builder.checkSetup() }
         var quiet: [QuietChannel] = []
@@ -108,6 +117,7 @@ public struct ShowReview: Sendable {
             builder.checkCommonPhrases()
         }
         builder.checkVocabulary(suggestions, lines: misheardLines)
+        builder.checkFixUps(fixUps)
         builder.checkMusic()
         builder.checkHot()
         builder.checkLowLevel(excluding: Set(quiet.map(\.channel.id)))
@@ -521,6 +531,27 @@ private struct Builder {
             fixes: misheard.isEmpty ? [] : [FindingFix(fix: .addVocabulary(misheard.map(\.term)),
                                                        label: "Add \(misheard.count) to vocabulary")]
         ), weight: suggestions.count)
+    }
+
+    /// Names the vocabulary alone doesn't put right.
+    mutating func checkFixUps(_ suggestions: [FixUpSuggestion]) {
+        for suggestion in suggestions {
+            let find = suggestion.fixUp.find, replacement = suggestion.fixUp.replacement
+            let changed = switch suggestion.changedLines {
+            case 0: "no lines"
+            case 1: "1 line"
+            default: "\(suggestion.changedLines.formatted()) lines"
+            }
+            let detail = "Wrong in \(suggestion.clips.formatted()) checked clips, though it’s in the vocabulary. "
+                + "A fix-up would have changed \(changed) in this session. Rules hear the corrected line, so it can fire cues."
+            add(Finding(
+                id: "fixup:\(find.lowercased()):\(replacement)", severity: .info,
+                title: "“\(replacement)” keeps being heard as “\(find)”",
+                detail: ([detail] + suggestion.samples.map { "\($0.before) → \($0.after)" }).joined(separator: "\n"),
+                channelID: nil, evidence: suggestion.lines,
+                fixes: [FindingFix(fix: .addFixUp(suggestion.fixUp), label: "Write “\(replacement)” instead")]
+            ), weight: suggestion.clips)
+        }
     }
 
     static func misheardText(_ suggestion: VocabularySuggestion) -> String {

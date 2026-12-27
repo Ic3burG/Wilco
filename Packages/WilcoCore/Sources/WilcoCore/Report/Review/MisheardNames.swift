@@ -10,12 +10,17 @@ public struct MisheardNames: Sendable, Equatable {
         /// What the live text had instead, and on how many clips. A name
         /// that was left out altogether isn't in here.
         public var heardAs: [String: Int] = [:]
+        /// Like `heardAs`, lowercased and without a possessive, counting only
+        /// clips whose show already knew the name and whose lines a fix-up
+        /// for that wrong form would have corrected.
+        public var despiteVocabulary: [String: Int] = [:]
         /// Up to three transcript lines that show it.
         public var lines: [UUID] = []
 
-        public init(clips: Int = 0, heardAs: [String: Int] = [:], lines: [UUID] = []) {
+        public init(clips: Int = 0, heardAs: [String: Int] = [:], despiteVocabulary: [String: Int] = [:], lines: [UUID] = []) {
             self.clips = clips
             self.heardAs = heardAs
+            self.despiteVocabulary = despiteVocabulary
             self.lines = lines
         }
     }
@@ -25,6 +30,8 @@ public struct MisheardNames: Sendable, Equatable {
     /// a sentence, or one of the show's own names. "Enzo, stand by" alone
     /// doesn't tell a name from any other first word.
     public var names: Set<String> = []
+    /// The comparable words of each answer: what was really said, name or not.
+    public var answers: [[String]] = []
 
     /// A kept clip is at most 20 s, so more words than this is a damaged or
     /// made-up file, and lining it up would be slow.
@@ -37,32 +44,40 @@ public struct MisheardNames: Sendable, Equatable {
         var result = MisheardNames()
         let showNames = showNames(in: show)
         result.names.formUnion(showNames.map(\.term))
+        let known = VocabularySuggestions.known(to: show)
         let answers = Dictionary(clips.labels.clips.compactMap { label in label.answer.map { (label.clip, $0) } },
                                  uniquingKeysWith: { first, _ in first })
         for clip in clips.manifest.clips {
             guard let answer = answers[clip.id] else { continue }
             let live = ClipAccuracy.liveLines(for: clip, in: segments)
-            result.count(answer: answer, live: live.map(\.engineText).joined(separator: " "),
-                         line: live.first?.id, showNames: showNames)
+            result.count(answer: answer, live: live, showNames: showNames, known: known)
         }
         return result
     }
 
     public mutating func add(_ other: MisheardNames) {
         names.formUnion(other.names)
+        answers += other.answers
         for (term, evidence) in other.wrong {
             wrong[term, default: Evidence()].clips += evidence.clips
             wrong[term]!.heardAs.merge(evidence.heardAs, uniquingKeysWith: +)
+            wrong[term]!.despiteVocabulary.merge(evidence.despiteVocabulary, uniquingKeysWith: +)
             wrong[term]!.lines = Array((wrong[term]!.lines + evidence.lines).prefix(3))
         }
     }
 
-    private mutating func count(answer: String, live: String, line: UUID?, showNames: [(term: String, words: [String])]) {
+    private mutating func count(answer: String, live lines: [TranscriptSegment],
+                                showNames: [(term: String, words: [String])], known: Set<String>) {
         // Bytes first: splitting a huge text into words is itself slow.
-        guard answer.utf8.count <= Self.maximumWords * 20, live.utf8.count <= Self.maximumWords * 20 else { return }
-        let said = SpokenWords(answer), heard = SpokenWords(live)
+        guard answer.utf8.count <= Self.maximumWords * 20 else { return }
+        let said = SpokenWords(answer)
+        guard !said.words.isEmpty, said.words.count <= Self.maximumWords else { return }
+        answers.append(said.words)
+        let live = lines.map(\.engineText).joined(separator: " ")
+        guard live.utf8.count <= Self.maximumWords * 20 else { return }
+        let heard = SpokenWords(live)
         // With no live line at all there is nothing to say about names.
-        guard !said.words.isEmpty, !heard.words.isEmpty, said.words.count <= Self.maximumWords, heard.words.count <= Self.maximumWords else { return }
+        guard !heard.words.isEmpty, heard.words.count <= Self.maximumWords else { return }
 
         // Where each term is in the answer, as ranges of its comparable words.
         var places: [String: [Range<Int>]] = [:]
@@ -78,7 +93,9 @@ public struct MisheardNames: Sendable, Equatable {
         }
 
         let alignment = WordAlignment(reference: said.words, hypothesis: heard.words)
-        for (term, ranges) in places {
+        // "Enzo" and "ENZO" in one answer are one clip against one name.
+        var counted: Set<String> = []
+        for (term, ranges) in places.sorted(by: { $0.key < $1.key }) {
             let termWords = TranscriptNormalizer.words(term)
             let misses = ranges.compactMap { range -> Range<Int>? in
                 guard !alignment.matches(range) else { return nil }
@@ -89,9 +106,27 @@ public struct MisheardNames: Sendable, Equatable {
             guard let first = misses.first else { continue }
             wrong[term, default: Evidence()].clips += 1
             let text = heard.text(for: first)
-            if !text.isEmpty, text.count <= Self.maximumTermLength { wrong[term]!.heardAs[text, default: 0] += 1 }
-            if let line, wrong[term]!.lines.count < 3 { wrong[term]!.lines.append(line) }
+            if !text.isEmpty, text.count <= Self.maximumTermLength {
+                wrong[term]!.heardAs[text, default: 0] += 1
+                let name = term.lowercased(), form = Self.withoutPossessive(text)
+                if known.contains(name), !counted.contains(name), Self.isCorrected(form, to: term, in: lines) {
+                    counted.insert(name)
+                    wrong[term]!.despiteVocabulary[form.lowercased(), default: 0] += 1
+                }
+            }
+            if let line = lines.first?.id, wrong[term]!.lines.count < 3 { wrong[term]!.lines.append(line) }
         }
+    }
+
+    /// Whether writing `term` for `form` would change any of these lines. Each
+    /// is read by itself, as fix-ups are, and with their idea of a word, which
+    /// is stricter than the one names are compared by ("T. Time" isn't "T Time").
+    private static func isCorrected(_ form: String, to term: String, in lines: [TranscriptSegment]) -> Bool {
+        let fixUp = FixUp(find: form, replacement: term)
+        // The same words with another apostrophe or hyphen were heard right.
+        guard !fixUp.words.isEmpty, fixUp.words != FixUpText.words(in: term).map(\.key) else { return false }
+        let matcher = FixUpText.Matcher([fixUp])
+        return lines.contains { matcher.changes($0.engineText) }
     }
 
     /// The show's own channel and group names. Short ones match ordinary
@@ -109,14 +144,19 @@ public struct MisheardNames: Sendable, Equatable {
     /// The term without a possessive, or nil when it isn't worth offering:
     /// a cue call or number ("Cue Five"), too long, or odd characters.
     static func cleaned(_ term: String) -> String? {
-        var term = term
-        for ending in ["'s", "’s", "'S"] where term.hasSuffix(ending) { term.removeLast(2) }
+        let term = withoutPossessive(term)
         guard !term.isEmpty, term.count <= maximumTermLength,
               term.unicodeScalars.allSatisfy({ allowed.contains($0) }),
               !term.split(separator: " ").contains(where: { word in
                   TranscriptNormalizer.words(String(word)).allSatisfy { callWords.contains($0) || TranscriptNormalizer.isNumber($0) }
               })
         else { return nil }
+        return term
+    }
+
+    static func withoutPossessive(_ term: String) -> String {
+        var term = term
+        for ending in ["'s", "’s", "'S", "’S"] where term.hasSuffix(ending) { term.removeLast(2) }
         return term
     }
 

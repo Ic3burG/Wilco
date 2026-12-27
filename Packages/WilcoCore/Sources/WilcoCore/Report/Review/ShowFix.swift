@@ -13,6 +13,9 @@ public enum ShowFix: Hashable, Sendable {
     case addVocabulary([String])
     /// Title the rule's notifications `{rule}`, so they follow its name.
     case useRuleNameAsTitle(rule: UUID)
+    /// Write one thing wherever another is heard. Turns the pair back on when
+    /// the show has it turned off.
+    case addFixUp(FixUp)
 
     /// Notification titles that were never set on purpose.
     static func isLeftoverTitle(_ title: String) -> Bool {
@@ -36,7 +39,17 @@ extension ShowDocument {
             return true
         case .useRuleNameAsTitle(let rule):
             return rules.contains { $0.id == rule }
+        case .addFixUp(let fixUp):
+            let same = fixUps(finding: fixUp)
+            return same.isEmpty ? fixUps.count < FixUp.maximumCount
+                : same.allSatisfy { fixUps[$0].replacement == fixUp.replacement }
         }
+    }
+
+    /// Where the show has a fix-up for the same words, however they are written.
+    private func fixUps(finding fixUp: FixUp) -> [Int] {
+        let words = fixUp.words
+        return fixUps.indices.filter { fixUps[$0].words == words }
     }
 
     /// Whether the show already looks the way the fix would leave it.
@@ -78,6 +91,13 @@ extension ShowDocument {
                       !show.globalVocabulary.contains(where: { $0.lowercased() == trimmed.lowercased() })
                 else { continue }
                 show.globalVocabulary.append(trimmed)
+            }
+        case .addFixUp(let fixUp):
+            let same = fixUps(finding: fixUp)
+            if let first = same.first {
+                if !same.contains(where: { fixUps[$0].isEnabled }) { show.fixUps[first].isEnabled = true }
+            } else {
+                show.fixUps.append(fixUp)
             }
         case .useRuleNameAsTitle(let rule):
             if let index = show.rules.firstIndex(where: { $0.id == rule }) {

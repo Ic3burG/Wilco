@@ -141,7 +141,8 @@ public enum VocabularySuggestions {
         return Array((fromClips + nearMisses.sorted { $0.count > $1.count } + plain).prefix(maximum))
     }
 
-    private static func known(to show: ShowDocument) -> Set<String> {
+    /// Everything the speech model is told to listen for, lowercased.
+    static func known(to show: ShowDocument) -> Set<String> {
         Set((show.globalVocabulary + show.rules.flatMap(\.phrases) + show.highlights.flatMap(\.phrases)).map { $0.lowercased() })
     }
 

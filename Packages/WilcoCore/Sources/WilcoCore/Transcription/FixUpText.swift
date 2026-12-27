@@ -10,26 +10,38 @@
 /// again, so fix-ups can't feed each other.
 public enum FixUpText {
     public static func applying(_ fixUps: [FixUp], to text: String) -> String {
-        let tree = Tree(fixUps)
-        guard !tree.isEmpty else { return text }
-        let words = words(in: text)
+        Matcher(fixUps).applying(to: text)
+    }
 
-        var result = ""
-        var copied = text.startIndex
-        var first = 0
-        while first < words.count {
-            guard let match = tree.longestMatch(in: words, from: first, of: text) else {
-                first += 1
-                continue
+    /// Fix-ups made ready once, for going through many lines.
+    struct Matcher {
+        private let tree: Tree
+
+        init(_ fixUps: [FixUp]) { tree = Tree(fixUps) }
+
+        func applying(to text: String) -> String {
+            guard !tree.isEmpty else { return text }
+            let words = FixUpText.words(in: text)
+
+            var result = ""
+            var copied = text.startIndex
+            var first = 0
+            while first < words.count {
+                guard let match = tree.longestMatch(in: words, from: first, of: text) else {
+                    first += 1
+                    continue
+                }
+                result += text[copied..<match.start]
+                result += match.replacement
+                copied = match.end
+                first = match.last + 1
             }
-            result += text[copied..<match.start]
-            result += match.replacement
-            copied = match.end
-            first = match.last + 1
+            guard copied > text.startIndex else { return text }
+            result += text[copied...]
+            return result
         }
-        guard copied > text.startIndex else { return text }
-        result += text[copied...]
-        return result
+
+        func changes(_ text: String) -> Bool { applying(to: text) != text }
     }
 
     struct Word {
