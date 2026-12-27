@@ -5,24 +5,29 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Wilco</title>
         <sparkle:bundleIdentifier>io.github.ic3burg.wilco</sparkle:bundleIdentifier>
         <item>
-            <title>0.5.2</title>
-            <pubDate>Fri, 25 Dec 2026 18:29:33 -0500</pubDate>
+            <title>0.6.0</title>
+            <pubDate>Sun, 27 Dec 2026 04:14:34 -0500</pubDate>
             <link>https://github.com/Ic3burG/Wilco/releases</link>
-            <sparkle:version>10</sparkle:version>
-            <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
+            <sparkle:version>11</sparkle:version>
+            <sparkle:shortVersionString>0.6.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[Wilco is live comms transcription for show control, on your Mac.
 
 **This is a pre-release.** The core app works and is in testing. Please don't rely on it as your only record of a show.
 
-### New in 0.5.2
-Fixes a serious problem with saving a configuration.
-- **Save As New… works again.** The box asking for a name could open and close over and over, so you couldn't save. It affected Save As New… (⇧⌘S), and Save (⌘S) when the title said Not Saved. The box now stays open until you save or cancel.
-- **Errors in the Configurations window stay on screen.** Some closed by themselves before you could read them, such as when renaming to a name already in use.
+### New in 0.6.0
+Two ways to get names right. Both are new, and neither has been tried on a live show yet.
+- **Fix-ups.** When a name keeps being heard wrong, tell Wilco what it hears and what to write instead, in Settings › Speech. Each final line is corrected before rules, the screen and the transcript get it. The Review can offer one when a name in your vocabulary keeps being misheard.
+- **Check Clips.** If you use Learning, the Review can show a few short clips the speech models disagreed on. Listen, then pick or type what was said. Your answers improve the Review's name suggestions and accuracy figures. Clips never play while capturing.
 
-**If you have 0.5.0 or 0.5.1:** stop capturing, choose Wilco › Check for Updates…, and stay stopped until Wilco reopens.
+Also fixed:
+- Clips whose audio file was cut off are no longer used for Learning.
+
+**If you have an earlier version:** stop capturing, choose Wilco › Check for Updates…, and stay stopped until Wilco reopens.
 
 ### Before your next show
+- **A fix-up changes what your rules hear, so a corrected line can fire a cue.** Try each one with a short capture first. Fix-ups in an imported show arrive turned off.
+- **Don't go back to an older version with a show that has fix-ups.** Versions before 0.6.0 remove them when they save. If you must, first save the show and use **Duplicate** in Configurations, then don't load that copy in the older version.
 - Do a short capture with this version first. The Whisper engine added in 0.5.0 has been tested on saved clips, but not yet on a live show.
 - Update well before a show, not during one. The update safeguards added in 0.5.1 were tested with a simulated capture, not a real one.
 
@@ -31,7 +36,7 @@ Fixes a serious problem with saving a configuration.
 - Parakeet can occasionally drop real words at the end of a long line.
 
 ### Install
-1. Download `Wilco-0.5.2.dmg` below and double-click it.
+1. Download `Wilco-0.6.0.dmg` below and double-click it.
 2. In the window that opens, drag **Wilco** onto the **Applications** folder, replacing any older version.
 3. Eject the disk image, then open Wilco from Applications.
 4. Allow microphone access when asked. Wilco needs it to hear your comms inputs.
@@ -45,17 +50,18 @@ The app and the disk image are both signed with a Developer ID and notarized by 
 - Multichannel, multi-device capture with meters and auto-recovery
 - On-device transcription: Apple speech, Whisper and Parakeet, with vocabulary and live preview. Audio never leaves the Mac.
 - Automation: OSC, MIDI, webhooks, notifications and cue markers
-- Post-show report with HTML, SRT and VTT export, plus a Review with findings, fixes and vocabulary suggestions
+- Post-show report with HTML, SRT and VTT export, plus a Review with findings, fixes, vocabulary suggestions and clips to check
 - Browser viewer for the live transcript
 - Configurations, voice letters, editable report markers, show-day safety settings
 
 Wilco is free software under the GPL-3.0-or-later license.
 
+
 ]]></description>
-            <enclosure url="https://github.com/Ic3burG/Wilco/releases/download/v0.5.2/Wilco-0.5.2.dmg" length="28347435" type="application/octet-stream" sparkle:edSignature="bIsrWHIAMnzKWNx13/gcGrVZ2YJzXssdmoAeAhz1xe6XSDXX/maxtDpJb23NVchjXynyjKrzn/meolGFpqPtDw=="></enclosure>
+            <enclosure url="https://github.com/Ic3burG/Wilco/releases/download/v0.6.0/Wilco-0.6.0.dmg" length="28783254" type="application/octet-stream" sparkle:edSignature="jzY13Sf8uJYr8wYYrwgzzHwjAHOlK4pqGLK2qgIb9nJvtkDUXY2gyYbSl8eQ8god9DtKGeCcEuWmP6E05FzNDw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: k1NsNtaKkQKQoFwQg0kcEWeZRwXq3/DRDQQ/BBiNYCv0o/G6qZNL2ujlGWkjX4CV0rLEW5ub1qZ7EDRAqEXdBw==
-length: 3733
+edSignature: 8t+R2CIT/Xy6UKt6RbObN9KA25UmKSxxnrv0PQjDCZG/a9s3lJ+aoeOQWGNmaC4VeZCiabU4sMMtDTEmyEllBA==
+length: 4418
 -->
