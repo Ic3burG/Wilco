@@ -6,6 +6,19 @@ public enum ClipVoterID {
     public static let parakeetUltra = "parakeet-ultra"
     public static let whisperLarge = "whisper-large-v3"
     public static let appleLongForm = "apple-longform"
+
+    /// Every ID above, in the order a clip's texts are shown.
+    static let all = [parakeetUltra, appleLongForm, whisperLarge]
+
+    /// The model's name, for showing.
+    public static func name(for id: String) -> String {
+        switch id {
+        case parakeetUltra: "Parakeet Ultra"
+        case appleLongForm: "Apple Long-form"
+        case whisperLarge: "Whisper large-v3"
+        default: "Another model"
+        }
+    }
 }
 
 /// Decides whether the voters agree on what a clip says.

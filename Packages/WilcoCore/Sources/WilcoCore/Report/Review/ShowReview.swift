@@ -73,6 +73,8 @@ public struct ShowReview: Sendable {
     public var trend: [SessionSummary]
     /// Word error rate over this session's labelled clips; nil when it has none.
     public var clipErrorRate: Double? = nil
+    /// Clips to ask a person about, most useful first.
+    public var clipsToCheck: [ClipToCheck] = []
 
     /// Whether fixes from this review belong in `show`: it must have at
     /// least one of the channels the session heard. Fixes that name no
@@ -96,6 +98,14 @@ public struct ShowReview: Sendable {
         var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show, showIsSessionCopy: showIsSessionCopy) } ?? MisheardNames()
         // Only this session's own lines can be shown.
         let misheardLines = misheard.wrong.mapValues(\.lines)
+        var knownNames = misheard.names
+        if var unanswered = clips, !unanswered.answered.isEmpty {
+            // What this session's own answers taught is left out, or each
+            // answer could change the list the person is working through.
+            unanswered.manifest.clips = unanswered.manifest.clips.filter { !unanswered.answered.contains($0.id) }
+            knownNames = MisheardNames.make(segments: segments, clips: unanswered, show: show).names
+        }
+        for summary in history { knownNames.formUnion(summary.misheard.names) }
         for summary in history { misheard.add(summary.misheard) }
         // A short session says too little about which names come up often, but
         // its checked clips still count.
@@ -131,7 +141,8 @@ public struct ShowReview: Sendable {
         let scored = clips.map { ClipAccuracy.perChannel(segments: segments, clips: $0) } ?? [:]
         let clipErrorRate = scored.isEmpty ? nil : scored.values.reduce(WordErrors()) { $0 + $1.errors }.rate
         return ShowReview(stats: stats, findings: findings, suggestions: suggestions, trend: Array(history.prefix(4)),
-                          clipErrorRate: clipErrorRate)
+                          clipErrorRate: clipErrorRate,
+                          clipsToCheck: clips.map { ClipsToCheck.list(clips: $0, show: show, names: knownNames) } ?? [])
     }
 }
 
