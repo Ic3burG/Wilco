@@ -136,5 +136,25 @@ extension ShowDocument {
             rules[index].cooldown = rules[index].cooldown.repaired(in: 0...FileLimits.maximumCooldown)
         }
         voiceChanges = voiceChanges.repaired
+        fixUps = Self.repaired(fixUps)
+    }
+
+    /// Both texts tidied, dropping a pair when either has nothing left (an
+    /// empty replacement could blank a line) or is too long; then unique IDs,
+    /// the first pair for each find and no more than the limit.
+    private static func repaired(_ fixUps: [FixUp]) -> [FixUp] {
+        var ids = Set<FixUp.ID>()
+        var finds = Set<[String]>()
+        var kept: [FixUp] = []
+        for var fixUp in fixUps {
+            guard kept.count < FixUp.maximumCount else { break }
+            guard let find = FixUp.cleaned(fixUp.find),
+                  let replacement = FixUp.cleaned(fixUp.replacement) else { continue }
+            fixUp.find = find
+            fixUp.replacement = replacement
+            guard ids.insert(fixUp.id).inserted, finds.insert(fixUp.words).inserted else { continue }
+            kept.append(fixUp)
+        }
+        return kept
     }
 }

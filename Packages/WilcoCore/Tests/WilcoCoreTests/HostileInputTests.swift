@@ -84,6 +84,63 @@ struct HostileInputTests {
         #expect(!safe.mcpEnabled && !safe.networkEnabled && !safe.mosEnabled)
     }
 
+    @Test func hostileFixUpsAreRepaired() throws {
+        let repeatedID = UUID()
+        let huge = String(repeating: "x", count: 1_000_000)
+        var pairs: [FixUp] = [
+            FixUp(id: repeatedID, find: "kew", replacement: "cue"),
+            FixUp(id: repeatedID, find: "same id", replacement: "dropped"),
+            FixUp(find: "KEW", replacement: "same find"),
+            FixUp(find: "  ", replacement: "blank find"),
+            FixUp(find: "blank replacement", replacement: " \n "),
+            FixUp(find: "punctuation replacement", replacement: "..."),
+            FixUp(find: huge, replacement: "huge find"),
+            FixUp(find: "huge replacement", replacement: huge),
+            FixUp(find: "D.J.", replacement: "DJ"),
+            FixUp(find: "d j", replacement: "same words"),
+            FixUp(find: " stand\nby\tone ", replacement: "standby\r\n one"),
+        ]
+        pairs += (pairs.count..<5_000).map { FixUp(find: "name \($0)", replacement: "Name \($0)") }
+        var written = ShowDocument()
+        written.fixUps = pairs
+
+        let show = try WilcoJSON.decoder().decode(ShowDocument.self, from: WilcoJSON.encoder().encode(written))
+
+        #expect(show.fixUps.count == FixUp.maximumCount)
+        #expect(show.fixUps.prefix(3).map(\.find) == ["kew", "D.J.", "stand by one"])
+        #expect(show.fixUps.prefix(3).map(\.replacement) == ["cue", "DJ", "standby one"])
+        #expect(Set(show.fixUps.map(\.id)).count == show.fixUps.count)
+        #expect(Set(show.fixUps.map(\.words)).count == show.fixUps.count)
+        #expect(show.fixUps.allSatisfy { FixUp.cleaned($0.find) == $0.find && FixUp.cleaned($0.replacement) == $0.replacement })
+    }
+
+    @Test func unreadableFixUpsAreSkipped() throws {
+        let json = #"""
+        {"name":"Partly","fixUps":[
+          {"find":"kew","replacement":"cue"},
+          {"replacement":"no find"},
+          {"find":"no replacement"},
+          {"find":7,"replacement":"number"},
+          {"find":"bad id","replacement":"x","id":"nope"},
+          {"find":"bad switch","replacement":"x","isEnabled":"yes"},
+          "text", 3, null, [],
+          {"find":"lex","replacement":"LX","isEnabled":false}
+        ]}
+        """#
+        let show = try WilcoJSON.decoder().decode(ShowDocument.self, from: Data(json.utf8))
+        #expect(show.name == "Partly")
+        #expect(show.fixUps.map(\.find) == ["kew", "lex"])
+        #expect(show.fixUps.map(\.isEnabled) == [true, false])
+    }
+
+    @Test(arguments: [#""text""#, "7", "true", "null", #"{"find":"a","replacement":"b"}"#])
+    func fixUpsThatAreNotAListAreEmpty(_ value: String) throws {
+        let json = #"{"name":"Odd","fixUps":\#(value),"globalVocabulary":["LX"]}"#
+        let show = try WilcoJSON.decoder().decode(ShowDocument.self, from: Data(json.utf8))
+        #expect(show.fixUps.isEmpty)
+        #expect(show.globalVocabulary == ["LX"])
+    }
+
     // MARK: Diagnostics
 
     @Test func diagnosticsSurviveAbsurdMinutes() {
@@ -161,11 +218,15 @@ struct HostileInputTests {
     }
 
     @Test func mutatedShowsNeverCrash() throws {
-        let original = try fixture("show-v1.wilco")
+        // The fixture predates fix-ups, so some are put in front of its keys.
+        let fixUps = #""fixUps":[{"id":"6F1C1B52-7C1E-4C55-9D0B-0A4E5B9B3A10","find":"lights","replacement":"LX","isEnabled":true},{"find":"stand by","replacement":"standby"}],"#
+        let original = try fixture("show-v1.wilco").replacing("{", with: "{" + fixUps, maxReplacements: 1)
+        #expect(try WilcoJSON.decoder().decode(ShowDocument.self, from: Data(original.utf8)).fixUps.count == 2)
         var generator = Xorshift(state: 0x5EED_0001)
         for _ in 0..<400 {
             guard var show = try? WilcoJSON.decoder().decode(ShowDocument.self, from: mutated(original, using: &generator)) else { continue }
             _ = OutboundRules.turningOff(in: show)
+            _ = FixUpText.applying(show.fixUps, to: "Standby lights, go")
             _ = show.sidebarChildren(of: nil)
             if let channel = show.channels.first { show.assignChannel(channel.id, toGroup: show.groups.last?.id) }
             _ = show.addGroup()

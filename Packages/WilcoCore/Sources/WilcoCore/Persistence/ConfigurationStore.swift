@@ -27,11 +27,16 @@ public struct ConfigurationImport: Equatable, Sendable {
     /// Rules that came in turned off because they send what is heard to
     /// another machine (see ``OutboundRules``).
     public var turnedOff: [OutboundRules.TurnedOff] = []
+    /// Fix-ups that came in turned off because they change what rules hear.
+    public var fixUpsTurnedOff = 0
 
-    public init(imported: [UUID] = [], failed: [URL] = [], turnedOff: [OutboundRules.TurnedOff] = []) {
+    public init(
+        imported: [UUID] = [], failed: [URL] = [], turnedOff: [OutboundRules.TurnedOff] = [], fixUpsTurnedOff: Int = 0
+    ) {
         self.imported = imported
         self.failed = failed
         self.turnedOff = turnedOff
+        self.fixUpsTurnedOff = fixUpsTurnedOff
     }
 }
 
@@ -151,8 +156,8 @@ public struct ConfigurationStore: Sendable {
     /// configuration. Unreadable files are reported, not fatal.
     ///
     /// A show file may come from anyone, so rules that would send what is
-    /// heard to another machine arrive turned off until the person turns
-    /// them on.
+    /// heard to another machine, and every fix-up, arrive turned off until
+    /// the person turns them on.
     public func importFiles(_ urls: [URL]) -> ConfigurationImport {
         var result = ConfigurationImport()
         let decoder = WilcoJSON.decoder()
@@ -168,6 +173,7 @@ public struct ConfigurationStore: Sendable {
                 }
                 result.imported.append(id)
                 result.turnedOff += safe.turnedOff
+                result.fixUpsTurnedOff += safe.fixUpsTurnedOff
             } else {
                 result.failed.append(url)
             }

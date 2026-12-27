@@ -66,6 +66,21 @@ struct OutboundRulesTests {
         #expect(result.turnedOff.isEmpty)
     }
 
+    @Test func fixUpsArriveOffAndOnlyThoseThatWereOnAreCounted() {
+        var original = ShowDocument(name: "Shared")
+        original.fixUps = [
+            FixUp(find: "kew", replacement: "cue"),
+            FixUp(find: "lex", replacement: "LX", isEnabled: false),
+        ]
+
+        let result = OutboundRules.turningOff(in: original)
+
+        #expect(result.show.fixUps.map(\.isEnabled) == [false, false])
+        #expect(result.show.fixUps.map(\.find) == ["kew", "lex"])
+        #expect(result.fixUpsTurnedOff == 1)
+        #expect(result.turnedOff.isEmpty)
+    }
+
     @Test(arguments: [
         "localhost", "127.0.0.1", "127.8.9.10", "10.0.0.4", "172.16.0.1", "172.31.255.2", "192.168.0.10",
         "169.254.3.4", "console.local", "console.local.", "lx-desk", "::1", "[::1]", "fe80::1", "fd12:3456::1",

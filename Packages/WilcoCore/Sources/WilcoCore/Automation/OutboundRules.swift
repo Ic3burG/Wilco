@@ -8,6 +8,9 @@ import Foundation
 /// A rule counts when it is on and has a webhook (to any host), or OSC to a
 /// destination outside the local network. OSC to consoles on the LAN is what
 /// shows are made of, so it stays on.
+///
+/// Fix-ups are turned off too, whatever the rules do: they change what rules
+/// hear, so someone else's could make ordinary speech fire a cue.
 public enum OutboundRules {
     public struct TurnedOff: Equatable, Sendable {
         public var rule: String
@@ -23,9 +26,12 @@ public enum OutboundRules {
     public struct Result: Equatable, Sendable {
         public var show: ShowDocument
         public var turnedOff: [TurnedOff]
+        /// How many fix-ups were on and are now off.
+        public var fixUpsTurnedOff: Int
     }
 
-    /// The show with every such rule turned off, and what was turned off.
+    /// The show with every such rule and every fix-up turned off, and what
+    /// was turned off.
     public static func turningOff(in show: ShowDocument) -> Result {
         var show = show
         // Sharing with other machines is this Mac's choice, never the file's:
@@ -40,7 +46,12 @@ public enum OutboundRules {
             show.rules[index].isEnabled = false
             turnedOff.append(TurnedOff(rule: show.rules[index].name, hosts: hosts))
         }
-        return Result(show: show, turnedOff: turnedOff)
+        var fixUpsTurnedOff = 0
+        for index in show.fixUps.indices where show.fixUps[index].isEnabled {
+            show.fixUps[index].isEnabled = false
+            fixUpsTurnedOff += 1
+        }
+        return Result(show: show, turnedOff: turnedOff, fixUpsTurnedOff: fixUpsTurnedOff)
     }
 
     static func outboundHosts(of rule: AutomationRule, in show: ShowDocument) -> [String] {

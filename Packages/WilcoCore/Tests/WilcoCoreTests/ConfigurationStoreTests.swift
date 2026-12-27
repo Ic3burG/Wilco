@@ -181,6 +181,36 @@ struct ConfigurationStoreTests {
         #expect(result.turnedOff == [.init(rule: "Everything", hosts: ["collect.example.com"])])
     }
 
+    private func showWithFixUps() -> ShowDocument {
+        var shared = show("Shared")
+        shared.fixUps = [
+            FixUp(find: "kew", replacement: "cue"),
+            FixUp(find: "lex", replacement: "LX"),
+            FixUp(find: "sand by", replacement: "standby", isEnabled: false),
+        ]
+        return shared
+    }
+
+    @Test func importTurnsFixUpsOff() throws {
+        let url = try outsideFile(String(decoding: try WilcoJSON.encoder().encode(showWithFixUps()), as: UTF8.self))
+
+        let result = store.importFiles([url])
+
+        let id = try #require(result.imported.first)
+        #expect(try store.document(id).fixUps.map(\.isEnabled) == [false, false, false])
+        #expect(result.fixUpsTurnedOff == 2)
+
+        // Counted across every file in one import.
+        #expect(store.importFiles([url, url]).fixUpsTurnedOff == 4)
+    }
+
+    @Test func openingOwnShowKeepsFixUpsOn() throws {
+        let shown = showWithFixUps()
+        let id = try store.create(shown)
+        try store.write(try store.document(id), id: id)
+        #expect(try store.document(id).fixUps == shown.fixUps)
+    }
+
     @Test func importRefusesOversizedFiles() throws {
         let padding = String(repeating: " ", count: FileLimits.maximumShowFileBytes)
         let huge = try outsideFile(#"{"name":"Huge"}"# + padding)

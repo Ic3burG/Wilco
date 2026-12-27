@@ -244,6 +244,9 @@ extension AppModel {
         if !result.turnedOff.isEmpty {
             messages.append(Self.turnedOffMessage(result.turnedOff))
         }
+        if result.fixUpsTurnedOff > 0 {
+            messages.append(Self.fixUpsTurnedOffMessage(result.fixUpsTurnedOff))
+        }
         if !messages.isEmpty { lastMessage = messages.joined(separator: "\n\n") }
         return result.imported
     }
@@ -255,6 +258,13 @@ extension AppModel {
         let count = turnedOff.count == 1 ? "1 rule" : "\(turnedOff.count) rules"
         return "\(count) that send what's heard to another machine came in turned off: \(rules), sending to \(hosts.joined(separator: ", ")). "
             + "Turn on the ones you trust in Settings › Rules & Highlights."
+    }
+
+    /// Says how many imported fix-ups were turned off and why.
+    static func fixUpsTurnedOffMessage(_ count: Int) -> String {
+        count == 1
+            ? "1 fix-up came in turned off, because it changes what rules hear. Turn it on in Settings › Speech if you trust it."
+            : "\(count) fix-ups came in turned off, because they change what rules hear. Turn on the ones you trust in Settings › Speech."
     }
 
     func exportConfiguration(_ id: UUID, to url: URL) {

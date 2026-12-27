@@ -131,7 +131,9 @@ public struct ShowDocument: Codable, Equatable, Sendable {
         highlights = try c.decodeIfPresent([HighlightRule].self, forKey: .highlights) ?? d.highlights
         destinations = try c.decodeIfPresent([OSCDestination].self, forKey: .destinations) ?? d.destinations
         globalVocabulary = try c.decodeIfPresent([String].self, forKey: .globalVocabulary) ?? d.globalVocabulary
-        fixUps = try c.decodeIfPresent([FixUp].self, forKey: .fixUps) ?? d.fixUps
+        // One at a time, so a fix-up this build can't read is skipped, and a
+        // value that isn't a list counts as none, rather than failing the show.
+        fixUps = (try? c.decodeIfPresent([LossyFixUp].self, forKey: .fixUps))?.compactMap(\.fixUp) ?? d.fixUps
         whisperModel = try c.decodeIfPresent(String.self, forKey: .whisperModel) ?? d.whisperModel
         // An engine this build does not know falls back to the platform default.
         defaultEngine = try c.decodeIfPresent(String.self, forKey: .defaultEngine).flatMap(SpeechEngine.init(rawValue:))
@@ -151,6 +153,13 @@ public struct ShowDocument: Codable, Equatable, Sendable {
             .flatMap { $0.vocabulary ?? [] } ?? []
         globalVocabulary = Self.adding(channelTerms, to: globalVocabulary)
         repair()
+    }
+
+    private struct LossyFixUp: Decodable {
+        var fixUp: FixUp?
+        init(from decoder: Decoder) throws {
+            fixUp = try? FixUp(from: decoder)
+        }
     }
 
     /// Older shows kept vocabulary on each channel as well as on the show.
