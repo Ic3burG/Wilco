@@ -42,7 +42,7 @@ public struct MisheardNames: Sendable, Equatable {
         for clip in clips.manifest.clips {
             guard let answer = answers[clip.id] else { continue }
             let live = ClipAccuracy.liveLines(for: clip, in: segments)
-            result.count(answer: answer, live: live.map(\.text).joined(separator: " "),
+            result.count(answer: answer, live: live.map(\.engineText).joined(separator: " "),
                          line: live.first?.id, showNames: showNames)
         }
         return result

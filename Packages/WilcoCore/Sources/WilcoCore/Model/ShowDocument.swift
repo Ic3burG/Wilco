@@ -23,6 +23,9 @@ public struct ShowDocument: Codable, Equatable, Sendable {
     public var highlights: [HighlightRule]
     public var destinations: [OSCDestination]
     public var globalVocabulary: [String]
+    /// Corrections for names the speech model keeps getting wrong, applied
+    /// to each final line before rules, the screen and the session file.
+    public var fixUps: [FixUp] = []
     /// Raw value of ``WhisperModel``. Kept as a string so an
     /// unknown model name from a newer file does not fail the whole show.
     public var whisperModel: String
@@ -107,7 +110,7 @@ public struct ShowDocument: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case formatVersion, name, deviceUID, channels, groups, sidebarOrder, rules, highlights,
-             destinations, globalVocabulary, whisperModel, defaultEngine, defaultLocaleIdentifier, mcpEnabled, mcpPort,
+             destinations, globalVocabulary, fixUps, whisperModel, defaultEngine, defaultLocaleIdentifier, mcpEnabled, mcpPort,
              networkEnabled, peerName, mosEnabled, mosHost, mosPort, mosID, mosNCSID, voiceChanges, markers
     }
 
@@ -128,6 +131,7 @@ public struct ShowDocument: Codable, Equatable, Sendable {
         highlights = try c.decodeIfPresent([HighlightRule].self, forKey: .highlights) ?? d.highlights
         destinations = try c.decodeIfPresent([OSCDestination].self, forKey: .destinations) ?? d.destinations
         globalVocabulary = try c.decodeIfPresent([String].self, forKey: .globalVocabulary) ?? d.globalVocabulary
+        fixUps = try c.decodeIfPresent([FixUp].self, forKey: .fixUps) ?? d.fixUps
         whisperModel = try c.decodeIfPresent(String.self, forKey: .whisperModel) ?? d.whisperModel
         // An engine this build does not know falls back to the platform default.
         defaultEngine = try c.decodeIfPresent(String.self, forKey: .defaultEngine).flatMap(SpeechEngine.init(rawValue:))

@@ -42,6 +42,17 @@ struct MisheardNamesTests {
         #expect(suggested(Array(pairs.prefix(1))).isEmpty)
     }
 
+    /// A fix-up corrects the line, but the model still got the name wrong.
+    @Test func nameFixedInTheLineStillCounts() {
+        var s = session(three("Thanks, Enzo.", "Thanks, end so."))
+        for index in s.segments.indices {
+            s.segments[index].heard = s.segments[index].text
+            s.segments[index].text = "Thanks, Enzo."
+        }
+        let names = MisheardNames.make(segments: s.segments, clips: s.clips, show: show)
+        #expect(names.wrong["Enzo"]?.heardAs == ["end so": 3])
+    }
+
     @Test func nameHeardRightIsNotSuggested() {
         #expect(suggested(three("Thanks, Enzo.", "thanks enzo")).isEmpty)
         #expect(suggested(three("Is that Marlon's mic?", "Is that Marlon is Mike?")).isEmpty)

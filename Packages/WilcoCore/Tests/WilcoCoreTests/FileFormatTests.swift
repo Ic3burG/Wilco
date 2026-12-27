@@ -127,7 +127,7 @@ struct FileFormatTests {
     @Test func existingTranscriptFixturesStillDecode() throws {
         let segments = TranscriptFile.segments(in: try fixture("session-v1.jsonl"))
         #expect(!segments.isEmpty)
-        #expect(segments.allSatisfy { $0.voice == nil && $0.exchange == nil })
+        #expect(segments.allSatisfy { $0.voice == nil && $0.exchange == nil && $0.heard == nil })
     }
 
     @Test func showWithoutVoiceSettingsDecodesDefaults() throws {
@@ -135,6 +135,25 @@ struct FileFormatTests {
         #expect(show.voiceChanges == .standard)
         #expect(!show.channels.isEmpty)
         #expect(show.channels.allSatisfy { !$0.detectsVoiceChanges })
+    }
+
+    @Test func olderShowHasNoFixUps() throws {
+        let fixtures = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
+        let shows = try FileManager.default.contentsOfDirectory(at: fixtures, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "wilco" }
+        #expect(!shows.isEmpty)
+        for url in shows {
+            let show = try WilcoJSON.decoder().decode(ShowDocument.self, from: Data(contentsOf: url))
+            #expect(show.fixUps == [], "\(url.lastPathComponent)")
+        }
+    }
+
+    @Test func fixUpsRoundTrip() throws {
+        var show = ShowDocument()
+        show.fixUps = [FixUp(find: "T Time", replacement: "Tea Time"),
+                       FixUp(find: "Stage Write", replacement: "Stage Right", isEnabled: false)]
+        let decoded = try WilcoJSON.decoder().decode(ShowDocument.self, from: WilcoJSON.encoder().encode(show))
+        #expect(decoded == show)
     }
 
     @Test func voiceSettingsRoundTrip() throws {

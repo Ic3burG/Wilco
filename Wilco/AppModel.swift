@@ -444,6 +444,8 @@ final class AppModel {
         switch update {
         case .event(let event):
             let show = document
+            // Before anything reads the line, so rules, display and file agree.
+            let event = event.applying(show.fixUps)
             let now = Date()
             // Cooldowns use a clock that never steps back; see AutomationEvaluator.
             let cueTime = ContinuousClock.now

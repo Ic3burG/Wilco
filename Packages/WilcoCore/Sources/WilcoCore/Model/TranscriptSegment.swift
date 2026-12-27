@@ -6,6 +6,9 @@ public struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var channelID: UUID
     public var text: String
+    /// What the speech model wrote, when the show's fix-ups changed it.
+    /// `nil` when `text` is as heard, and then not written to the file.
+    public var heard: String?
     public var timestamp: Date
     /// Seconds since the capture session started.
     public var sessionOffset: Double
@@ -25,6 +28,9 @@ public struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
     /// were on the night wherever it is opened later. Older lines have none.
     public var timeZone: String?
 
+    /// The line as the speech model wrote it, for judging the model.
+    public var engineText: String { heard ?? text }
+
     public init(
         id: UUID = UUID(),
         channelID: UUID,
@@ -37,7 +43,8 @@ public struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
         highlights: [SegmentHighlight] = [],
         voice: String? = nil,
         exchange: Int? = nil,
-        timeZone: String? = nil
+        timeZone: String? = nil,
+        heard: String? = nil
     ) {
         self.id = id
         self.channelID = channelID
@@ -51,6 +58,7 @@ public struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
         self.voice = voice
         self.exchange = exchange
         self.timeZone = timeZone
+        self.heard = heard
     }
 }
 

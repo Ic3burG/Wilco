@@ -15,6 +15,8 @@ public enum LineStage: Equatable, Sendable {
 public struct TranscriptionEvent: Equatable, Sendable {
     public var channelID: UUID
     public var text: String
+    /// The text before the show's fix-ups, when they changed it.
+    public var heard: String?
     public var isFinal: Bool
     /// Seconds since the capture session started.
     public var sessionOffset: Double
@@ -25,7 +27,7 @@ public struct TranscriptionEvent: Equatable, Sendable {
 
     public init(
         channelID: UUID, text: String, isFinal: Bool, sessionOffset: Double, confidence: Double?,
-        lineID: UUID = UUID(), stage: LineStage = .complete
+        lineID: UUID = UUID(), stage: LineStage = .complete, heard: String? = nil
     ) {
         self.channelID = channelID
         self.text = text
@@ -34,6 +36,22 @@ public struct TranscriptionEvent: Equatable, Sendable {
         self.confidence = confidence
         self.lineID = lineID
         self.stage = stage
+        self.heard = heard
+    }
+
+    /// The event with the show's fix-ups made to a final line. Words in
+    /// progress are left alone: they fire nothing and are soon replaced.
+    /// Pieces of a line split by voice are each corrected on their own, so a
+    /// name cut by the split stays as heard.
+    public func applying(_ fixUps: [FixUp]) -> TranscriptionEvent {
+        guard isFinal else { return self }
+        let original = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fixed = FixUpText.applying(fixUps, to: original).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard fixed != original else { return self }
+        var event = self
+        event.text = fixed
+        event.heard = original
+        return event
     }
 }
 
@@ -112,7 +130,8 @@ public struct TranscriptTimeline: Sendable {
             isFinal: true,
             confidence: event.confidence,
             voice: voice,
-            exchange: exchange
+            exchange: exchange,
+            heard: event.heard
         )
         annotate(&segment)
         // A line cleared while its voice was worked out stays off screen.

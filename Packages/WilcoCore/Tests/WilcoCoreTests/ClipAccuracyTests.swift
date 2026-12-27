@@ -63,6 +63,18 @@ struct ClipAccuracyTests {
         #expect(expected.errors == 1)
     }
 
+    /// Accuracy is about the speech model, so a fix-up doesn't improve it.
+    @Test func accuracyReadsWhatWasHeard() {
+        let clip = ClipRecord(channel: channel.id, kind: .unclear, sessionOffset: 0, duration: 3, engine: "apple")
+        let labels = ClipLabels(clips: [ClipLabel(clip: clip.id, words: .agreed, text: "standby tea time")])
+        var fixed = line("standby Tea Time", at: 0)
+        fixed.heard = "standby T Time"
+        #expect(ClipAccuracy.liveText(for: clip, in: [fixed]) == "standby T Time")
+        let result = ClipAccuracy.perChannel(
+            segments: [fixed], clips: SessionClips(manifest: ClipManifest(clips: [clip]), labels: labels))
+        #expect(result[channel.id]?.errors.errors == 1)
+    }
+
     @Test func accuracyFindingNeedsTenClips() {
         let nine = review(session(count: 9, live: "go cue five"))
         #expect(!nine.findings.contains { $0.id == "accuracy" })

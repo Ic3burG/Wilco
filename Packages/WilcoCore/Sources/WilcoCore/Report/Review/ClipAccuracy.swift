@@ -31,8 +31,9 @@ public enum ClipAccuracy {
     /// Final lines on the clip's channel with sessionOffset in [start − 0.5, start + duration − 0.1), in order, joined by spaces.
     /// The end is exclusive with slack: in an exchange the next line often starts at (or within rounding of)
     /// this clip's end, and pulling it in would count the neighbour's words as errors.
+    /// Lines are as the speech model wrote them, so fix-ups don't hide its mistakes.
     public static func liveText(for clip: ClipRecord, in segments: [TranscriptSegment]) -> String {
-        liveLines(for: clip, in: segments).map(\.text).joined(separator: " ")
+        liveLines(for: clip, in: segments).map(\.engineText).joined(separator: " ")
     }
 
     /// The lines `liveText` is made of.
