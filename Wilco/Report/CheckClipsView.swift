@@ -43,6 +43,8 @@ struct CheckClipsView: View {
     @State private var candidatesHeight: CGFloat = 0
     @FocusState private var focus: Focus?
 
+    private static let cannotPlay = "This clip can't be played."
+
     private enum Focus { case clip, field, control }
 
     init(checking: ReportModel.ClipsBeingChecked, model: ReportModel) {
@@ -80,6 +82,11 @@ struct CheckClipsView: View {
         .frame(width: 520)
         // Out of the text field, so Space plays the clip.
         .defaultFocus($focus, .clip)
+        // Until a save is over, nobody would see it fail.
+        .interactiveDismissDisabled(isSaving)
+        .onChange(of: app.clipPlayer.couldNotPlay) { _, failed in
+            if failed { AccessibilityNotification.Announcement(Self.cannotPlay).post() }
+        }
         .onDisappear { app.clipPlayer.stop() }
     }
 
@@ -128,7 +135,7 @@ struct CheckClipsView: View {
                         .accessibilityHidden(true)
                 }
             if app.clipPlayer.couldNotPlay {
-                Text("This clip can't be played.").foregroundStyle(.orange)
+                Text(verbatim: Self.cannotPlay).foregroundStyle(.orange)
             }
         }
     }
@@ -176,6 +183,8 @@ struct CheckClipsView: View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("What was said", text: $check.draft, prompt: Text("What was said"), axis: .vertical)
                 .labelsHidden()
+                // Hiding the label takes it from VoiceOver too.
+                .accessibilityLabel("What was said")
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...6)
                 .focused($focus, equals: .field)
@@ -191,7 +200,7 @@ struct CheckClipsView: View {
     private var buttons: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem {
-                Text(verbatim: "Couldn't save: \(problem)")
+                Text(verbatim: problem)
                     .font(.callout)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
@@ -212,6 +221,7 @@ struct CheckClipsView: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(isSaving)
                     .focused($focus, equals: .control)
                 if check.current != nil {
                     Button("Save") { save(check.answer()) }
@@ -234,10 +244,21 @@ struct CheckClipsView: View {
                 try await model.record(answer, for: checking.transcript)
                 move { check.saved(answer) }
             } catch {
-                problem = error.localizedDescription
+                failed(error.localizedDescription)
             }
             isSaving = false
         }
+    }
+
+    private func failed(_ reason: String) {
+        // The window can still close, or the session change, during a save.
+        guard model.clipsBeingChecked?.id == checking.id else {
+            app.lastMessage = "Check Clips couldn't save your last answer: \(reason)"
+            return
+        }
+        let message = "Couldn't save: \(reason)"
+        problem = message
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private func move(_ change: () -> Void) {

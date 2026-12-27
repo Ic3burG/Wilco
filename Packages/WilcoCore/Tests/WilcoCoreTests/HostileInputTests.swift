@@ -218,7 +218,9 @@ struct HostileInputTests {
 
     @Test func wavDecodingSurvivesTruncationAndLies() {
         let good = WAV.encode([0, 0.5, -0.5, 1], sampleRate: 16_000)
-        for cut in 0..<good.count { _ = try? WAV.decode(good.prefix(cut)) }
+        for cut in 0..<good.count {
+            #expect(throws: WAV.DecodeError.self, "cut to \(cut) bytes") { try WAV.decode(good.prefix(cut)) }
+        }
         // Chunk sizes that claim far more than the file holds.
         for offset in [4, 16, 40] {
             var lying = good

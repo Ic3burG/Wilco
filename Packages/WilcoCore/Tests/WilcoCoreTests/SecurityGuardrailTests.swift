@@ -56,6 +56,9 @@ struct SecurityGuardrailTests {
         Rule(name: "Speech recognition that can leave the Mac", pattern: #"SFSpeechRecognizer|SFSpeechRecognitionRequest|SFSpeechAudioBufferRecognitionRequest"#,
              allowed: [],
              why: "That API can send audio to a server. Use the on-device SpeechAnalyzer modules (model §4.7)."),
+        Rule(name: "Playing sound", pattern: #"AVAudioPlayer|AVPlayer|AVQueuePlayer|AVAudioEngine|AVSampleBufferAudioRenderer|AVSpeechSynthesizer|NSSound|NSBeep|\bAudioServicesPlay|\bAudioQueueNewOutput"#,
+             allowed: ["ClipPlayer.swift"],
+             why: "The Mac's output may feed comms, so sound goes through ClipPlayer, which is silent while capturing (model §4.7)."),
         Rule(name: "Reading the environment", pattern: #"processInfo\.environment|\bgetenv\("#,
              allowed: [],
              why: "Behaviour must not depend on inherited environment variables (model §4.6)."),
@@ -201,6 +204,41 @@ struct SecurityGuardrailTests {
             let method = parts.count == 2 ? parts[1].components(separatedBy: "\n    }\n")[0] : ""
             #expect(method.contains(check), "\(name) must check for a running capture.")
         }
+    }
+
+    /// A saved clip must never be heard on comms during a show (model §4.7).
+    /// This only checks that each guard is still in the source.
+    @Test func clipsAreSilentDuringCapture() throws {
+        /// The code of a method, without comments, in order.
+        func method(_ start: String, in path: String) throws -> String {
+            let parts = try String(contentsOf: Self.root.appending(path: path), encoding: .utf8).components(separatedBy: start)
+            try #require(parts.count == 2, "\(path): expected one “\(start)”")
+            return parts[1].components(separatedBy: "\n    }\n")[0].split(separator: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+        }
+        /// What lies between two pieces of code, each of which must be there.
+        func between(_ first: String, _ last: String, in code: String) throws -> Substring {
+            let from = try #require(code.range(of: first), "“\(first)” is gone")
+            let to = try #require(code.range(of: last, range: from.upperBound..<code.endIndex), "“\(last)” is gone")
+            return code[from.upperBound..<to.lowerBound]
+        }
+
+        // The microphone prompt can stay up for minutes, time enough to play a clip.
+        let start = try method("func startCapture() async {", in: "Wilco/AppModel.swift")
+        let beforeCapture = try between("await hasMicrophoneAccess()", "sessionStart = start", in: start)
+        let afterStop = try #require(beforeCapture.range(of: "clipPlayer.stop()"), "startCapture must stop a clip before capture begins.")
+        #expect(!beforeCapture[afterStop.upperBound...].contains("await"), "A clip could start during a wait after the stop.")
+
+        let player = "Wilco/Report/ClipPlayer.swift"
+        let play = try method("func play(_ clip: UUID, in folder: URL) {", in: player)
+        #expect(try between("stop()", "reading = Task", in: play).contains("guard !isCapturing()"))
+        let afterRead = try between(".value", "start(audio)", in: play)
+        #expect(afterRead.contains("guard !Task.isCancelled"), "Stopping must also stop a clip still being read.")
+        #expect(!afterRead.contains("await"))
+        let begin = try method("private func start(_ audio: Data?) {", in: player)
+        #expect(begin.components(separatedBy: "AVAudioPlayer(")[0].contains("guard !isCapturing()"),
+                "Capture may have started while the clip was read.")
+        #expect(!begin.contains("await"))
     }
 
     @Test func hardenedRuntimeStaysOn() throws {
