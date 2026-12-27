@@ -3174,6 +3174,25 @@ Part 3 of learning from shows, the last. Built on top of fix-ups; both went to
   channel name with a number or a lone dash isn't matched in lowercase. Quitting
   during a save loses its error message.
 
+### Release 0.6.0
+
+- **Published** [Wilco 0.6.0](https://github.com/Ic3burG/Wilco/releases/tag/v0.6.0)
+  as a pre-release with fix-ups and Check Clips, built from `b4b6b5e` (version
+  0.6.0, build 11). Signed, notarized and stapled; the download matches the image
+  built here (`bf6ce2c5a722ffe5afb1a3ea0341ee92a06d9c5a11c2c9e02ec363da81b99d39`).
+- The notes say neither feature has been tried on a live show, and that an older
+  Wilco removes a show's fix-ups.
+- **The feed offers it** to 0.5.0 and later. The app from the disk image opened
+  in a throwaway copy.
+- The 0.5.1 release page is deleted; its tag stays.
+- **CI's older Xcode refused two things this Mac's accepts:** what the clip
+  player's end-of-clip callback captured, and a test variable named after the
+  helper it called. Both fixed before the release was built, with no change to
+  what the app does.
+- **Two CI runs never started,** because GitHub had no Mac free. They show as
+  failed. To check a branch before it lands, run
+  `gh workflow run ci.yml --ref <branch>`.
+
 ### Next steps / where we left off
 
 - **Try Check Clips on a real session:**
@@ -3183,6 +3202,6 @@ Part 3 of learning from shows, the last. Built on top of fix-ups; both went to
      and the second is back.
   4. Go through a clip with VoiceOver on.
 - **Fix-ups still need trying too.** The steps are in the entry above.
-- Still open from 0.5.2: update a real 0.5.1 to 0.5.2 while not capturing; Save
-  As New… from the quit prompt; the disk image's first-run window size; a short
+- **Update a real 0.5.2 to 0.6.0** with Check for Updates…, while not capturing.
+- Still open from 0.5.2: Save As New… from the quit prompt; the disk image's first-run window size; a short
   capture with WhisperKit 1.2.0; the session list's show names.
