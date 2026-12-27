@@ -341,6 +341,10 @@ shows one clip at a time:
   to the next. Skip leaves it disputed. "Not speech" drops it.
 - Saved answers go into `labels.json` as `checked` and feed the Names and
   Fix-ups checks at once.
+  *Changed 2026-12-27:* they go in a file of their own, `answers.json`.
+  Labelling holds `labels.json` in memory and rewrites it after every clip, so
+  an answer saved meanwhile would have been lost. They are laid over the labels
+  as those are read. `docs/SPEC.md` has the format and the rules as built.
 - Nothing nags: no badge, no prompt; the card just sits in the Review.
 
 ### 5. `wilco-bench --real-show`

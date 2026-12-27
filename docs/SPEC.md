@@ -62,7 +62,7 @@ All under `~/Library/Application Support/Wilco/` [file]:
 | `Transcripts/Session yyyy-MM-dd HHmm-ss.jsonl` | One `TranscriptSegment` JSON object per line, appended as each line is finalised (`TranscriptWriter`). *"Every finalised line is written to disk as it happens, so clearing the on-screen log does not discard the record."* The name is the start in the Mac's time zone at capture. **Capture time zone (new in the rebuild):** each line Wilco writes carries `timeZone`, the Mac's zone identifier when capture started (`"America/Phoenix"`), fixed for the session. The report, its HTML export, the session list and Review trends show times in that zone, with its abbreviation ("5:23:06 PM MST") and a header note ("Times are Phoenix time (MST), when it was recorded: 2 h behind this Mac.") only when its offset on the night differs from this Mac's. Older lines have no zone: `CaptureTimeZone` takes the offset from the gap between the file name and the earliest `timestamp − sessionOffset`, rounded to a quarter hour and dropped if more than 2 min off one. Labels are letters: the system's where it has them ("MST"), else from `TimeZone.abbreviationDictionary`, a zone with the same offset at that moment, preferring the same region, then common North American and European zones, then matching daylight saving (`ZoneAbbreviation`). So an older UTC−7 session reads "MST" and Berlin reads "CET"; with no match (Sydney) it stays "GMT+11". With neither, times use this Mac's zone, unlabelled, as before. Subtitles are timed from the session start and don't change. |
 | `Transcripts/Session yyyy-MM-dd HHmm-ss.wilco` | Wilco addition. A copy of the show (`ShowDocument`) the session was recorded with, written with the first line and updated when capture stops. The post-show report takes its title, channel names and colours from it. Older sessions have no copy: the report uses whichever saved show or open show shares the most channel IDs with the lines (the open show wins a tie), else the open show. |
 | `Transcripts/Session yyyy-MM-dd HHmm-ss.diagnostics` | Wilco addition. Per-minute level and speech figures for each channel, one JSON object per line. See "Session diagnostics file" below. |
-| `Transcripts/Session yyyy-MM-dd HHmm-ss.clips/` | Wilco addition. A folder of short audio clips kept from the session, with `clips.json` and `labels.json`. Only written when **Keep audio clips to learn from shows** is on. See "Session clips folder" below. |
+| `Transcripts/Session yyyy-MM-dd HHmm-ss.clips/` | Wilco addition. A folder of short audio clips kept from the session, with `clips.json`, `labels.json` and, once a person has answered any, `answers.json`. Only written when **Keep audio clips to learn from shows** is on. See "Session clips folder" below. |
 | `WhisperModels/models/argmaxinc/whisperkit-coreml/openai_whisper-<variant>/` | WhisperKit's standard download layout. **Reuse this path** so existing downloads (3 GB here) carry over. |
 | `ParakeetModels/‹model repository›/` | Parakeet speech and vocabulary models, one folder per repository (~600 MB). New in the rebuild. |
 
@@ -140,12 +140,13 @@ Session 2026-11-21 1720-04.jsonl
 Session 2026-11-21 1720-04.clips/
     clips.json          what was kept and why
     labels.json         written by labelling
+    answers.json        a person's answers, once there are any
     <clip-id>.wav       one per kept line
 ```
 
 The folder name does not end in `.jsonl`, so it is never listed as a session.
 A `.clips` folder with no `.jsonl` beside it is ignored by labelling and the
-Review. Both JSON files are written atomically with sorted keys.
+Review. The JSON files are written atomically with sorted keys.
 Decoding ignores unknown fields.
 
 **Audio.** `<clip-id>.wav` (the clip's UUID, upper case) is mono 16-bit PCM at
@@ -219,12 +220,45 @@ The 0.1 s keeps the next line of an exchange out.
 | `clips[].candidates` | Voter ID to what that voter heard |
 | `clips[].voice` | `agreed` or `disputed`; omitted when voices weren't grouped |
 | `clips[].speaker` | Speaker number within the channel, from 0; set only when `voice` is `agreed` |
-| `clips[].checked` | A person's answer. Nothing in the app writes it yet. It overrides `text` |
+| `clips[].checked` | A person's answer; it overrides `text`. The app never writes it here: answers are in `answers.json` and fill this field in memory. One found in the file still counts |
 | `finished` | True when every clip has been labelled with the current voters |
 | `voiceError` | Optional. Why voices couldn't be grouped on some channel; those clips have no `voice` |
 
 A clip's **answer** is `checked`, else `text` when `words` is `agreed`.
 Disputed and `notEnoughVoters` clips have none and are left out of every score.
+
+**`answers.json`**, what a person said in Check Clips (§8 "Review tab"):
+
+```json
+{"version":1,
+ "answers":[{"clip":"<uuid>","text":"…"},
+            {"clip":"<uuid>"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | 1 |
+| `answers[].clip` | Clip UUID; one entry per clip |
+| `answers[].text` | What was said. Omitted for **Not Speech** |
+
+It is separate from `labels.json` because labelling holds that file in memory
+and rewrites it after every clip, so an answer saved meanwhile would be lost.
+
+- *Laid over the labels* as they are read (`SessionClips.load`), for the
+  Review, its history and `wilco-bench`. An answer with text becomes `checked`
+  and beats the models. Not Speech takes the clip's answer away, even if the
+  models agree on it later. Answers for clips not in `clips.json` are ignored.
+  Labelling doesn't read the file, so relabelling can't change an answer.
+- *Limits.* Text is tidied to one line and holds up to 500 characters, with at
+  least one letter or digit. Only the first 1,000 entries are read.
+- *Damage.* An entry that can't be read or used is skipped, and the rest still
+  count; it is never taken for Not Speech. While the file holds such an entry,
+  or more than 1,000, or can't be read at all, nothing more can be saved for
+  that session: writing it back would lose what a person said. The file is left
+  as it is.
+- *Saving.* One answer at a time across the app (`ClipAnswerWriter`), each
+  reading the file and writing it back. It never creates the `.clips` folder,
+  so clips deleted meanwhile don't come back.
 
 **Voters.** The live engine is never a voter. Three are possible: Parakeet
 Ultra (`parakeet-ultra`, a download in Settings › Speech Models), Apple long-form
@@ -254,7 +288,8 @@ every session with clips and no labels finished with the current voters, and
 every minute after that, but only 120 s or more after capture stops. Never
 during capture. When capture starts it stops between model calls; the work done is saved per
 clip, so it picks up where it left off. A change of installed voters
-relabels clips that are not `checked`. A macOS update doesn't count as one,
+relabels clips that are not `checked`; answers in `answers.json` still win
+afterwards. A macOS update doesn't count as one,
 though Apple long-form's version string is the system's.
 Sessions are labelled newest first.
 
@@ -267,7 +302,7 @@ session's Review says how many of its clips are done until it is finished, then
 reads the labels again. No badge and no notification.
 
 **Deleting.** Clips go with their session. **Delete All Clips** (Settings ›
-Learning, with the size used) removes every `.clips` folder, labels included,
+Learning, with the size used) removes every `.clips` folder, labels and answers included,
 and leaves transcripts and diagnostics. Wilco has no in-app session delete; one
 would have to remove the `.clips` folder too.
 
@@ -708,6 +743,70 @@ in the vocabulary, nothing is offered; remove it there first. The session's show
 copy is saved again when capture stops, so a name added during the show can
 count clips from before it was added as wrong despite the vocabulary.
 
+**Check Clips** (`ClipsToCheck`, `ClipCheck`) asks a person about clips the
+models couldn't settle. Its card comes after the findings, only when there are
+clips to ask about. It isn't a finding, can't be dismissed, and has no badge or
+prompt. It gives the number of clips and the minutes they take: their length
+plus 10 s each, rounded up.
+
+*Choosing.* Nothing is offered until the session's labels are `finished`. A clip
+is offered when it is `disputed`, has no answer in `answers.json`, and at least
+one model's text has a name in it. A name is:
+
+- a capitalised word or pair that doesn't start a sentence, by the rules for
+  vocabulary suggestions above;
+- a capitalised word or pair anywhere that is known as a name from mid-sentence
+  capitals in other answers, in this session or earlier ones of the show;
+- a channel or group name of 5+ letters, or a word in the show vocabulary, in
+  any case. The phrases of rules and highlights don't count, since those are
+  often ordinary words.
+
+Cue words and numbers aren't names, nor is a term with fewer than 2 letters or
+digits. Names learned only from this session's Check Clips answers don't count,
+so answering never brings in more clips.
+
+At most 15 a session. The clips whose name is on the most of these clips come
+first, then the earliest. Answered clips keep their place in the 15, so
+answering doesn't let others in. At most 1,000 disputed clips and 8 models a
+clip are read. A model's text that is over 500 characters or 200 words is left
+out, since it couldn't be saved.
+
+*What is shown.* The channel, the time as in the chat log, and what each model
+heard: Parakeet Ultra, Apple Long-form, then Whisper large-v3. Texts that are
+the same after `TranscriptNormalizer` show once, as the first of them with a
+name in it, else the first. What Wilco wrote on the night isn't shown, because
+it would lean the answer towards the engine being scored. The field starts
+empty; picking a text fills it, and it can be edited.
+
+*Answering.* **Save** and **Not Speech** move on once the answer is on disk.
+**Skip** saves nothing. **Back** returns to the clip before with its answer, to
+be replaced; an answer can't be withdrawn. The sheet keeps the list it opened
+with, and closes when another session is chosen or the window closes. The
+Review counts each answer as it is saved, and the history is read again once
+the sheet closes. Nothing in the show changes.
+
+*Keys.* Space plays or stops unless the field or a button has the focus; ⌘P does
+at any time; Return saves; Escape is **Done**. The sheet opens with the focus
+outside the field.
+
+*Playing.* Only on a click or key press, through `ClipPlayer`. The file must be
+a whole mono 16-bit WAV at 16 kHz, no bigger than 2 MB; the player is given a
+new copy of its samples. Never during capture, since the Mac's output may feed
+comms: the card's button and **Play** are off, and starting capture stops the
+sound at once, or a clip still being read. A sheet that is open stays open, and
+answers can still be saved. Moving to another clip or closing also stops it.
+
+*Failures.* "This clip can't be played." shows beside **Play**. "Couldn't save:"
+and the reason shows above the buttons, and the sheet stays on that clip. The
+reasons are that the clips were deleted, that earlier answers can't be read, or
+the system's own. **Done** is off while saving. If the window closes or the
+session changes during a save that then fails, the main window's alert says
+"Check Clips couldn't save your last answer:" and why.
+
+Known limits: a channel name that is an ordinary word can fill the list. A
+channel name with a number or a lone dash in it isn't matched in lowercase.
+Quitting during a save loses its error message.
+
 A fix (`ShowFix`) names the channels, highlights or rules it changes and
 applies to the open show only when it has all of them; otherwise its
 button is disabled. A fix already true shows Done. Fixes are disabled while capturing: changing
@@ -722,8 +821,7 @@ the open show has one of the session's channels. Dismissals are kept in
 `UserDefaults` (`review.dismissed`) under
 the show name and finding ID (vocabulary also by its words). Under the
 cards, a table puts this session beside up to four earlier sessions of the
-same show: lines, filler share, unclear share, delay p90. No file formats
-change.
+same show: lines, filler share, unclear share, delay p90.
 
 ## 9. User interface
 

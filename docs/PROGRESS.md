@@ -3095,3 +3095,73 @@ the app.
 - Still open from 0.5.2: update a real 0.5.1 to 0.5.2 while not capturing; Save
   As New… from the quit prompt; the disk image's first-run window size; a short
   capture with WhisperKit 1.2.0; the session list's show names.
+
+## 2026-12-27: Check Clips
+
+Part 3 of learning from shows, the last. Built on top of fix-ups, which are
+still waiting for the user's trial. Tested, not yet verified in the app.
+
+### Features
+
+- **A card in the Review** when the models disagreed about clips with a name in
+  them. It says how many and about how long, can be ignored, and never prompts.
+- **A sheet plays one clip at a time.** Pick what a model heard or type what was
+  said, then Save. Skip, Back and Not Speech are there too, and it all works from
+  the keyboard.
+- **An answer beats the models',** and the Review's names, fix-ups and accuracy
+  count it as it is saved. So does `wilco-bench --real-show`. The show doesn't
+  change.
+- **At most 15 clips a session,** names on the most clips first. Answering never
+  brings in more.
+- **Clips never play during capture,** because the Mac's output may feed comms.
+  Starting capture stops one that is playing.
+- **Answers have their own file,** `answers.json` in the `.clips` folder, because
+  labelling rewrites `labels.json`. They go when the clips go. A file with
+  entries Wilco can't read is never written over; that session takes no more
+  answers.
+- **A failed save is always shown,** in the sheet, or in the main window's alert
+  if the report closed first.
+
+### Fixes
+
+- A clip whose file was cut off is no longer used. Labelling and the benchmark
+  took whatever was left of it.
+- A made-up vocabulary could hold up the choosing for 30 seconds. Found in
+  review, before release.
+
+### Docs
+
+- The user guide covers Check Clips, and warns that an older Wilco sharing this
+  Mac's data removes a show's fix-ups when it saves. The spec has the file, the
+  choosing rules and the known limits. Security model §4.7 has the playback rule,
+  with two new guardrail checks; no allowed list was widened.
+- **Quick Answers needed no change:** nothing here is used during a show. Nor did
+  the OSC guide.
+
+### Testing
+
+- 1,277 package tests and the app build pass on this Mac.
+- **Security review by hand,** from the §5 checklist in the security model,
+  because `/security-review` can't run in a worktree here. No problems found.
+- **Seen in a trial copy with made-up clips,** light and dark: the card, the
+  sheet, a 350-character line, picking, typing, Return, Back, Skip, Not Speech
+  and Escape.
+- **Not tested:** audible playback, capture starting during a clip, and VoiceOver
+  speaking.
+- **Real sessions:** TO FILL
+- **Known limits:** a channel name that is an ordinary word can fill the list. A
+  channel name with a number or a lone dash isn't matched in lowercase. Quitting
+  during a save loses its error message.
+
+### Next steps / where we left off
+
+- **Try Check Clips on a real session:**
+  1. Play a clip and hear it. Answer a few by keyboard and see the Review change.
+  2. Press ⌘R while a clip plays. It should stop at once.
+  3. Mark one Not Speech and skip one, then close and reopen. The first is gone
+     and the second is back.
+  4. Go through a clip with VoiceOver on.
+- **Fix-ups still need trying too.** The steps are in the entry above.
+- Still open from 0.5.2: update a real 0.5.1 to 0.5.2 while not capturing; Save
+  As New… from the quit prompt; the disk image's first-run window size; a short
+  capture with WhisperKit 1.2.0; the session list's show names.

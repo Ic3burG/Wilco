@@ -158,8 +158,15 @@ Patterns come from show files and run on every line, on the main thread.
   an alert, and say what failed, not what was said.
 - Nothing is sent that the operator didn't set up: no telemetry, no
   crash-report uploads, no update checks until the operator says yes (§4.12).
+- Kept audio plays only on a click or key press, and never during capture:
+  the Mac's output may feed comms, and a clip can hold a cue. All sound goes
+  through `ClipPlayer`, which won't play while capturing, and starting capture
+  stops it before anything is captured. (Guardrails: *Playing sound*, and
+  `clipsAreSilentDuringCapture`, which checks those guards are still in the
+  source.)
 - Data lives under `~/Library/Application Support/Wilco`, which only the
-  user's account can open.
+  user's account can open. That includes a person's answers about clips
+  (`answers.json`), which hold what was said and go when the clips go.
 
 ### 4.8 Showing text
 

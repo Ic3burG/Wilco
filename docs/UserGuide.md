@@ -326,6 +326,10 @@ Fix-ups change what rules and highlights hear, so a corrected line can fire a
 cue. Check your rules after adding one. An orange warning appears when a rule
 or highlight listens for the words being swapped. It can't spot every case.
 
+Wilco 0.5.2 and older don't know about fix-ups. An older copy on this Mac opens
+the same show, and any change made there saves it without them. If you need the
+older one, give it a copy of the show, and don't have both open.
+
 ## Settings: Destinations
 
 **OSC destinations** are the consoles and machines that rules send to. Click
@@ -458,7 +462,7 @@ vocabulary.
 | Setting | What it does |
 |---|---|
 | **Keep audio clips to learn from shows** (Keep Audio Clips) | Saves about 30 to 50 MB a show. Clips stay on this Mac |
-| **Delete All Clips** | Removes every clip and what was learned from it. Stop capture first |
+| **Delete All Clips** | Removes every clip and what was learned from it, including your answers in [Check Clips](#review). Stop capture first |
 | **Learning Progress** | How many clips and sessions are checked, and roughly how long is left. When it isn't running, it says why. Keep Wilco open and the Mac awake; a whole show can take hours |
 | **Voters** | The models that compare answers. At least two must be installed. A channel's own engine doesn't vote on its clips, so you may need a third |
 
@@ -549,6 +553,35 @@ checked clips. The card shows lines from this session before and after. Click
 is off, point at it to see why: for example, a rule in the open show listens for
 the wrong words. Check your rules afterwards, because they hear the corrected line.
 
+**Check Clips** is there when the models disagreed about clips with a name in
+them. It is optional: you listen, and say what was said. The card says how many
+clips there are, 15 at most, and about how long they take. It appears once all
+of the session's clips are checked, and needs Learning on for that show.
+
+1. Click **Check Clips**, then **Play**. Nothing plays by itself.
+2. Pick what a model heard, or type what was said. Keep capitals on names.
+3. Click **Save** to go to the next clip.
+
+- **Not Speech** is for a clip where nobody is talking.
+- **Skip** leaves a clip for another time.
+- **Back** returns to the clip before, so you can change its answer. Once you
+  close the window, a clip you answered isn't offered again.
+- **Done** closes the window. What you saved is kept.
+
+| Keys | Action |
+|---|---|
+| Space | Play or stop, when you aren't typing |
+| ⌘P | Play or stop at any time |
+| Return | Save |
+| Escape | Done |
+
+Your answer beats the models', and Review's names, fix-ups and accuracy count it
+straight away. It changes nothing in your show. Answers stay on this Mac with the
+clips, and go when the clips do.
+
+Clips never play during capture, because the Mac's sound may reach comms.
+Starting capture stops one that is playing.
+
 **This show over time** compares the session with up to four earlier ones.
 
 # Good to know
@@ -560,7 +593,7 @@ choose Go › Go to Folder and paste that in.
 
 | Item | What it is |
 |---|---|
-| `Current.wilco` | The show on screen, saved by itself |
+| `Current.wilco` | The show on screen, saved by itself. An older Wilco that opens it can remove its [fix-ups](#settings-speech) |
 | `Configurations` | Your saved configurations |
 | `Presets` | Your marker presets |
 | `Transcripts` | One set of files for each session, saved line by line as they are heard |

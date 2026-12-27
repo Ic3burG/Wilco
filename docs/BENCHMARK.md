@@ -151,7 +151,8 @@ they can be compared with each other; the table's WER is over each
 channel's whole transcript and is counted differently.
 
 The report opens with a line of counts: sessions, clips, and how many were
-agreed, checked, disputed or dropped. Clips with no answer are left out of
+agreed, checked, disputed or dropped. A clip someone marked **Not Speech** in
+Check Clips is in none of those four. Clips with no answer are left out of
 every score. Run `--real-show` after a show, once labelling has finished
 (**Settings › Learning** shows its progress); sessions still being labelled
 add fewer clips.
