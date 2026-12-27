@@ -39,6 +39,8 @@ public enum FixUpSuggestions {
         let claims = claims(in: misheard)
         let said = runs(candidates.map { spoken($0.fixUp.find) }, saidIn: misheard.answers)
         let showNames = show.globalVocabulary + show.channels.map(\.name) + show.groups.map(\.name)
+        let listeners = show.listeners
+        let lines = linesByFirstWord(of: candidates, in: segments)
         var offered: [FixUpSuggestion] = []
         for candidate in candidates where offered.count < ReviewThresholds.fixUpMaximumOffers {
             let fix = ShowFix.addFixUp(candidate.fixUp)
@@ -48,8 +50,10 @@ public enum FixUpSuggestions {
             else { continue }
             let matcher = FixUpText.Matcher([candidate.fixUp])
             guard !showNames.contains(where: matcher.changes),
-                  show.phrasesSilenced(by: candidate.fixUp).isEmpty else { continue }
-            offered.append(suggestion(candidate, segments: segments))
+                  show.phrasesSilenced(by: candidate.fixUp).isEmpty,
+                  let suggestion = suggestion(candidate, lines: lines[candidate.words.first ?? ""] ?? [], listeners: listeners)
+            else { continue }
+            offered.append(suggestion)
         }
         return offered
     }
@@ -161,14 +165,31 @@ public enum FixUpSuggestions {
         return found
     }
 
-    private static func suggestion(_ candidate: Candidate, segments: [TranscriptSegment]) -> FixUpSuggestion {
+    /// The final lines that have each candidate's first word, so looking at a
+    /// candidate doesn't mean reading the whole session again.
+    private static func linesByFirstWord(of candidates: [Candidate], in segments: [TranscriptSegment]) -> [String: [TranscriptSegment]] {
+        let wanted = Set(candidates.compactMap(\.words.first))
+        var lines: [String: [TranscriptSegment]] = [:]
+        for segment in segments where segment.isFinal {
+            // A one-word find also matches the word's possessive.
+            let words = Set(FixUpText.words(in: segment.engineText).flatMap { [$0.key, MisheardNames.withoutPossessive($0.key)] })
+            for word in words where wanted.contains(word) { lines[word, default: []].append(segment) }
+        }
+        return lines
+    }
+
+    /// What the candidate would change in `lines`, or nil when one of them
+    /// would stop matching a rule or highlight it matched as heard ("standby T").
+    private static func suggestion(_ candidate: Candidate, lines: [TranscriptSegment],
+                                   listeners: [ShowDocument.Listener]) -> FixUpSuggestion? {
         let matcher = FixUpText.Matcher([candidate.fixUp])
         var result = FixUpSuggestion(fixUp: candidate.fixUp, clips: candidate.clips, lines: [], changedLines: 0, samples: [])
-        for segment in segments where segment.isFinal {
+        for segment in lines {
             // As heard, so lines this fix-up already corrected still count.
             let before = segment.engineText
             let after = matcher.applying(to: before)
             guard after != before else { continue }
+            guard !listeners.contains(where: { $0.loses(before, to: after, on: segment.channelID) }) else { return nil }
             result.changedLines += 1
             if result.lines.count < 3 { result.lines.append(segment.id) }
             if result.samples.count < 2 {
@@ -198,12 +219,43 @@ public enum FixUpSuggestions {
 }
 
 extension ShowDocument {
+    /// What a rule or a highlight that is on listens for.
+    fileprivate struct Listener {
+        let phrases: [String]
+        let mode: KeywordMatchMode
+        let channelIDs: Set<UUID>
+
+        /// Whether it matches a line as heard and not once corrected. Always
+        /// false for patterns: a slow one run over a whole session would be
+        /// switched off for the live show as well.
+        func loses(_ before: String, to after: String, on channel: UUID) -> Bool {
+            mode != .regularExpression && AutomationEvaluator.listens(channelIDs, to: channel)
+                && !KeywordMatcher.matches(phrases, in: before, mode: mode).isEmpty
+                && KeywordMatcher.matches(phrases, in: after, mode: mode).isEmpty
+        }
+    }
+
+    fileprivate var listeners: [Listener] {
+        rules.filter(\.isEnabled).map { Listener(phrases: $0.phrases, mode: $0.matchMode, channelIDs: $0.channelIDs) }
+            + highlights.filter(\.isEnabled).map { Listener(phrases: $0.phrases, mode: $0.matchMode, channelIDs: $0.channelIDs) }
+    }
+
     /// Phrases of rules and highlights that are on and listen for what the
-    /// fix-up replaces, so would stop matching.
+    /// fix-up replaces, so could stop matching: those it would rewrite, and
+    /// those that match its `find` and not its `replacement`. Each phrase is
+    /// judged by itself, as its rule matches. None when the fix-up is off.
     public func phrasesSilenced(by fixUp: FixUp) -> [String] {
+        guard fixUp.isEnabled else { return [] }
         let matcher = FixUpText.Matcher([fixUp])
-        let phrases = rules.filter(\.isEnabled).flatMap(\.phrases) + highlights.filter(\.isEnabled).flatMap(\.phrases)
         var seen: Set<String> = []
-        return phrases.filter { matcher.changes($0) && seen.insert($0).inserted }
+        return listeners.flatMap { listener in
+            listener.phrases.filter { phrase in
+                func isHeard(in text: String) -> Bool {
+                    !KeywordMatcher.matches([phrase], in: text, mode: listener.mode).isEmpty
+                }
+                return matcher.changes(phrase) || (isHeard(in: fixUp.find) && !isHeard(in: fixUp.replacement))
+            }
+        }
+        .filter { seen.insert($0).inserted }
     }
 }

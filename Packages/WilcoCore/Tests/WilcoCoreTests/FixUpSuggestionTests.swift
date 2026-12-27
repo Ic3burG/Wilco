@@ -119,6 +119,87 @@ struct FixUpSuggestionTests {
         #expect(listening.phrasesSilenced(by: fixUp) == ["T Time go", "t time"])
     }
 
+    /// Judged as the rule itself matches: "TTime" also hears "T Time".
+    @Test func phrasesTheRuleFindsOnlyInTheWrongFormAreSilenced() {
+        let fixUp = FixUp(find: "T Time", replacement: "Tea Time")
+        func silenced(_ phrases: [String], _ mode: KeywordMatchMode = .containsAny) -> [String] {
+            var ruled = show, highlighted = show
+            ruled.rules = [AutomationRule(name: "A", phrases: phrases, matchMode: mode)]
+            highlighted.highlights = [HighlightRule(name: "A", phrases: phrases, matchMode: mode)]
+            #expect(ruled.phrasesSilenced(by: fixUp) == highlighted.phrasesSilenced(by: fixUp))
+            return ruled.phrasesSilenced(by: fixUp)
+        }
+        #expect(silenced(["TTime", "T", "Time", "Tea", "T Timer"]) == ["TTime", "T"])
+        #expect(silenced([#"\bT\s+Time"#, #"T\w*\s+Time"#, "(", "(T+)+"], .regularExpression) == [#"\bT\s+Time"#])
+        #expect(silenced(["T", "Time", "lasers"], .containsAll) == ["T"])
+        #expect(silenced(["T", "Time"], .startsWith) == ["T"])
+        var off = show
+        off.rules = [AutomationRule(name: "A", isEnabled: false, phrases: ["TTime"])]
+        #expect(off.phrasesSilenced(by: fixUp).isEmpty)
+    }
+
+    /// "standby T" isn't in "T Time", but this session has a line where it
+    /// matched and no longer would.
+    @Test func notOfferedWhenALineWouldStopFiringARule() {
+        let pairs = times(3, (said: "Standby Tea Time, go.", live: "Standby T Time, go."))
+        func offered(_ rule: AutomationRule) -> Bool {
+            var ruled = show, highlighted = show
+            ruled.rules = [rule]
+            highlighted.highlights = [HighlightRule(name: "A", isEnabled: rule.isEnabled, phrases: rule.phrases,
+                                                    matchMode: rule.matchMode, channelIDs: rule.channelIDs)]
+            let result = !offers(pairs, show: ruled).isEmpty
+            #expect(!offers(pairs, show: highlighted).isEmpty == result)
+            return result
+        }
+        #expect(!offered(AutomationRule(name: "A", phrases: ["standby T"])))
+        #expect(!offered(AutomationRule(name: "A", phrases: ["standby T"], matchMode: .startsWith)))
+        #expect(!offered(AutomationRule(name: "A", phrases: ["standby T"], channelIDs: [base.sm.id])))
+        #expect(!offered(AutomationRule(name: "A", phrases: ["standby T", "go"], matchMode: .containsAll)))
+        // These never matched the line, or still do.
+        #expect(offered(AutomationRule(name: "A", phrases: ["standby T"], channelIDs: [UUID()])))
+        #expect(offered(AutomationRule(name: "A", isEnabled: false, phrases: ["standby T"])))
+        #expect(offered(AutomationRule(name: "A", phrases: ["standby T", "lasers"], matchMode: .containsAll)))
+        #expect(offered(AutomationRule(name: "A", phrases: ["standby T", "go"])))
+        // Patterns aren't run over a session: a slow one would then be off for the show.
+        #expect(offered(AutomationRule(name: "A", phrases: [#"standby T\b"#], matchMode: .regularExpression)))
+    }
+
+    @Test func aLineAlreadyFixedIsJudgedAsHeard() {
+        var listening = show
+        listening.rules = [AutomationRule(name: "A", phrases: ["to T"])]
+        var session = base.session(times(3, wrong))
+        for index in session.segments.indices {
+            session.segments[index].heard = session.segments[index].text
+            session.segments[index].text = "Go to Tea Time now."
+        }
+        let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: listening)
+        #expect(FixUpSuggestions.suggest(misheard: misheard, show: listening, segments: session.segments).isEmpty)
+    }
+
+    @Test func aDroppedOfferLeavesItsPlaceToTheNext() {
+        var many = show
+        let names = ["Anton", "Bellamy", "Corwin", "Dashiell", "Everard", "Fenwick"]
+        many.globalVocabulary = names
+        many.rules = [AutomationRule(name: "A", phrases: ["to Odd"])]
+        var pairs = times(9, (said: "Go to Fenwick now.", live: "Go to Odd Wick now."))
+        for name in names.dropLast() { pairs += times(3, ("Go to \(name) now.", "Go to \(name)ish now.")) }
+        #expect(offers(pairs, show: many).map(\.fixUp.replacement) == Array(names.dropLast()))
+    }
+
+    /// Only what the speech model was given for that channel counts.
+    @Test func aNameOnlyInARuleTheChannelDoesNotHearDoesNotCount() {
+        var ruled = show
+        ruled.globalVocabulary = []
+        func evidence(_ rule: AutomationRule) -> [String: Int]? {
+            ruled.rules = [rule]
+            return base.found(times(3, wrong), show: ruled).wrong["Tea Time"]?.despiteVocabulary
+        }
+        #expect(evidence(AutomationRule(name: "A", isEnabled: false, phrases: ["tea time"])) == [:])
+        #expect(evidence(AutomationRule(name: "A", phrases: ["tea time"], channelIDs: [UUID()])) == [:])
+        #expect(evidence(AutomationRule(name: "A", phrases: ["tea time"], channelIDs: [base.sm.id])) == ["t time": 3])
+        #expect(evidence(AutomationRule(name: "A", phrases: [" tea time "])) == ["t time": 3])
+    }
+
     /// Someone else on the show is called that.
     @Test func notOfferedWhenTheShowUsesItAsAName() {
         var named = show

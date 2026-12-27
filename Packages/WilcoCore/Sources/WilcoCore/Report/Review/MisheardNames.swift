@@ -11,8 +11,8 @@ public struct MisheardNames: Sendable, Equatable {
         /// that was left out altogether isn't in here.
         public var heardAs: [String: Int] = [:]
         /// Like `heardAs`, lowercased and without a possessive, counting only
-        /// clips whose show already knew the name and whose lines a fix-up
-        /// for that wrong form would have corrected.
+        /// clips where the speech model was given the name on that channel
+        /// and a fix-up for that wrong form would have corrected a line.
         public var despiteVocabulary: [String: Int] = [:]
         /// Up to three transcript lines that show it.
         public var lines: [UUID] = []
@@ -44,13 +44,16 @@ public struct MisheardNames: Sendable, Equatable {
         var result = MisheardNames()
         let showNames = showNames(in: show)
         result.names.formUnion(showNames.map(\.term))
-        let known = VocabularySuggestions.known(to: show)
+        // What the speech model was given, per channel, lowercased.
+        var known: [UUID: Set<String>] = [:]
         let answers = Dictionary(clips.labels.clips.compactMap { label in label.answer.map { (label.clip, $0) } },
                                  uniquingKeysWith: { first, _ in first })
         for clip in clips.manifest.clips {
             guard let answer = answers[clip.id] else { continue }
             let live = ClipAccuracy.liveLines(for: clip, in: segments)
-            result.count(answer: answer, live: live, showNames: showNames, known: known)
+            let channelKnown = known[clip.channel] ?? Set(show.vocabulary(for: clip.channel).map { $0.lowercased() })
+            known[clip.channel] = channelKnown
+            result.count(answer: answer, live: live, showNames: showNames, known: channelKnown)
         }
         return result
     }
