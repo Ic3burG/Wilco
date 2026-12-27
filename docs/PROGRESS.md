@@ -3098,8 +3098,8 @@ the app.
 
 ## 2026-12-27: Check Clips
 
-Part 3 of learning from shows, the last. Built on top of fix-ups, which are
-still waiting for the user's trial. Tested, not yet verified in the app.
+Part 3 of learning from shows, the last. Built on top of fix-ups; both went to
+`main` together. Tested, neither yet verified in the app.
 
 ### Features
 
