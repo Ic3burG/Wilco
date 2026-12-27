@@ -45,13 +45,18 @@ public enum KeywordMatcher {
         /// `words` is `text` through ``tokens(_:)``; patterns don't use it.
         func matches(in text: String, words: [String]) -> [String] {
             if mode == .regularExpression { return phrases.compactMap { firstMatch(of: $0, in: text) } }
-            return KeywordMatcher.heard(phrases.count, mode: mode) { isHeard($0, in: text, words: words) }.map { phrases[$0] }
+            return KeywordMatcher.heard(phrases.count, mode: mode) { isHeard($0, in: words) }.map { phrases[$0] }
         }
 
-        /// Whether one phrase, by itself, is in the text.
-        func isHeard(_ index: Int, in text: String, words: [String]) -> Bool {
-            guard mode != .regularExpression else { return firstMatch(of: phrases[index], in: text) != nil }
-            return contains(words, target: targets[index], anchored: mode == .startsWith)
+        /// Whether one phrase, by itself, would be heard in the text, for
+        /// checks that aren't the live show. `nil` when a pattern can't say.
+        func hears(_ index: Int, in text: String, words: [String], check: inout PatternCheck) -> Bool? {
+            mode == .regularExpression ? check.hears(phrases[index], in: text) : isHeard(index, in: words)
+        }
+
+        /// Not for patterns.
+        private func isHeard(_ index: Int, in words: [String]) -> Bool {
+            contains(words, target: targets[index], anchored: mode == .startsWith)
         }
     }
 
@@ -125,8 +130,23 @@ public enum KeywordMatcher {
 
     private static func firstMatch(of pattern: String, in text: String) -> String? {
         guard let expression = compiled(pattern) else { return nil }
+        switch search(expression, in: text, timeLimit: regexTimeLimit) {
+        case .found(let match): return match
+        case .notFound: return nil
+        case .timedOut:
+            cache.withLock { $0[pattern] = Compiled(expression: nil, stalled: true) }
+            newlyStalled.withLock { $0.append(pattern) }
+            return nil
+        }
+    }
+
+    private enum SearchResult {
+        case found(String), notFound, timedOut
+    }
+
+    private static func search(_ expression: NSRegularExpression, in text: String, timeLimit: Double) -> SearchResult {
         let searched = String(text.prefix(maximumRegexTextLength))
-        let deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + UInt64(regexTimeLimit * 1e9)
+        let deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + UInt64(timeLimit * 1e9)
         var match: NSTextCheckingResult?
         var timedOut = false
         // The static check can't see every slow pattern (overlapping
@@ -143,13 +163,50 @@ public enum KeywordMatcher {
                 stop.pointee = true
             }
         }
-        if timedOut {
-            cache.withLock { $0[pattern] = Compiled(expression: nil, stalled: true) }
-            newlyStalled.withLock { $0.append(pattern) }
-            return nil
+        if timedOut { return .timedOut }
+        guard let match, let range = Range(match.range, in: searched) else { return .notFound }
+        return .found(String(searched[range]))
+    }
+
+    /// Asks what patterns would hear without touching the live show. The time
+    /// limit is elapsed time, so on a busy Mac even a sound pattern can run
+    /// past it in the background; here that never switches a rule off. Use one
+    /// for a whole pass: a pattern that ran out of time isn't tried again.
+    struct PatternCheck {
+        private let timeLimit: Double
+        /// `nil` for a pattern that never matches.
+        private var expressions: [String: NSRegularExpression?] = [:]
+        private var unknown: Set<String> = []
+
+        init(timeLimit: Double = regexTimeLimit) { self.timeLimit = timeLimit }
+
+        /// `nil` when it can't be told: the pattern took too long, or the live
+        /// show has switched it off.
+        mutating func hears(_ pattern: String, in text: String) -> Bool? {
+            guard !unknown.contains(pattern) else { return nil }
+            let expression: NSRegularExpression?
+            if let known = expressions[pattern] {
+                expression = known
+            } else {
+                // Only reads the live cache: writing could push out a rule's
+                // pattern, or bring back one that has just been switched off.
+                let live = cache.withLock { $0[pattern] }
+                if live?.stalled == true {
+                    unknown.insert(pattern)
+                    return nil
+                }
+                expression = live.map(\.expression) ?? compile(pattern)
+                expressions[pattern] = .some(expression)
+            }
+            guard let expression else { return false }
+            switch search(expression, in: text, timeLimit: timeLimit) {
+            case .found: return true
+            case .notFound: return false
+            case .timedOut:
+                unknown.insert(pattern)
+                return nil
+            }
         }
-        guard let match, let range = Range(match.range, in: searched) else { return nil }
-        return String(searched[range])
     }
 
     /// NSRegularExpression is immutable and safe to share between threads.
@@ -166,15 +223,17 @@ public enum KeywordMatcher {
     /// pattern is unsafe, has stalled or doesn't compile.
     private static func compiled(_ pattern: String) -> NSRegularExpression? {
         if let hit = cache.withLock({ $0[pattern] }) { return hit.expression }
-        let expression = isSafePattern(pattern)
-            ? try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
-            : nil
+        let expression = compile(pattern)
         cache.withLock { cache in
             // Stalled patterns are kept, or a full cache would let them run again.
             if cache.count >= cacheLimit { cache = cache.filter(\.value.stalled) }
             cache[pattern] = Compiled(expression: expression)
         }
         return expression
+    }
+
+    private static func compile(_ pattern: String) -> NSRegularExpression? {
+        isSafePattern(pattern) ? try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) : nil
     }
 
     /// True when a group that contains an unbounded repeat (`*`, `+`,

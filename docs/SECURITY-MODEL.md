@@ -137,6 +137,8 @@ Patterns come from show files and run on every line, on the main thread.
 - It refuses long patterns and nested repeats, searches only the start of
   a very long line, and stops any search at `regexTimeLimit` (50 ms). A
   pattern that hits the limit is switched off until restart and reported.
+- Checks that aren't the live show use `KeywordMatcher.PatternCheck`: the
+  same limit, but running out of time never switches a rule off.
 
 ### 4.6 Running programs and the environment
 

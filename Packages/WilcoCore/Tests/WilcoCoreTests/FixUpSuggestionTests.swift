@@ -245,6 +245,29 @@ struct FixUpSuggestionTests {
         #expect(off.phrasesSilenced(by: fixUp).isEmpty)
     }
 
+    /// When a pattern takes too long to check, nobody can say what it hears:
+    /// Settings doesn't warn, and the Review doesn't offer.
+    @Test func aPatternTooSlowToCheck() async {
+        let slow = "(.|..|...)+!\(UUID().uuidString)"
+        let form = "Enz" + String(repeating: "o", count: 35)
+        var ruled = show
+        ruled.globalVocabulary = ["Enzo"]
+        let session = base.session(times(3, ("Ask Enzo now.", "Ask \(form) now.")))
+        func offered(_ phrase: String, _ mode: KeywordMatchMode) -> Int {
+            ruled.rules = [AutomationRule(name: "A", phrases: [phrase], matchMode: mode)]
+            let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: ruled)
+            return FixUpSuggestions.check(misheard: misheard, show: ruled, segments: session.segments, patternTimeLimit: 0).offered.count
+        }
+        #expect(offered(slow, .containsAny) == 1)
+        #expect(offered(slow, .regularExpression) == 0)
+        let fixUp = FixUp(find: form, replacement: "Enzo")
+        #expect(await ruled.phrasesSilenced(byEach: [fixUp], patternTimeLimit: 0).isEmpty)
+        // Other rules are still judged.
+        ruled.rules.append(AutomationRule(name: "B", phrases: [form]))
+        #expect(await ruled.phrasesSilenced(byEach: [fixUp], patternTimeLimit: 0) == [fixUp.id: [form]])
+        #expect(!KeywordMatcher.stalledPatterns.contains(slow))
+    }
+
     /// "standby T" isn't in "T Time", but this session has a line where it
     /// matched and no longer would.
     @Test func notOfferedWhenALineWouldStopFiringARule() {

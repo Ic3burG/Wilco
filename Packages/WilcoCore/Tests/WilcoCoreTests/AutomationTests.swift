@@ -49,7 +49,8 @@ struct KeywordMatcherTests {
     }
 }
 
-@Suite("Regular expression safety")
+// One at a time: reading the newly stalled patterns empties the list.
+@Suite("Regular expression safety", .serialized)
 struct RegexSafetyTests {
     @Test(arguments: [#"(a+)+$"#, #"(a*)*b"#, #"([a-z]+ )*x"#, #"((go)+ )+"#, #"(a{2,})+"#, #"(?:x+y?)*z"#])
     func nestedRepeatsAreRefused(_ pattern: String) {
@@ -82,6 +83,33 @@ struct RegexSafetyTests {
             #expect(KeywordMatcher.matches([pattern], in: text, mode: .regularExpression).isEmpty)
         }
         #expect(second < .milliseconds(20))
+        // Whether it would be heard can't be said any more.
+        var check = KeywordMatcher.PatternCheck()
+        #expect(check.hears(pattern, in: "a") == nil)
+    }
+
+    /// Asking what a rule would hear must never cost the show that rule.
+    @Test func checkingAPatternNeverSwitchesItOff() {
+        // Slow on a long line, quick on a short one.
+        let pattern = "(.|..)+!|\(UUID().uuidString)"
+        // No time at all, so it runs out however fast this Mac is.
+        var check = KeywordMatcher.PatternCheck(timeLimit: 0)
+        #expect(check.hears(pattern, in: String(repeating: "a", count: 60)) == nil)
+        // Not tried again in the same pass, even where it would be quick.
+        #expect(check.hears(pattern, in: "a!") == nil)
+        #expect(!KeywordMatcher.stalledPatterns.contains(pattern))
+        #expect(!KeywordMatcher.takeNewlyStalled().contains(pattern))
+        #expect(KeywordMatcher.matches([pattern], in: "a!", mode: .regularExpression) == ["a!"])
+    }
+
+    @Test func checkingAPatternAgreesWithRules() {
+        var check = KeywordMatcher.PatternCheck()
+        for pattern in [#"q\s?\d+"#, "tea time", "(unclosed", "(a+)+", ""] {
+            for text in ["Q5", "TEA TIME", "aaa", String(repeating: "x", count: KeywordMatcher.maximumRegexTextLength) + "Q5"] {
+                #expect(check.hears(pattern, in: text) == !KeywordMatcher.matches([pattern], in: text, mode: .regularExpression).isEmpty,
+                        "\(pattern) \(text.prefix(10))")
+            }
+        }
     }
 
     @Test func overlongPatternsAreRefused() {

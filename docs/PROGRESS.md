@@ -3045,8 +3045,13 @@ the app.
 - **Fix-ups in a show file are cleaned and limited** as it is read: 80 characters
   a side, 200 a show, damaged ones skipped. Found before release; in the security
   model's §8.
-- A fix-up that only changes capitals or spacing no longer counts as silencing a
-  rule, because rules ignore both.
+- A fix-up that only changes capitals no longer counts as silencing a rule. Nor
+  does one that only changes spacing, except for regular expressions, where
+  spacing counts.
+- **Checking a rule never switches it off.** The fix-up checks ran a show's
+  regular expressions with the live time limit, so on a busy Mac a good one
+  could be switched off until restart. They now have their own search. When it
+  runs out of time, Settings gives no warning and the Review makes no offer.
 
 ### Docs
 
@@ -3056,8 +3061,13 @@ the app.
 
 ### Testing
 
-- 1,215 package tests and the app build pass on this Mac.
-- **Not tested:** anything in the app, and offers on real sessions.
+- 1,218 package tests and the app build pass on this Mac.
+- **Seen in a trial copy:** the Settings list, in light mode. **Not tested:** dark
+  mode and a real capture.
+- **Real sessions:** no fix-ups offered, at a limit of 2 clips or 3, on the three
+  shows with clips (347, 333 and 79 answers; 14, 0 and 1 vocabulary terms). No
+  wrong form of a vocabulary name came up on more than 1 clip. Many clips from
+  22–24 December were still unlabelled.
 - **Known limits:** a regular expression that needs words around the wrong form,
   or a rule whose surrounding words don't come up in the session, can't be
   spotted. Nothing is offered while the wrong form is itself in the vocabulary.
@@ -3065,11 +3075,11 @@ the app.
 ### Next steps / where we left off
 
 - **Try it in the app:** add a fix-up by hand, say the wrong form, and check the
-  screen, the `.jsonl` and a notification rule. Look at the list in light and
-  dark.
-- **Check it on real sessions** once the late December ones are labelled: count
-  the offers at limits of 2 and 3 clips, and judge each one. The limit is 3
-  for now.
+  screen, the `.jsonl` and a notification rule. Look at the list in dark mode.
+- **Add names to each show's vocabulary.** Only those can be offered a fix-up.
+- **Repeat the real-session check** once the late December clips are labelled:
+  count the offers at limits of 2 and 3 clips, and judge each one. The limit is
+  3 for now.
 - Then **Check Clips** (part 3).
 - Still open from 0.5.2: update a real 0.5.1 to 0.5.2 while not capturing; Save
   As New… from the quit prompt; the disk image's first-run window size; a short

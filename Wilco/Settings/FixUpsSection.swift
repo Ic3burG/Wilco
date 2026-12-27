@@ -124,6 +124,9 @@ private struct AddFixUpRow: View {
                 warning = nil
                 return
             }
+            // Waits for a pause in the typing, so checks don't pile up.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
             let found = await model.document.phrasesSilenced(byEach: [fixUp])
             if !Task.isCancelled { warning = FixUp.silencedWarning(found[fixUp.id] ?? []) }
         }
@@ -131,7 +134,7 @@ private struct AddFixUpRow: View {
 
     /// The typed pair when it could be added, else nothing.
     private var draft: [FixUp] {
-        guard let added = FixUp.adding(find: find, replacement: replacement, to: [])?.first else { return [] }
+        guard let added = FixUp.adding(find: find, replacement: replacement, to: model.document.fixUps)?.last else { return [] }
         // One ID for every draft, so the same text is the same draft.
         return [FixUp(id: Self.draftID, find: added.find, replacement: added.replacement)]
     }

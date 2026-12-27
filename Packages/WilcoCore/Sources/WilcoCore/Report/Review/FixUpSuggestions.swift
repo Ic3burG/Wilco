@@ -56,7 +56,7 @@ public enum FixUpSuggestions {
     }
 
     static func check(misheard: MisheardNames, show: ShowDocument, segments: [TranscriptSegment],
-                      maximumWork: Int = maximumWork) -> Outcome {
+                      maximumWork: Int = maximumWork, patternTimeLimit: Double = KeywordMatcher.regexTimeLimit) -> Outcome {
         let candidates = candidates(in: misheard, show: show)
         guard !candidates.isEmpty else { return Outcome() }
         let said = runs(candidates.map { spoken($0.fixUp.find) }, saidIn: misheard.answers)
@@ -69,6 +69,7 @@ public enum FixUpSuggestions {
 
         var offered: [FixUpSuggestion] = []
         var budget = Budget(limit: maximumWork)
+        var patterns = KeywordMatcher.PatternCheck(timeLimit: patternTimeLimit)
         for candidate in candidates where offered.count < ReviewThresholds.fixUpMaximumOffers && !budget.isSpent {
             let fix = ShowFix.addFixUp(candidate.fixUp), first = candidate.words.first ?? ""
             guard show.canApply(fix), !show.isApplied(fix),
@@ -76,7 +77,7 @@ public enum FixUpSuggestions {
                   // Another name was heard this way too, so nobody can tell which was meant.
                   (misheard.claims[candidate.words] ?? []).subtracting([candidate.name]).isEmpty,
                   !changesAny(of: kept[first] ?? [], candidate, budget: &budget),
-                  !silencesAny(of: listeners, candidate, budget: &budget),
+                  !maySilenceAny(of: listeners, candidate, patterns: &patterns, budget: &budget),
                   let suggestion = suggestion(candidate, lines: lines[first] ?? [], listeners: listeners, budget: &budget),
                   // Ran out part way: not fully checked.
                   !budget.isSpent
@@ -95,7 +96,9 @@ public enum FixUpSuggestions {
         return false
     }
 
-    private static func silencesAny(of listeners: [ShowDocument.Listener], _ candidate: Candidate, budget: inout Budget) -> Bool {
+    /// Also true when a pattern can't say: a wrong offer is worse than none.
+    private static func maySilenceAny(of listeners: [ShowDocument.Listener], _ candidate: Candidate,
+                                      patterns: inout KeywordMatcher.PatternCheck, budget: inout Budget) -> Bool {
         let change = ShowDocument.Change(before: candidate.fixUp.find, after: candidate.fixUp.replacement)
         for listener in listeners {
             // Patterns are only run on these two short texts, but can be slow.
@@ -103,7 +106,7 @@ public enum FixUpSuggestions {
             for index in listener.matcher.phrases.indices {
                 guard !budget.isSpent else { return false }
                 budget.spend(work)
-                if listener.loses(phrase: index, to: change) { return true }
+                if listener.loses(phrase: index, to: change, patterns: &patterns) != false { return true }
             }
         }
         return false
@@ -273,8 +276,7 @@ extension ShowDocument {
         let channelIDs: Set<UUID>
 
         /// Whether it matches a line as heard and not once corrected. Always
-        /// false for patterns: a slow one run over a whole session would be
-        /// switched off for the live show as well.
+        /// false for patterns, which can be too slow for a whole session.
         func loses(_ change: Change, on channel: UUID) -> Bool {
             matcher.mode != .regularExpression && AutomationEvaluator.listens(channelIDs, to: channel)
                 && !matcher.matches(in: change.before, words: change.wordsBefore).isEmpty
@@ -282,9 +284,11 @@ extension ShowDocument {
         }
 
         /// The same for one of its phrases by itself, patterns included.
-        func loses(phrase index: Int, to change: Change) -> Bool {
-            matcher.isHeard(index, in: change.before, words: change.wordsBefore)
-                && !matcher.isHeard(index, in: change.after, words: change.wordsAfter)
+        /// `nil` when a pattern can't say.
+        func loses(phrase index: Int, to change: Change, patterns: inout KeywordMatcher.PatternCheck) -> Bool? {
+            guard let before = matcher.hears(index, in: change.before, words: change.wordsBefore, check: &patterns) else { return nil }
+            guard before else { return false }
+            return matcher.hears(index, in: change.after, words: change.wordsAfter, check: &patterns).map { !$0 }
         }
 
         /// Whether a phrase has the wrong form in it. Not when only capitals
@@ -305,33 +309,41 @@ extension ShowDocument {
     /// Phrases of rules and highlights that are on and listen for what the
     /// fix-up replaces, so could stop matching: those it would rewrite, and
     /// those that match its `find` and not its `replacement`. Each phrase is
-    /// judged by itself, as its rule matches. None when the fix-up is off.
+    /// judged by itself, as its rule matches. None when the fix-up is off, and
+    /// a pattern that takes too long to check is left out.
     public func phrasesSilenced(by fixUp: FixUp) -> [String] {
-        Self.phrasesSilenced(by: fixUp, among: listeners)
+        var patterns = KeywordMatcher.PatternCheck()
+        return Self.phrasesSilenced(by: fixUp, among: listeners, patterns: &patterns)
     }
 
     /// The same for many fix-ups, by ID, leaving out those that silence
     /// nothing. Runs off the main thread, since a long list against many
     /// rules takes a while, and stops early when its task is cancelled.
     @concurrent public func phrasesSilenced(byEach fixUps: [FixUp]) async -> [FixUp.ID: [String]] {
+        await phrasesSilenced(byEach: fixUps, patternTimeLimit: KeywordMatcher.regexTimeLimit)
+    }
+
+    @concurrent func phrasesSilenced(byEach fixUps: [FixUp], patternTimeLimit: Double) async -> [FixUp.ID: [String]] {
         let listeners = listeners
+        var patterns = KeywordMatcher.PatternCheck(timeLimit: patternTimeLimit)
         var silenced: [FixUp.ID: [String]] = [:]
         for fixUp in fixUps {
             guard !Task.isCancelled else { break }
-            let phrases = Self.phrasesSilenced(by: fixUp, among: listeners)
+            let phrases = Self.phrasesSilenced(by: fixUp, among: listeners, patterns: &patterns)
             if !phrases.isEmpty { silenced[fixUp.id] = phrases }
         }
         return silenced
     }
 
-    private static func phrasesSilenced(by fixUp: FixUp, among listeners: [Listener]) -> [String] {
+    private static func phrasesSilenced(by fixUp: FixUp, among listeners: [Listener],
+                                        patterns: inout KeywordMatcher.PatternCheck) -> [String] {
         guard fixUp.isEnabled else { return [] }
         let matcher = FixUpText.Matcher([fixUp])
         let change = Change(before: fixUp.find, after: fixUp.replacement)
         var seen: Set<String> = []
         return listeners.flatMap { listener in
             listener.matcher.phrases.enumerated()
-                .filter { listener.isRewritten($0.element, by: matcher) || listener.loses(phrase: $0.offset, to: change) }
+                .filter { listener.isRewritten($0.element, by: matcher) || listener.loses(phrase: $0.offset, to: change, patterns: &patterns) == true }
                 .map(\.element)
         }
         .filter { seen.insert($0).inserted }

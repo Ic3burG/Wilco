@@ -497,7 +497,14 @@ caption says why unless it is plain to see. A pair that changes only capitals
 or punctuation is allowed. Changes work during capture from the next line and
 restart nothing. A fix-up that is on is marked when a rule or highlight that is
 on listens for the wrong form: the phrase has it in it, or matches `find` and
-not `replacement`. The same warning shows while typing a new one.
+not `replacement`. Not marked: a change to capitals only, which every rule
+ignores; for rules that aren't regular expressions, a change to how words are
+split only; and a pattern that can't be checked in time. The same warning shows
+while typing a new one, after a short pause.
+
+These checks, here and in the Review, search with the same 50 ms limit as
+rules but on their own (`KeywordMatcher.PatternCheck`): running out of time
+never switches a live rule off.
 
 ## 7. Automation
 
@@ -658,10 +665,14 @@ It is never offered when the wrong form:
 
 - is in any clip's answer, so was really said;
 - was also heard for another name;
-- is only everyday words, cue words, numbers or single letters;
+- has a cue word ("go", "standby") or a number anywhere in it;
+- is made only of everyday words and single letters;
+- is over 40 characters, or has any but letters, digits, spaces and `' ’ - . & /`;
 - is in the show vocabulary or in a channel or group name;
 - is what a rule or highlight that is on listens for, or when a line of this
   session would stop matching one;
+- can't be checked against a regular expression, because the search ran out of
+  time or the live show has switched that pattern off;
 - already has a fix-up that is on or writes something else, or the list is full.
 
 At most 5 are offered, most clips first. The card says how many of this
