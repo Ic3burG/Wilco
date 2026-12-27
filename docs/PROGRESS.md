@@ -3148,7 +3148,12 @@ still waiting for the user's trial. Tested, not yet verified in the app.
   and Escape.
 - **Not tested:** audible playback, capture starting during a clip, and VoiceOver
   speaking.
-- **Real sessions:** TO FILL
+- **Sanitizers:** thread and address both clean on 295 clip and Review tests, run
+  before this entry's docs.
+- **Real sessions,** numbers only: 16 of the 24 with clips had finished
+  labelling, and 12 had something to check: 76 clips, about 1 to 5 minutes a
+  session. Three reached the limit of 15. In one, a channel's name, which may be
+  an ordinary word, brought in 7 of the 15. Still no fix-ups offered.
 - **Known limits:** a channel name that is an ordinary word can fill the list. A
   channel name with a number or a lone dash isn't matched in lowercase. Quitting
   during a save loses its error message.
