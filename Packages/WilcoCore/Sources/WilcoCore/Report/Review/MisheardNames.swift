@@ -108,17 +108,19 @@ public struct MisheardNames: Sendable, Equatable {
         }
 
         let alignment = WordAlignment(reference: said.words, hypothesis: heard.words)
-        func miss(of words: [String], at range: Range<Int>, isName: Bool) -> Miss? {
+        func miss(at range: Range<Int>, isName: Bool, cameThrough: (ArraySlice<String>) -> Bool) -> Miss? {
             guard !alignment.matches(range) else { return nil }
             let instead = alignment.heard(for: range)
             // "Marlon is" for "Marlon's": the name itself came through.
-            return heard.words[instead].containsRun(words) ? nil
+            return cameThrough(heard.words[instead]) ? nil
                 : Miss(said: range, isName: isName, heardAs: heard.text(for: instead))
         }
         var missed: [(term: String, misses: [Miss])] = []
         for (term, places) in places.sorted(by: { $0.key < $1.key }) {
             let termWords = TranscriptNormalizer.words(term)
-            let misses = places.compactMap { miss(of: termWords, at: $0.range, isName: $0.isName) }
+            let misses = places.compactMap { place in
+                miss(at: place.range, isName: place.isName) { $0.containsRun(termWords) }
+            }
             guard let text = misses.first?.heardAs else { continue }
             missed.append((term, misses))
             wrong[term, default: Evidence()].clips += 1
@@ -129,10 +131,10 @@ public struct MisheardNames: Sendable, Equatable {
         // count for fix-ups only: the vocabulary has them already.
         var phrases: [Miss] = []
         for (term, range) in known.places(in: said.words) {
-            guard let miss = miss(of: term.words, at: range, isName: term.isListed) else { continue }
+            guard let miss = miss(at: range, isName: term.isListed, cameThrough: term.isSaid) else { continue }
             if term.isListed, Self.cleaned(term.text) != nil { missed.append((term.text, [miss])) } else { phrases.append(miss) }
         }
-        countForms(missed, phrases: phrases, alignment: alignment, lines: lines, known: countsKnown ? known.names : [])
+        countForms(missed, phrases: phrases, said: said.words, alignment: alignment, lines: lines, known: countsKnown ? known.names : [])
     }
 
     /// What the speech model was given on one channel, ready to find in answers.
@@ -142,6 +144,18 @@ public struct MisheardNames: Sendable, Equatable {
             let words: [String]
             /// In the show's vocabulary, not only a phrase of a rule or highlight.
             let isListed: Bool
+
+            /// Where the term ends when it starts at `start`, with a possessive
+            /// if it has one: "marsh's", or "marsh", "s" from a curly apostrophe.
+            func end(in said: ArraySlice<String>, from start: Int) -> Int? {
+                let end = start + words.count
+                guard let last = words.last, end <= said.endIndex, said[start..<(end - 1)].elementsEqual(words.dropLast()) else { return nil }
+                if said[end - 1] == last + "'s" { return end }
+                guard said[end - 1] == last else { return nil }
+                return end < said.endIndex && said[end] == "s" ? end + 1 : end
+            }
+
+            func isSaid(in said: ArraySlice<String>) -> Bool { said.indices.contains { end(in: said, from: $0) != nil } }
         }
 
         /// Every term, lowercased.
@@ -154,17 +168,21 @@ public struct MisheardNames: Sendable, Equatable {
             names = Set(terms.map { $0.lowercased() })
             let listed = Set(show.globalVocabulary.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
             for text in terms where text.utf8.count <= maximumWords * 20 {
-                let words = TranscriptNormalizer.words(text)
-                guard let first = words.first else { continue }
-                byFirstWord[first, default: []].append(Term(text: text, words: words, isListed: listed.contains(text.lowercased())))
+                let isListed = listed.contains(text.lowercased())
+                // "Tea & Cake" is said, and may be written, "Tea and Cake".
+                for text in text.contains("&") ? [text, text.replacingOccurrences(of: "&", with: " and ")] : [text] {
+                    let words = TranscriptNormalizer.words(text)
+                    guard let first = words.first else { continue }
+                    byFirstWord[first, default: []].append(Term(text: text, words: words, isListed: isListed))
+                }
             }
         }
 
         func places(in words: [String]) -> [(term: Term, range: Range<Int>)] {
             words.indices.flatMap { start in
-                (byFirstWord[words[start]] ?? [])
-                    .filter { words[start...].starts(with: $0.words) }
-                    .map { ($0, start..<(start + $0.words.count)) }
+                // A term of one word can be a possessive itself.
+                Set([words[start], withoutPossessive(words[start])]).sorted().flatMap { byFirstWord[$0] ?? [] }
+                    .compactMap { term in term.end(in: words[...], from: start).map { (term, start..<$0) } }
             }
         }
     }
@@ -181,19 +199,25 @@ public struct MisheardNames: Sendable, Equatable {
     /// wrong its parts are left out: "Kirby Marsh" heard as "Curby" doesn't
     /// say that "Marsh" is.
     /// `phrases` can only be such a longer term.
-    private mutating func countForms(_ missed: [(term: String, misses: [Miss])], phrases: [Miss], alignment: WordAlignment,
+    private mutating func countForms(_ missed: [(term: String, misses: [Miss])], phrases: [Miss], said: [String], alignment: WordAlignment,
                                      lines: [TranscriptSegment], known: Set<String>) {
         /// The missed names of several words that each answer word is in.
         var longer: [Int: [Miss]] = [:]
         for miss in missed.flatMap(\.misses) + phrases where miss.said.count > 1 {
             for word in miss.said { longer[word, default: []].append(miss) }
         }
+        // Without the "s" of a curly possessive, which only some ranges have.
+        func name(_ range: Range<Int>) -> Range<Int> {
+            range.count > 1 && said[range.upperBound - 1] == "s" ? range.dropLast() : range
+        }
         func isPart(_ miss: Miss) -> Bool {
-            (longer[miss.said.lowerBound] ?? []).contains { whole in
-                whole.said.count > miss.said.count && whole.said.upperBound >= miss.said.upperBound
+            let part = name(miss.said)
+            return (longer[part.lowerBound] ?? []).contains { longer in
+                let whole = name(longer.said)
+                return whole.count > part.count && whole.upperBound >= part.upperBound
                     // "Ask Kirby" may be no name, and a rule's "Kirby go" isn't
                     // one, so there "Kirby" is a part only when the rest was wrong too.
-                    && (whole.isName || whole.said.contains { !miss.said.contains($0) && !alignment.matches($0..<($0 + 1)) })
+                    && (longer.isName || whole.contains { !part.contains($0) && !alignment.matches($0..<($0 + 1)) })
             }
         }
         // "Enzo" and "ENZO" in one answer are one clip against one name.

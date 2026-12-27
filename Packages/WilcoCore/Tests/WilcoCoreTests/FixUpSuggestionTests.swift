@@ -138,6 +138,20 @@ struct FixUpSuggestionTests {
         #expect(offered(["Anna Kirby Marsh", "Kirby Marsh"], "Go to Anna Kirby Marsh now.", "Go to Curby now.") == ["Curby → Anna Kirby Marsh"])
         #expect(offered(["Tea and Cake", "Cake"], "Go to Tea and Cake now.", "Go to Teacake now.") == ["Teacake → Tea and Cake"])
         #expect(offered(["front of house", "House"], "Go to Front of House now.", "Go to Frontus now.") == ["Frontus → front of house"])
+        // Said as a possessive, with either apostrophe.
+        for mark in ["'", "’"] {
+            #expect(offered(["Anna Kirby Marsh", "Kirby Marsh"], "Check Anna Kirby Marsh\(mark)s mic.", "Check Curby\(mark)s mic.")
+                == ["Curby → Anna Kirby Marsh"], "\(mark)")
+            #expect(offered(["Royal Opera House", "Opera House"], "Go to Royal Opera House\(mark)s door now.", "Go to Opry door now.")
+                == ["Opry → Royal Opera House"], "\(mark)")
+            #expect(offered(["front of house", "House"], "Go to Front of House\(mark)s desk now.", "Go to Frontus desk now.")
+                == ["Frontus → front of house"], "\(mark)")
+            #expect(offered(["Kirby Marsh"], rule: "Anna Kirby Marsh", "Check Anna Kirby Marsh\(mark)s mic.", "Check Curby\(mark)s mic.").isEmpty, "\(mark)")
+            // The rest of the phrase was right, so this is about the name.
+            #expect(offered(["Tea Time"], rule: "lasers Tea Time", "Now lasers Tea Time\(mark)s cue.", "Now lasers T Time\(mark)s cue.")
+                == ["T Time → Tea Time"], "\(mark)")
+        }
+        #expect(offered(["Tea & Cake", "Cake"], "Go to Tea and Cake now.", "Go to Teacake now.").isEmpty)
         // A phrase isn't a name, so a part of it still counts when the rest was right.
         #expect(offered(["Tea Time"], rule: "Tea Time lasers", "Now Tea Time lasers.", "Now T Time lasers.") == ["T Time → Tea Time"])
         #expect(offered(["Tea Time"], rule: "Tea Time lasers", "Now Tea Time lasers.", "Now Teasers.").isEmpty)
@@ -525,6 +539,8 @@ struct FixUpSuggestionTests {
         }
         let whole = check(FixUpSuggestions.maximumWork)
         #expect(!whole.ranOut)
+        // Every rule read all 20 long lines for each of the 12 pairs.
+        #expect(whole.work >= 12 * 20 * 50 * 20)
         #expect(whole.offered.map(\.fixUp.replacement) == ["Anton", "Zelda"])
         // What was checked before the work ran out stands; nothing after it does.
         let half = check(whole.work / 2)
