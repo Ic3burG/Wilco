@@ -100,6 +100,43 @@ struct FixUpSuggestionTests {
         #expect(offers(times(3, joined) + [("Ask for Time now.", "Ask for Teatime now.")]).isEmpty)
     }
 
+    /// Which of the two names "Curby" stands for is only known where the whole
+    /// name was said.
+    @Test func overlappingNamesAreToldApart() {
+        func offered(_ vocabulary: [String], _ pairs: Pairs) -> [String] {
+            var names = show
+            names.globalVocabulary = vocabulary
+            return written(offers(pairs, show: names))
+        }
+        let whole = times(3, (said: "Ask Kirby Marsh now.", live: "Ask Curby now."))
+        let alone = times(3, (said: "Ask Kirby now.", live: "Ask Curby now."))
+        #expect(offered(["Kirby Marsh", "Marsh"], whole) == ["Curby → Kirby Marsh"])
+        #expect(offered(["Kirby Marsh", "Marsh", "Kirby"], whole) == ["Curby → Kirby Marsh"])
+        #expect(offered(["Kirby", "Marsh"], whole).isEmpty)
+        #expect(offered(["Kirby Marsh", "Kirby"], whole + alone).isEmpty)
+        #expect(offered(["Kirby"], whole + alone).isEmpty)
+        #expect(offered(["Kirby"], alone) == ["Curby → Kirby"])
+        // The same at the start of a sentence, where a capital proves nothing.
+        #expect(offered(["Kirby", "Marsh"], times(3, (said: "Kirby Marsh now.", live: "Curby now."))).isEmpty)
+
+        let joined = times(3, (said: "Go to Tea Time now.", live: "Go to Teatime now."))
+        #expect(offered(["Tea Time"], joined) == ["Teatime → Tea Time"])
+        for part in ["Tea", "Time"] {
+            #expect(offered(["Tea Time"], joined + [("Go to \(part) now.", "Go to Teatime now.")]).isEmpty, "\(part)")
+        }
+    }
+
+    @Test func noTwoOffersShareAFind() {
+        let said = ["Ask Kirby Marsh now.", "Ask Kirby now.", "Ask Marsh now.", "Kirby Marsh, go.", "Go to Kirby, Marsh."]
+        let live = ["Ask Curby now.", "Ask Curby Marsh now.", "Curby now.", "Ask Kirby Curby now."]
+        var names = show
+        names.globalVocabulary = ["Kirby Marsh", "Kirby", "Marsh"]
+        for first in said { for second in said { for heard in live {
+            let finds = offers(times(3, (first, heard)) + times(3, (second, heard)), show: names).map(\.fixUp.words)
+            #expect(Set(finds).count == finds.count, "\(first) \(second) \(heard)")
+        } } }
+    }
+
     @Test func notOfferedWhenARuleListensForIt() {
         var listening = show
         listening.rules = [AutomationRule(name: "Tea", phrases: ["stand by t-time"])]
@@ -259,6 +296,53 @@ struct FixUpSuggestionTests {
         #expect(found.map(\.clips) == [8, 7, 6, 5, 4])
     }
 
+    /// Known now means given to the speech model now.
+    @Test func aNameOnlyInARuleThatIsOffIsNotKnownNow() {
+        var ruled = show
+        ruled.globalVocabulary = []
+        ruled.rules = [AutomationRule(name: "A", isEnabled: false, phrases: ["Tea Time"])]
+        #expect(offers([], show: ruled, earlier: times(3, wrong), earlierShow: show).isEmpty)
+        ruled.rules[0].isEnabled = true
+        #expect(offers([], show: ruled, earlier: times(3, wrong), earlierShow: show).count == 1)
+        ruled.rules[0].channelIDs = [UUID()]
+        #expect(offers([], show: ruled, earlier: times(3, wrong), earlierShow: show).isEmpty)
+        var spaced = show
+        spaced.globalVocabulary = [" Tea Time "]
+        #expect(written(offers(times(3, wrong), show: spaced)) == ["T Time → Tea Time"])
+    }
+
+    /// Without its own copy, a past session is matched to a show that may have
+    /// learned the name since.
+    @Test func aSessionWithAGuessedShowGivesNoEvidence() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "fixup-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "Session 2026-11-20 1900-00.jsonl")
+        let session = base.session(times(3, wrong))
+        try Data(session.segments.flatMap { try TranscriptFile.line(for: $0) }).write(to: url)
+        let clips = ClipsFolder.url(forTranscript: url)
+        try FileManager.default.createDirectory(at: clips, withIntermediateDirectories: true)
+        try ClipsFolder.save(session.clips.manifest, in: clips)
+        try ClipsFolder.save(session.clips.labels, in: clips)
+
+        let guessed = try SessionHistory.summary(transcript: url, candidates: [show]).misheard
+        #expect(guessed.wrong["Tea Time"]?.heardAs == ["T Time": 3])
+        #expect(guessed.wrong["Tea Time"]?.despiteVocabulary == [:])
+        #expect(guessed.answers.count == 3)
+        try SessionShow.save(show, forTranscript: url)
+        let known = try SessionHistory.summary(transcript: url, candidates: []).misheard
+        #expect(known.wrong["Tea Time"]?.despiteVocabulary == ["t time": 3])
+    }
+
+    @Test func aRepeatedClipCountsOnce() {
+        var session = base.session([wrong])
+        session.clips.manifest.clips = Array(repeating: session.clips.manifest.clips[0], count: 5)
+        let misheard = MisheardNames.make(segments: session.segments, clips: session.clips, show: show)
+        #expect(misheard.wrong["Tea Time"]?.clips == 1)
+        #expect(misheard.wrong["Tea Time"]?.despiteVocabulary == ["t time": 1])
+        #expect(misheard.answers.count == 1)
+    }
+
     // MARK: What it would change
 
     @Test func countsAndSamplesUseThisSession() throws {
@@ -370,6 +454,46 @@ struct FixUpSuggestionTests {
         #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).isEmpty)
         misheard.answers = []
         #expect(FixUpSuggestions.suggest(misheard: misheard, show: hostile, segments: []).count == 5)
+        #expect(ContinuousClock.now - start < .seconds(60))
+    }
+
+    /// Every line is changed by every pair and read by every rule, and the
+    /// rule that drops a pair only hears it in its very last line.
+    @Test func manyRulesLinesAndDroppedPairsStayQuick() {
+        let pairs = 12, first = "Anton", last = "Zelda"
+        var busy = show
+        busy.globalVocabulary = [first, last] + (0..<pairs).map { "Name\($0)x" }
+        busy.rules = (0..<1_000).map { AutomationRule(name: "A", phrases: ["lasers \($0)"]) }
+            + [AutomationRule(name: "B", phrases: ["finally Odd"])]
+        var misheard = MisheardNames()
+        misheard.wrong[first] = .init(clips: 9, heardAs: ["Antonish": 9], despiteVocabulary: ["antonish": 9])
+        misheard.wrong[last] = .init(clips: 3, heardAs: ["Zeldaish": 3], despiteVocabulary: ["zeldaish": 3])
+        for index in 0..<pairs {
+            misheard.wrong["Name\(index)x"] = .init(clips: 5, heardAs: ["Odd Wick\(index)x": 5], despiteVocabulary: ["odd wick\(index)x": 5])
+        }
+        let all = (0..<pairs).map { "Odd Wick\($0)x" }.joined(separator: " and ")
+        let texts = ["Ask Antonish."] + (0..<600).map { "Line \($0) \(all)." } + (0..<pairs).map { "Finally Odd Wick\($0)x." }
+        let segments = texts.enumerated().map { reviewLine($1, channel: base.sm.id, at: Double($0)) }
+        let start = ContinuousClock.now
+        let offered = FixUpSuggestions.suggest(misheard: misheard, show: busy, segments: segments)
+        print("many rules and lines: \(ContinuousClock.now - start)")
+        // What was checked before the work ran out stands; nothing after it does.
+        #expect(written(offered) == ["Antonish → Anton"])
+        #expect(ContinuousClock.now - start < .seconds(60))
+    }
+
+    @Test func manyPhrasesAndPairsStayQuick() {
+        var busy = show
+        let names = (0..<300).map { "Name\($0)x" }
+        busy.globalVocabulary = names
+        busy.rules = [AutomationRule(name: "A", phrases: (0..<20_000).map { "lasers \($0)" } + ["Odd"])]
+        var misheard = MisheardNames()
+        for name in names {
+            misheard.wrong[name] = .init(clips: 5, heardAs: ["Odd \(name)ish": 5], despiteVocabulary: ["odd \(name.lowercased())ish": 5])
+        }
+        let start = ContinuousClock.now
+        #expect(FixUpSuggestions.suggest(misheard: misheard, show: busy, segments: []).isEmpty)
+        print("many phrases and pairs: \(ContinuousClock.now - start)")
         #expect(ContinuousClock.now - start < .seconds(60))
     }
 }

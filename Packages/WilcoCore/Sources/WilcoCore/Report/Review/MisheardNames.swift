@@ -32,6 +32,9 @@ public struct MisheardNames: Sendable, Equatable {
     public var names: Set<String> = []
     /// The comparable words of each answer: what was really said, name or not.
     public var answers: [[String]] = []
+    /// For the words of each wrong form, the names (lowercased) that were said
+    /// where it was heard. Part of a longer wrong name isn't one of them.
+    var claims: [[String]: Set<String>] = [:]
 
     /// A kept clip is at most 20 s, so more words than this is a damaged or
     /// made-up file, and lining it up would be slow.
@@ -40,7 +43,10 @@ public struct MisheardNames: Sendable, Equatable {
 
     public init() {}
 
-    public static func make(segments: [TranscriptSegment], clips: SessionClips, show: ShowDocument) -> MisheardNames {
+    /// `showIsKnown` is false when `show` is only the best guess. It may have
+    /// learned a name since, so nothing counts as wrong despite the vocabulary.
+    public static func make(segments: [TranscriptSegment], clips: SessionClips, show: ShowDocument,
+                            showIsKnown: Bool = true) -> MisheardNames {
         var result = MisheardNames()
         let showNames = showNames(in: show)
         result.names.formUnion(showNames.map(\.term))
@@ -48,10 +54,12 @@ public struct MisheardNames: Sendable, Equatable {
         var known: [UUID: Set<String>] = [:]
         let answers = Dictionary(clips.labels.clips.compactMap { label in label.answer.map { (label.clip, $0) } },
                                  uniquingKeysWith: { first, _ in first })
-        for clip in clips.manifest.clips {
+        var seen: Set<UUID> = []
+        for clip in clips.manifest.clips where seen.insert(clip.id).inserted {
             guard let answer = answers[clip.id] else { continue }
             let live = ClipAccuracy.liveLines(for: clip, in: segments)
-            let channelKnown = known[clip.channel] ?? Set(show.vocabulary(for: clip.channel).map { $0.lowercased() })
+            let channelKnown = known[clip.channel]
+                ?? (showIsKnown ? Set(show.vocabulary(for: clip.channel).map { $0.lowercased() }) : [])
             known[clip.channel] = channelKnown
             result.count(answer: answer, live: live, showNames: showNames, known: channelKnown)
         }
@@ -61,6 +69,7 @@ public struct MisheardNames: Sendable, Equatable {
     public mutating func add(_ other: MisheardNames) {
         names.formUnion(other.names)
         answers += other.answers
+        claims.merge(other.claims) { $0.union($1) }
         for (term, evidence) in other.wrong {
             wrong[term, default: Evidence()].clips += evidence.clips
             wrong[term]!.heardAs.merge(evidence.heardAs, uniquingKeysWith: +)
@@ -83,41 +92,77 @@ public struct MisheardNames: Sendable, Equatable {
         guard !heard.words.isEmpty, heard.words.count <= Self.maximumWords else { return }
 
         // Where each term is in the answer, as ranges of its comparable words.
-        var places: [String: [Range<Int>]] = [:]
+        // `isName` is false when only a sentence's first capital says so.
+        var places: [String: [(range: Range<Int>, isName: Bool)]] = [:]
         for found in NameCounts.found(in: answer) {
             guard let term = Self.cleaned(found.term) else { continue }
             let range = said.ranges[found.tokens.lowerBound].lowerBound..<said.ranges[found.tokens.upperBound - 1].upperBound
             guard !range.isEmpty else { continue }
             if !found.startsSentence { names.insert(term) }
-            places[term, default: []].append(range)
+            places[term, default: []].append((range, !found.startsSentence))
         }
         for name in showNames {
-            places[name.term] = said.places(of: name.words)
+            places[name.term] = said.places(of: name.words).map { ($0, true) }
         }
 
         let alignment = WordAlignment(reference: said.words, hypothesis: heard.words)
+        var missed: [(term: String, misses: [Miss])] = []
+        for (term, places) in places.sorted(by: { $0.key < $1.key }) {
+            let termWords = TranscriptNormalizer.words(term)
+            let misses = places.compactMap { place -> Miss? in
+                guard !alignment.matches(place.range) else { return nil }
+                let instead = alignment.heard(for: place.range)
+                // "Marlon is" for "Marlon's": the name itself came through.
+                return heard.words[instead].containsRun(termWords) ? nil
+                    : Miss(said: place.range, isName: place.isName, heardAs: heard.text(for: instead))
+            }
+            guard let text = misses.first?.heardAs else { continue }
+            missed.append((term, misses))
+            wrong[term, default: Evidence()].clips += 1
+            if !text.isEmpty, text.count <= Self.maximumTermLength { wrong[term]!.heardAs[text, default: 0] += 1 }
+            if let line = lines.first?.id, wrong[term]!.lines.count < 3 { wrong[term]!.lines.append(line) }
+        }
+        countForms(missed, alignment: alignment, lines: lines, known: known)
+    }
+
+    /// A place where an answer has a name and the live text something else.
+    private struct Miss {
+        /// Which of the answer's words.
+        let said: Range<Int>
+        let isName: Bool
+        let heardAs: String
+    }
+
+    /// Counts what each name was heard as, for fix-ups. When a longer name was
+    /// wrong its parts are left out: "Kirby Marsh" heard as "Curby" doesn't
+    /// say that "Marsh" is.
+    private mutating func countForms(_ missed: [(term: String, misses: [Miss])], alignment: WordAlignment,
+                                     lines: [TranscriptSegment], known: Set<String>) {
+        /// The missed names of several words that each answer word is in.
+        var longer: [Int: [Miss]] = [:]
+        for miss in missed.flatMap(\.misses) where miss.said.count > 1 {
+            for word in miss.said { longer[word, default: []].append(miss) }
+        }
+        func isPart(_ miss: Miss) -> Bool {
+            (longer[miss.said.lowerBound] ?? []).contains { whole in
+                whole.said.count > miss.said.count && whole.said.upperBound >= miss.said.upperBound
+                    // "Ask Kirby" may be no name, so there "Kirby" is a part
+                    // only when "Ask" was wrong too.
+                    && (whole.isName || whole.said.contains { !miss.said.contains($0) && !alignment.matches($0..<($0 + 1)) })
+            }
+        }
         // "Enzo" and "ENZO" in one answer are one clip against one name.
         var counted: Set<String> = []
-        for (term, ranges) in places.sorted(by: { $0.key < $1.key }) {
-            let termWords = TranscriptNormalizer.words(term)
-            let misses = ranges.compactMap { range -> Range<Int>? in
-                guard !alignment.matches(range) else { return nil }
-                let instead = alignment.heard(for: range)
-                // "Marlon is" for "Marlon's": the name itself came through.
-                return heard.words[instead].containsRun(termWords) ? nil : instead
-            }
-            guard let first = misses.first else { continue }
-            wrong[term, default: Evidence()].clips += 1
-            let text = heard.text(for: first)
-            if !text.isEmpty, text.count <= Self.maximumTermLength {
-                wrong[term]!.heardAs[text, default: 0] += 1
-                let name = term.lowercased(), form = Self.withoutPossessive(text)
+        for (term, misses) in missed {
+            let name = term.lowercased()
+            for miss in misses where !miss.heardAs.isEmpty && miss.heardAs.count <= Self.maximumTermLength && !isPart(miss) {
+                let form = Self.withoutPossessive(miss.heardAs)
+                claims[FixUpText.words(in: form).map(\.key), default: []].insert(name)
                 if known.contains(name), !counted.contains(name), Self.isCorrected(form, to: term, in: lines) {
                     counted.insert(name)
                     wrong[term]!.despiteVocabulary[form.lowercased(), default: 0] += 1
                 }
             }
-            if let line = lines.first?.id, wrong[term]!.lines.count < 3 { wrong[term]!.lines.append(line) }
         }
     }
 

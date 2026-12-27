@@ -91,7 +91,7 @@ public struct ShowReview: Sendable {
         let stats = SessionStats.make(segments)
         var names = NameCounts.make(segments)
         for summary in history { names.add(summary.names) }
-        var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show) } ?? MisheardNames()
+        var misheard = clips.map { MisheardNames.make(segments: segments, clips: $0, show: show, showIsKnown: showIsKnown) } ?? MisheardNames()
         // Only this session's own lines can be shown.
         let misheardLines = misheard.wrong.mapValues(\.lines)
         for summary in history { misheard.add(summary.misheard) }

@@ -45,7 +45,8 @@ public enum SessionHistory {
     public static func summary(transcript: URL, candidates: [ShowDocument]) throws -> SessionSummary {
         let segments = TranscriptFile.segments(in: try Data(contentsOf: transcript))
         let stats = SessionStats.make(segments)
-        let show = SessionShow.load(forTranscript: transcript) ?? SessionShow.bestMatch(for: segments, among: candidates)
+        let copy = SessionShow.load(forTranscript: transcript)
+        let show = copy ?? SessionShow.bestMatch(for: segments, among: candidates)
         let zone = CaptureTimeZone.of(segments, transcript: transcript)
         var summary = SessionSummary(
             id: transcript,
@@ -61,7 +62,8 @@ public enum SessionHistory {
                 summary.clipErrors[channel] = scored.errors
                 summary.clipCounts[channel] = scored.clips
             }
-            summary.misheard = MisheardNames.make(segments: segments, clips: clips, show: show ?? ShowDocument())
+            summary.misheard = MisheardNames.make(segments: segments, clips: clips, show: show ?? ShowDocument(),
+                                                  showIsKnown: copy != nil)
         }
         return summary
     }

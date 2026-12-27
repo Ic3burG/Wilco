@@ -10,21 +10,41 @@ import Synchronization
 public enum KeywordMatcher {
     /// The phrases that matched, or empty when the rule does not match.
     public static func matches(_ phrases: [String], in text: String, mode: KeywordMatchMode) -> [String] {
-        let phrases = phrases.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        guard !phrases.isEmpty else { return [] }
+        let prepared = Phrases(phrases, mode: mode)
+        guard !prepared.phrases.isEmpty else { return [] }
+        return prepared.matches(in: text, words: mode == .regularExpression ? [] : tokens(text))
+    }
 
-        switch mode {
-        case .regularExpression:
-            return phrases.compactMap { firstMatch(of: $0, in: text) }
-        case .containsAny:
-            let words = tokens(text)
-            return phrases.filter { contains(words, tokens($0), anchored: false) }
-        case .containsAll:
-            let words = tokens(text)
-            return phrases.allSatisfy({ contains(words, tokens($0), anchored: false) }) ? phrases : []
-        case .startsWith:
-            let words = tokens(text)
-            return phrases.filter { contains(words, tokens($0), anchored: true) }
+    /// A rule's phrases, split into words once for reading many lines.
+    struct Phrases: Sendable {
+        let phrases: [String]
+        let mode: KeywordMatchMode
+        /// Each phrase's words run together. Empty for patterns.
+        private let targets: [String]
+
+        init(_ phrases: [String], mode: KeywordMatchMode) {
+            self.phrases = phrases.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            self.mode = mode
+            targets = mode == .regularExpression ? [] : self.phrases.map { tokens($0).joined() }
+        }
+
+        /// The phrases that matched, or empty when the rule does not match.
+        /// `words` is `text` through ``tokens(_:)``; patterns don't use it.
+        func matches(in text: String, words: [String]) -> [String] {
+            switch mode {
+            case .regularExpression:
+                return phrases.compactMap { firstMatch(of: $0, in: text) }
+            case .containsAny, .startsWith:
+                return phrases.indices.filter { isHeard($0, in: text, words: words) }.map { phrases[$0] }
+            case .containsAll:
+                return phrases.indices.allSatisfy { isHeard($0, in: text, words: words) } ? phrases : []
+            }
+        }
+
+        /// Whether one phrase, by itself, is in the text.
+        func isHeard(_ index: Int, in text: String, words: [String]) -> Bool {
+            guard mode != .regularExpression else { return firstMatch(of: phrases[index], in: text) != nil }
+            return contains(words, target: targets[index], anchored: mode == .startsWith)
         }
     }
 
@@ -41,14 +61,14 @@ public enum KeywordMatcher {
     /// The first of `phrases` (already split into words) found in `words`.
     /// For callers checking many phrase lists against one line.
     static func firstMatch(of phrases: [(phrase: String, words: [String])], in words: [String]) -> String? {
-        phrases.first { contains(words, $0.words, anchored: false) }?.phrase
+        phrases.first { contains(words, target: $0.words.joined(), anchored: false) }?.phrase
     }
 
-    private static func contains(_ words: [String], _ phrase: [String], anchored: Bool) -> Bool {
-        guard !phrase.isEmpty, !words.isEmpty else { return false }
-        let target = phrase.joined()
+    /// `target` is the phrase's words run together.
+    private static func contains(_ words: [String], target: String, anchored: Bool) -> Bool {
+        guard !target.isEmpty, !words.isEmpty else { return false }
         let starts = anchored ? 0..<1 : 0..<words.count
-        for start in starts {
+        for start in starts where target.hasPrefix(words[start]) {
             var joined = ""
             for end in start..<words.count {
                 joined += words[end]
