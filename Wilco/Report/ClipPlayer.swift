@@ -79,7 +79,7 @@ final class ClipPlayer {
 
         nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
             let which = ObjectIdentifier(player)
-            Task { @MainActor in ended(which) }
+            Task { @MainActor [ended] in ended(which) }
         }
     }
 }

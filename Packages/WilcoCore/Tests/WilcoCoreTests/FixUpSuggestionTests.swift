@@ -606,18 +606,18 @@ struct FixUpSuggestionTests {
     @Test func findingOffersTheFix() throws {
         let session = base.session(times(3, wrong))
         let review = ShowReview.make(segments: session.segments, show: show, clips: session.clips)
-        let finding = try #require(finding(review))
-        #expect(finding.id == "fixup:t time:Tea Time")
-        #expect(finding.severity == .info)
-        #expect(finding.title == "“Tea Time” keeps being heard as “T Time”")
-        #expect(finding.detail == """
+        let offer = try #require(finding(review))
+        #expect(offer.id == "fixup:t time:Tea Time")
+        #expect(offer.severity == .info)
+        #expect(offer.title == "“Tea Time” keeps being heard as “T Time”")
+        #expect(offer.detail == """
             Wrong in 3 checked clips, though it’s in the vocabulary. A fix-up would have changed 3 lines in this session. \
             Rules hear the corrected line, so it can fire cues.
             Go to T Time now. → Go to Tea Time now.
             """)
-        #expect(finding.evidence == session.segments.map(\.id))
-        let fix = try #require(finding.fixes.first)
-        #expect(finding.fixes.count == 1)
+        #expect(offer.evidence == session.segments.map(\.id))
+        let fix = try #require(offer.fixes.first)
+        #expect(offer.fixes.count == 1)
         #expect(fix.label == "Write “Tea Time” instead")
         #expect(!show.isApplied(fix.fix))
         #expect(show.applying(fix.fix).isApplied(fix.fix))
