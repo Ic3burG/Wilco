@@ -701,7 +701,9 @@ vocabulary.
 
 Known limits: looking for silenced rules is best effort. A regular expression
 that needs words around the wrong form can't be spotted, nor can a rule whose
-surrounding words don't come up in that session. While the wrong form is itself
+surrounding words don't come up in that session. The open show is checked
+without the session's lines, so a rule added since that needs words around the
+wrong form ("standby T") isn't caught either. While the wrong form is itself
 in the vocabulary, nothing is offered; remove it there first. The session's show
 copy is saved again when capture stops, so a name added during the show can
 count clips from before it was added as wrong despite the vocabulary.

@@ -3067,24 +3067,26 @@ the app.
 ### Testing
 
 - 1,227 package tests and the app build pass on this Mac.
-- **Sanitizers:** thread and address both clean on the 201 affected tests, before
-  the last two fixes (the open-show check and the 1,000 limit).
+- **Sanitizers:** thread and address both clean on the 210 affected tests, with
+  all the fixes in.
 - **Security review by hand,** from the §5 checklist in the security model, because
   `/security-review` can't run in a worktree here.
 - **Seen in a trial copy:** the Settings list, in light mode. **Not tested:** dark
-  mode and a real capture.
+  mode, a real capture and the Review offer's button.
 - **Real sessions:** no fix-ups offered, at a limit of 2 clips or 3, on the three
   shows with clips (347, 333 and 79 answers; 14, 0 and 1 vocabulary terms). No
   wrong form of a vocabulary name came up on more than 1 clip. Many clips from
   22–24 December were still unlabelled.
 - **Known limits:** a regular expression that needs words around the wrong form,
   or a rule whose surrounding words don't come up in the session, can't be
-  spotted. Nothing is offered while the wrong form is itself in the vocabulary.
+  spotted. Nor can a rule added to the open show since the session, if it needs
+  words around the wrong form. Nothing is offered while the wrong form is itself in the vocabulary.
 
 ### Next steps / where we left off
 
 - **Try it in the app:** add a fix-up by hand, say the wrong form, and check the
-  screen, the `.jsonl` and a notification rule. Look at the list in dark mode.
+  screen, the `.jsonl` and a notification rule. Look at the list in dark mode. When the Review makes an
+  offer, try its button.
 - **Add names to each show's vocabulary.** Only those can be offered a fix-up.
 - **Repeat the real-session check** once the late December clips are labelled:
   count the offers at limits of 2 and 3 clips, and judge each one. The limit is
