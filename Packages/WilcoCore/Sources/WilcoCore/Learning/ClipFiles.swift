@@ -110,12 +110,14 @@ public struct ClipLabels: Codable, Equatable, Sendable {
 }
 
 /// A session's kept clips: `Session yyyy-MM-dd HHmm-ss.clips`, a folder beside
-/// the transcript holding `clips.json`, `labels.json` and one WAV per clip.
+/// the transcript holding `clips.json`, `labels.json`, one WAV per clip and,
+/// once a person has settled any, `answers.json`.
 /// The extension is not `.jsonl`, so the folder is never listed as a session.
 public enum ClipsFolder {
     public static let fileExtension = "clips"
     static let manifestName = "clips.json"
     static let labelsName = "labels.json"
+    static let answersName = "answers.json"
 
     public static func url(forTranscript transcript: URL) -> URL {
         transcript.deletingPathExtension().appendingPathExtension(fileExtension)
@@ -139,6 +141,28 @@ public enum ClipsFolder {
 
     public static func save(_ labels: ClipLabels, in folder: URL) throws {
         try write(labels, named: labelsName, in: folder)
+    }
+
+    /// A person's answers: none when there is no file. Throws when there is
+    /// one that can't be read, so it is never mistaken for an empty one.
+    public static func loadAnswers(in folder: URL) throws -> ClipAnswers {
+        let data: Data
+        do {
+            data = try Data(contentsOf: folder.appendingPathComponent(answersName))
+        } catch CocoaError.fileReadNoSuchFile {
+            return ClipAnswers()
+        }
+        return try WilcoJSON.decoder().decode(ClipAnswers.self, from: data)
+    }
+
+    /// Adds one answer to the file. Throws, changing nothing, when the text
+    /// can't be used, the file can't be read or the folder is gone: a deleted
+    /// session's folder must not come back.
+    public static func record(_ answer: ClipAnswer, in folder: URL) throws {
+        let answer = try answer.tidied()
+        var answers = try loadAnswers(in: folder)
+        answers.set(answer)
+        try writeFile(answers, named: answersName, in: folder)
     }
 
     /// Bytes used by every `.clips` folder in the transcripts folder.
@@ -192,6 +216,11 @@ public enum ClipsFolder {
 
     private static func write<T: Encodable>(_ value: T, named name: String, in folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try writeFile(value, named: name, in: folder)
+    }
+
+    /// Fails when the folder doesn't exist.
+    private static func writeFile<T: Encodable>(_ value: T, named name: String, in folder: URL) throws {
         let encoder = WilcoJSON.encoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(value).write(to: folder.appendingPathComponent(name), options: .atomic)

@@ -39,8 +39,13 @@ public struct FixUp: Codable, Hashable, Identifiable, Sendable {
     /// spaces, runs of spaces become one and the ends are trimmed. `nil`
     /// when no letter or digit is left or it is over ``maximumLength``.
     public static func cleaned(_ text: String) -> String? {
+        cleaned(text, maximumLength: maximumLength)
+    }
+
+    /// The same for text with its own length limit.
+    static func cleaned(_ text: String, maximumLength: Int) -> String? {
         // Checked first, so a huge string from a damaged file costs nothing.
-        guard text.utf8.dropFirst(maximumInputBytes).isEmpty else { return nil }
+        guard text.utf8.dropFirst(maximumLength * inputBytesPerCharacter).isEmpty else { return nil }
         let separators = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
         let line = text.unicodeScalars
             .split { separators.contains($0) }
@@ -51,8 +56,8 @@ public struct FixUp: Codable, Hashable, Identifiable, Sendable {
         return line
     }
 
-    /// Room for ``maximumLength`` characters of any ordinary script.
-    private static let maximumInputBytes = 2_000
+    /// Room for a character of any ordinary script.
+    private static let inputBytesPerCharacter = 25
 }
 
 // MARK: Adding by hand

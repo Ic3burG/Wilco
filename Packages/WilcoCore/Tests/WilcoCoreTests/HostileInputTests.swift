@@ -159,6 +159,47 @@ struct HostileInputTests {
         #expect(show.globalVocabulary == ["LX"])
     }
 
+    // MARK: Clip answers
+
+    private func answers(_ entries: [String]) throws -> [ClipAnswer] {
+        let json = #"{"version":1,"answers":[\#(entries.joined(separator: ","))]}"#
+        return try WilcoJSON.decoder().decode(ClipAnswers.self, from: Data(json.utf8)).answers
+    }
+
+    @Test func onlyTheFirstClipAnswersAreRead() throws {
+        let ids = (0..<5_000).map { _ in UUID() }
+        let read = try answers(ids.map { #"{"clip":"\#($0.uuidString)","text":"standby"}"# })
+        #expect(read.map(\.clip) == Array(ids.prefix(ClipAnswers.maximumRead)))
+    }
+
+    /// Entries that can't be read are stepped over, and count towards the limit.
+    @Test(arguments: ["{}", "null", "7", "[]", #""text""#, #"{"clip":"nope","text":"standby"}"#])
+    func unreadableClipAnswersAreSkipped(_ filler: String) throws {
+        let id = UUID()
+        func read(after count: Int) throws -> [ClipAnswer] {
+            try answers(Array(repeating: filler, count: count) + [#"{"clip":"\#(id.uuidString)","text":"standby"}"#])
+        }
+        #expect(try read(after: ClipAnswers.maximumRead - 1) == [ClipAnswer(clip: id, text: "standby")])
+        #expect(try read(after: ClipAnswers.maximumRead).isEmpty)
+    }
+
+    /// Text that can't be used drops the entry: without its text it would
+    /// mean "Not speech", which nobody said.
+    @Test func hostileClipAnswersAreRepaired() throws {
+        let id = UUID().uuidString, other = UUID().uuidString
+        let huge = String(repeating: "x", count: 1_000_000)
+        let read = try answers([
+            #"{"clip":"\#(id)","text":"first"}"#,
+            #"{"clip":"\#(id)","text":" stand\nby\tTea  Time "}"#,
+            #"{"clip":"\#(id)","text":"\#(huge)"}"#,
+            #"{"clip":"\#(other)","text":"\#(huge)"}"#,
+            #"{"clip":"\#(other)","text":" "}"#,
+            #"{"clip":"\#(other)","text":7}"#,
+        ])
+        #expect(read.map(\.clip.uuidString) == [id])
+        #expect(read.map(\.text) == ["stand by Tea Time"])
+    }
+
     // MARK: Diagnostics
 
     @Test func diagnosticsSurviveAbsurdMinutes() {

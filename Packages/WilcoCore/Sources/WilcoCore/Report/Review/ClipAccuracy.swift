@@ -1,13 +1,16 @@
 import Foundation
 
-/// A session's saved clips and the answers worked out for them.
+/// A session's saved clips and the answers for them, a person's first.
 public struct SessionClips: Sendable {
     public var manifest: ClipManifest
     public var labels: ClipLabels
+    /// Clips a person has settled, "Not speech" included.
+    public var answered: Set<UUID>
 
-    public init(manifest: ClipManifest, labels: ClipLabels) {
+    public init(manifest: ClipManifest, labels: ClipLabels, answered: Set<UUID> = []) {
         self.manifest = manifest
         self.labels = labels
+        self.answered = answered
     }
 
     /// Nil when the session has no `.clips` folder, or it has no manifest or no labels yet.
@@ -15,7 +18,31 @@ public struct SessionClips: Sendable {
         let folder = ClipsFolder.url(forTranscript: transcript)
         guard let manifest = ClipsFolder.loadManifest(in: folder),
               let labels = ClipsFolder.loadLabels(in: folder) else { return nil }
-        return SessionClips(manifest: manifest, labels: labels)
+        var clips = SessionClips(manifest: manifest, labels: labels)
+        // Answers that can't be read count as none here; the labels still help.
+        if let answers = try? ClipsFolder.loadAnswers(in: folder) { clips.lay(answers) }
+        return clips
+    }
+
+    /// Lays a person's answers over the labels. Answers for clips that aren't
+    /// in the manifest are ignored.
+    private mutating func lay(_ answers: ClipAnswers) {
+        let known = Set(manifest.clips.map(\.id))
+        let settled = answers.answers.filter { known.contains($0.clip) }
+        let byClip = Dictionary(settled.map { ($0.clip, $0) }, uniquingKeysWith: { _, last in last })
+        let labelled = Set(labels.clips.map(\.clip))
+        labels.clips += settled.filter { !labelled.contains($0.clip) }.map { ClipLabel(clip: $0.clip, words: .disputed) }
+        for index in labels.clips.indices {
+            guard let answer = byClip[labels.clips[index].clip] else { continue }
+            labels.clips[index].checked = answer.text
+            if answer.text == nil {
+                labels.clips[index].words = .disputed
+                labels.clips[index].text = nil
+            } else {
+                labels.clips[index].words = .checked
+            }
+        }
+        answered = Set(byClip.keys)
     }
 }
 
